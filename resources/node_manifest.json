@@ -1,0 +1,347 @@
+[
+  {
+    "old_id": "MaxIntNode",
+    "new_id": "MediaToolkit_MaxIntegers",
+    "class": "MaxIntegers",
+    "module": "nodes.workflow.max_int",
+    "legacy_source": "max_int_node.py"
+  },
+  {
+    "old_id": "CannyComparisonNode",
+    "new_id": "MediaToolkit_CompareMaskSimilarity",
+    "class": "CompareMaskSimilarity",
+    "module": "nodes.mask.mask_comparison",
+    "legacy_source": "canny_comparison_node.py"
+  },
+  {
+    "old_id": "ColorCalibrationNode",
+    "new_id": "MediaToolkit_CalibrateColorsFromReference",
+    "class": "CalibrateColorsFromReference",
+    "module": "nodes.color.calibrate_colors",
+    "legacy_source": "color_calibration_node.py"
+  },
+  {
+    "old_id": "EdgeSharpenNode",
+    "new_id": "MediaToolkit_SharpenImageEdges",
+    "class": "SharpenImageEdges",
+    "module": "nodes.image.edge_sharpen",
+    "legacy_source": "edge_sharpen_node.py"
+  },
+  {
+    "old_id": "MaskEdgeSharpenNode",
+    "new_id": "MediaToolkit_SharpenMaskEdges",
+    "class": "SharpenMaskEdges",
+    "module": "nodes.mask.mask_edge_sharpen",
+    "legacy_source": "mask_edge_sharpen_node.py"
+  },
+  {
+    "old_id": "ImageMaxDimension",
+    "new_id": "MediaToolkit_GetImageMaxDimension",
+    "class": "GetImageMaxDimension",
+    "module": "nodes.image.image_max_dimension",
+    "legacy_source": "image_max_dimension.py"
+  },
+  {
+    "old_id": "BiRefNetNode",
+    "new_id": "MediaToolkit_RemoveBackgroundBiRefNet",
+    "class": "RemoveBackgroundBiRefNet",
+    "module": "nodes.segmentation.remove_background_birefnet",
+    "legacy_source": "birefnet_node.py"
+  },
+  {
+    "old_id": "MaskContourNode",
+    "new_id": "MediaToolkit_DrawMaskContour",
+    "class": "DrawMaskContour",
+    "module": "nodes.mask.mask_contour",
+    "legacy_source": "mask_contour_node.py"
+  },
+  {
+    "old_id": "MaskFromBBoxNode",
+    "new_id": "MediaToolkit_CreateMaskFromBBoxes",
+    "class": "CreateMaskFromBBoxes",
+    "module": "nodes.mask.mask_from_bbox",
+    "legacy_source": "mask_from_bbox_node.py"
+  },
+  {
+    "old_id": "FocusStackNode",
+    "new_id": "MediaToolkit_StackImageFocus",
+    "class": "StackImageFocus",
+    "module": "nodes.image.focus_stack",
+    "legacy_source": "focus_stack_node.py"
+  },
+  {
+    "old_id": "ECCAlignNode",
+    "new_id": "MediaToolkit_AlignImagesByFeatures",
+    "class": "AlignImagesByFeatures",
+    "module": "nodes.image.feature_alignment",
+    "legacy_source": "ecc_align_node.py"
+  },
+  {
+    "old_id": "DetailFusionNode",
+    "new_id": "MediaToolkit_FuseImageDetails",
+    "class": "FuseImageDetails",
+    "module": "nodes.image.detail_fusion",
+    "legacy_source": "detail_fusion_node.py"
+  },
+  {
+    "old_id": "ColorMatrixNode",
+    "new_id": "MediaToolkit_ComputeColorCorrection",
+    "class": "ComputeColorCorrection",
+    "module": "nodes.color.compute_color_correction",
+    "legacy_source": "color_matrix_node.py"
+  },
+  {
+    "old_id": "ColorCorrectorNode",
+    "new_id": "MediaToolkit_ApplyColorCorrection",
+    "class": "ApplyColorCorrection",
+    "module": "nodes.color.apply_color_correction",
+    "legacy_source": "color_corrector_node.py"
+  },
+  {
+    "old_id": "WhiteBalanceNode",
+    "new_id": "MediaToolkit_ComputeWhiteBalance",
+    "class": "ComputeWhiteBalance",
+    "module": "nodes.color.compute_white_balance",
+    "legacy_source": "white_balance_node.py"
+  },
+  {
+    "old_id": "WhiteBalanceCorrectorNode",
+    "new_id": "MediaToolkit_ApplyWhiteBalance",
+    "class": "ApplyWhiteBalance",
+    "module": "nodes.color.apply_white_balance",
+    "legacy_source": "white_balance_corrector_node.py"
+  },
+  {
+    "old_id": "ReferenceColorMatchNode",
+    "new_id": "MediaToolkit_MatchNeutralColors",
+    "class": "MatchNeutralColors",
+    "module": "nodes.color.match_neutral_colors",
+    "legacy_source": "reference_color_match_node.py"
+  },
+  {
+    "old_id": "AlphaBlendNode",
+    "new_id": "MediaToolkit_BlendImageWithAlpha",
+    "class": "BlendImageWithAlpha",
+    "module": "nodes.image.alpha_blend",
+    "legacy_source": "alpha_blend_node.py"
+  },
+  {
+    "old_id": "LogoOverlayNode",
+    "new_id": "MediaToolkit_OverlayLogoFromFile",
+    "class": "OverlayLogoFromFile",
+    "module": "nodes.image.logo_overlay",
+    "legacy_source": "logo_overlay_node.py"
+  },
+  {
+    "old_id": "LoadRGBAImage",
+    "new_id": "MediaToolkit_LoadRGBAImage",
+    "class": "LoadRGBAImage",
+    "module": "nodes.io.load_rgba",
+    "legacy_source": "load_rgba_image.py"
+  },
+  {
+    "old_id": "ImageSwitchNode",
+    "new_id": "MediaToolkit_SelectPresentImage",
+    "class": "SelectPresentImage",
+    "module": "nodes.workflow.image_switch",
+    "legacy_source": "image_switch_node.py"
+  },
+  {
+    "old_id": "MaskedBlendNode",
+    "new_id": "MediaToolkit_BlendImagesWithMask",
+    "class": "BlendImagesWithMask",
+    "module": "nodes.image.masked_blend",
+    "legacy_source": "masked_blend_node.py"
+  },
+  {
+    "old_id": "RGBToHexNode",
+    "new_id": "MediaToolkit_RGBToHex",
+    "class": "RGBToHex",
+    "module": "nodes.color.rgb_to_hex",
+    "legacy_source": "rgb_to_hex_node.py"
+  },
+  {
+    "old_id": "ImageOrSolidNode",
+    "new_id": "MediaToolkit_UseImageOrSolidColor",
+    "class": "UseImageOrSolidColor",
+    "module": "nodes.workflow.image_or_solid",
+    "legacy_source": "image_or_solid_node.py"
+  },
+  {
+    "old_id": "ImageDetectorNode",
+    "new_id": "MediaToolkit_SelectImageWithPresence",
+    "class": "SelectImageWithPresence",
+    "module": "nodes.workflow.image_detector",
+    "legacy_source": "image_detector_node.py"
+  },
+  {
+    "old_id": "OptionalImageNode",
+    "new_id": "MediaToolkit_MarkOptionalImage",
+    "class": "MarkOptionalImage",
+    "module": "nodes.workflow.optional_image",
+    "legacy_source": "optional_image_node.py"
+  },
+  {
+    "old_id": "OptionalMaskNode",
+    "new_id": "MediaToolkit_MarkOptionalMask",
+    "class": "MarkOptionalMask",
+    "module": "nodes.workflow.optional_mask",
+    "legacy_source": "optional_mask_node.py"
+  },
+  {
+    "old_id": "BoolSwitchNode",
+    "new_id": "MediaToolkit_SwitchImageWithState",
+    "class": "SwitchImageWithState",
+    "module": "nodes.workflow.bool_switch",
+    "legacy_source": "bool_switch_node.py"
+  },
+  {
+    "old_id": "GroupSwitchNode",
+    "new_id": "MediaToolkit_SwitchLabeledImage",
+    "class": "SwitchLabeledImage",
+    "module": "nodes.workflow.group_switch",
+    "legacy_source": "group_switch_node.py"
+  },
+  {
+    "old_id": "GroupSequencerNode",
+    "new_id": "MediaToolkit_SelectImageByPriority",
+    "class": "SelectImageByPriority",
+    "module": "nodes.workflow.priority_selection",
+    "legacy_source": "group_sequencer_node.py"
+  },
+  {
+    "old_id": "BoolImageSwitchNode",
+    "new_id": "MediaToolkit_SelectImageByBoolean",
+    "class": "SelectImageByBoolean",
+    "module": "nodes.workflow.bool_image_switch",
+    "legacy_source": "bool_image_switch_node.py"
+  },
+  {
+    "old_id": "ImageStackNode",
+    "new_id": "MediaToolkit_StackImagesVertically",
+    "class": "StackImagesVertically",
+    "module": "nodes.image.image_stack",
+    "legacy_source": "image_stack_node.py"
+  },
+  {
+    "old_id": "BoolGateNode",
+    "new_id": "MediaToolkit_ReturnImageWhenEnabled",
+    "class": "ReturnImageWhenEnabled",
+    "module": "nodes.workflow.bool_gate",
+    "legacy_source": "bool_gate_node.py"
+  },
+  {
+    "old_id": "FolderImageLoaderNode",
+    "new_id": "MediaToolkit_LoadImageByFolderIndex",
+    "class": "LoadImageByFolderIndex",
+    "module": "nodes.io.folder_image_loader",
+    "legacy_source": "folder_image_loader_node.py"
+  },
+  {
+    "old_id": "DrawBBoxesMaskNode",
+    "new_id": "MediaToolkit_DrawBBoxesAndMask",
+    "class": "DrawBBoxesAndMask",
+    "module": "nodes.mask.draw_bboxes_mask",
+    "legacy_source": "draw_bboxes_mask_node.py"
+  },
+  {
+    "old_id": "FolderListerNode",
+    "new_id": "MediaToolkit_ListSubfolders",
+    "class": "ListSubfolders",
+    "module": "nodes.io.folder_lister",
+    "legacy_source": "folder_lister_node.py"
+  },
+  {
+    "old_id": "MaskExpandNode",
+    "new_id": "MediaToolkit_ExpandMaskDirections",
+    "class": "ExpandMaskDirections",
+    "module": "nodes.mask.mask_expand",
+    "legacy_source": "mask_expand_node.py"
+  },
+  {
+    "old_id": "TextSwitchNode",
+    "new_id": "MediaToolkit_SelectNonemptyText",
+    "class": "SelectNonemptyText",
+    "module": "nodes.workflow.text_switch",
+    "legacy_source": "text_switch_node.py"
+  },
+  {
+    "old_id": "SmartCropNode",
+    "new_id": "MediaToolkit_CropImageByMaskCentroid",
+    "class": "CropImageByMaskCentroid",
+    "module": "nodes.image.smart_crop",
+    "legacy_source": "smart_crop_node.py"
+  },
+  {
+    "old_id": "SampleCornerRGBNode",
+    "new_id": "MediaToolkit_SampleCornerRGB",
+    "class": "SampleCornerRGB",
+    "module": "nodes.color.sample_corner_rgb",
+    "legacy_source": "sample_corner_rgb_node.py"
+  },
+  {
+    "old_id": "H32KT2VSubmit",
+    "new_id": "MediaToolkit_SubmitH3TextRegeneration",
+    "class": "SubmitH3TextRegeneration",
+    "module": "nodes.video.h3_regeneration",
+    "legacy_source": "h3_2k_regen_node.py"
+  },
+  {
+    "old_id": "H32KFL2VSubmit",
+    "new_id": "MediaToolkit_SubmitH3FirstFrameRegeneration",
+    "class": "SubmitH3FirstFrameRegeneration",
+    "module": "nodes.video.h3_regeneration",
+    "legacy_source": "h3_2k_regen_node.py"
+  },
+  {
+    "old_id": "H32KR2VSubmit",
+    "new_id": "MediaToolkit_SubmitH3ReferenceRegeneration",
+    "class": "SubmitH3ReferenceRegeneration",
+    "module": "nodes.video.h3_regeneration",
+    "legacy_source": "h3_2k_regen_node.py"
+  },
+  {
+    "old_id": "H32KFetch",
+    "new_id": "MediaToolkit_FetchH3Regeneration",
+    "class": "FetchH3Regeneration",
+    "module": "nodes.video.h3_regeneration",
+    "legacy_source": "h3_2k_regen_node.py"
+  },
+  {
+    "old_id": "VideoRelayNode",
+    "new_id": "MediaToolkit_SelectVideoWithConfirmation",
+    "class": "SelectVideoWithConfirmation",
+    "module": "nodes.video.select_video_with_confirmation",
+    "legacy_source": "video_relay_node.py"
+  },
+  {
+    "old_id": "StringConcatenator",
+    "new_id": "MediaToolkit_ConcatenateStrings",
+    "class": "ConcatenateStrings",
+    "module": "nodes.workflow.concatenate_strings",
+    "legacy_source": "comfyui-chw_nodes/string_operations.py"
+  },
+  {
+    "old_id": "DelayNode",
+    "new_id": "MediaToolkit_DelayData",
+    "class": "DelayData",
+    "module": "nodes.workflow.delay_data",
+    "legacy_source": "comfyui-chw_nodes/delay_node.py",
+    "migration_warning": "延迟节点不再重置显存峰值统计；保留垃圾回收与可用 CUDA 缓存清理，不卸载模型。保持原有输入缓存规则，命中缓存不重复清理或等待；实际执行中的等待可取消。"
+  },
+  {
+    "old_id": "MaskOneDetector",
+    "new_id": "MediaToolkit_DetectWhiteMaskPixel",
+    "class": "DetectWhiteMaskPixel",
+    "module": "nodes.mask.detect_white_mask_pixel",
+    "legacy_source": "comfyui-chw_nodes/mask_one_detector.py"
+  },
+  {
+    "old_id": "MaskImageExtractor",
+    "new_id": "MediaToolkit_CreateRGBAFromMask",
+    "class": "CreateRGBAFromMask",
+    "module": "nodes.image.create_rgba_from_mask",
+    "legacy_source": "comfyui-chw_nodes/mask_image_extractor.py",
+    "migration_warning": "RGBA 节点不再按掩码最大值归一化，保留半透明 alpha，1=不透明、0=透明；RGB/RGBA 输入取前三通道，外接掩码覆盖 alpha，仍仅处理首帧与首张掩码。官方 LoadImage 的 MASK 需先显式取反。"
+  }
+]

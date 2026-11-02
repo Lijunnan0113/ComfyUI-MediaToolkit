@@ -1,0 +1,75 @@
+{
+  "mask_direction_distance": {
+    "input": "1×15×15，(7,7)=1，left=3，其余=0",
+    "old_x": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "expected_x": [
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "tiny_crop": {
+    "input": "3×5 图，scale=0.05，比例1:1",
+    "old_shape": [
+      1,
+      0,
+      0,
+      3
+    ],
+    "expected": "至少1像素的有效裁剪，不返回空tensor"
+  },
+  "_sobel_edge": {
+    "input": "8×8纯黑RGB",
+    "old_error": "invalid value encountered in divide",
+    "expected": "返回全零边缘，不除以零"
+  },
+  "_laplacian_edge": {
+    "input": "8×8纯黑RGB",
+    "old_error": "invalid value encountered in divide",
+    "expected": "返回全零边缘，不除以零"
+  },
+  "insufficient_homography": {
+    "input": "10组候选，30%筛选仅3组",
+    "old_error": "OpenCV(5.0.0) D:\\a\\opencv-python\\opencv-python\\opencv\\modules\\geometry\\src\\fundam.cpp:326: error: (-2:Unspecified error) in function 'class cv::Mat __cdecl cv::findHomography(const class cv::_InputArray &,const class cv::_InputArray &,int,double,const class cv::_OutputArray &,const int,const double)'\n> The input arrays should have at least 4 corresponding point sets to calculate Homography (expected: 'npoints >= 4'), where\n>     'npoints' is 3\n> must be greater than or equal to\n>     '4' is 4\n",
+    "expected": "至少4点才估计单应，不足保留B"
+  },
+  "alpha_interpolation_range": {
+    "input": "2×2黑白alpha边界放大到8×8",
+    "old_min": -0.12636877596378326,
+    "old_max": 1.1263688802719116,
+    "expected": "预览RGBA与合成alpha均在[0,1]"
+  },
+  "tiny_blend_resize": {
+    "input": "8×8 A，2×2 B，scale_factor=.01",
+    "old_error": "OpenCV(5.0.0) D:\\a\\opencv-python\\opencv-python\\opencv\\modules\\imgproc\\src\\resize.cpp:4220: error: (-215:Assertion failed) inv_scale_x > 0 in function 'cv::resize'\n",
+    "expected": "缩放尺寸至少1像素"
+  },
+  "tiny_stack_resize": {
+    "input": "1×100 和1×1图像，width_mode=min",
+    "old_error": "OpenCV(5.0.0) D:\\a\\opencv-python\\opencv-python\\opencv\\modules\\imgproc\\src\\resize.cpp:4220: error: (-215:Assertion failed) inv_scale_x > 0 in function 'cv::resize'\n",
+    "expected": "拼接缩放高度至少1像素"
+  },
+  "logo_16bit_range": {
+    "input": "16位RGBA各通道32768",
+    "old_value": 128.50196838378906,
+    "expected_value": 0.5000076295109483,
+    "expected": "按实际位深归一化Logo所有通道"
+  },
+  "retained_image_stack_range": {
+    "classification": "首轮保留的旧行为与已知限制，不计为已修复缺陷",
+    "input": "8×8 RGB 阶跃图像，width_mode=max，与32×32黑图拼接",
+    "old_and_new_min": -0.12636877596378326,
+    "old_and_new_max": 1.1263688802719116,
+    "rule": "保留 Lanczos4 插值结果，不自动裁剪；新旧全部像素零容差一致",
+    "manual_verification": "待用户手动验证强边缘拼接效果；若需要保证[0,1]输出，下一轮单独审核数值变化"
+  }
+}

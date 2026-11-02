@@ -1,0 +1,10 @@
+{
+  "wheel_build": "passed",
+  "files": 130,
+  "source_assets_included": false,
+  "sdk_reference_included": false,
+  "weights_included": false,
+  "wheel_sha256": "9370b3225a7f96d8e3205b1f1b8b056404f0aee0b44a9460c60fb2c66ce3e871",
+  "runtime_files_match_local_source": true,
+  "registered_nodes": 49
+}

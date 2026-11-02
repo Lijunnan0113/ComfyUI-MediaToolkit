@@ -1,0 +1,14 @@
+{
+  "seed": 20261009,
+  "source_sha256": {
+    "color_calibration_node.py": "d301b944e13a7c42a81885fb67945581d2793b28dec0a1886ec7d224cc26bb0c",
+    "reference_color_match_node.py": "75292a0eedc22e6fa20d19ff42954c2e7738ca9096e04b2c9c38d0d0280fecae",
+    "white_balance_node.py": "18b0728d948028a63fd8ab138d71e2d18f78de96d15217c99fb36ed4b12a7444",
+    "white_balance_corrector_node.py": "685836363901a9da0ecae5e92339db567d1019ae6c6eb4f66452a31c6d1ae4db",
+    "color_matrix_node.py": "b18a0d008698778f66e906ca4ba391ae4a1b5d256fed176395c5ae1469b7e3a4",
+    "color_corrector_node.py": "732e8b4a0e2bfd1318136714bcf60ef27ec6306f88cfed19bfc0656abdc5ec05"
+  },
+  "white_balance_both_gamma_values_equal": true,
+  "float_outputs": "CPU float32, B=1, RGB; uint8 internal quantization",
+  "validation": "Legacy computation executed outside original package; no ComfyUI server/environment used; defect paths excluded from unchanged baseline"
+}

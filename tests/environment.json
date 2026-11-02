@@ -1,0 +1,18 @@
+{
+  "python": "3.13.12 (tags/v3.13.12:1cbe481, Feb  3 2026, 18:22:25) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "win32",
+  "sdk_commit": "08ff3c11b3a85eb07c2c06f21cb378ac2e086840",
+  "user_comfyui_environment": "not accessed; pending user manual verification",
+  "libraries": {
+    "numpy": "2.5.3",
+    "opencv-python-headless": "5.0.0.93",
+    "Pillow": "12.3.0",
+    "torch": "2.14.1",
+    "torchvision": "0.29.1",
+    "colour-science": "0.4.7",
+    "av": "19.0.1",
+    "safetensors": "0.8.0",
+    "pytest": "9.1.1",
+    "ruff": "0.16.10"
+  }
+}

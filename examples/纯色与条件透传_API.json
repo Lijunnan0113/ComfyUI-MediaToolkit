@@ -1,0 +1,5 @@
+{
+  "1": {"class_type": "MediaToolkit_UseImageOrSolidColor", "inputs": {"width": 512, "height": 512, "r": 200, "g": 210, "b": 220}},
+  "2": {"class_type": "MediaToolkit_ReturnImageWhenEnabled", "inputs": {"enable": true, "image": ["1", 0]}},
+  "3": {"class_type": "SaveImage", "inputs": {"images": ["2", 0], "filename_prefix": "MediaToolkit_example"}}
+}

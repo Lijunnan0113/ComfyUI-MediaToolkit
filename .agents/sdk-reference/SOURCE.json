@@ -1,0 +1,6 @@
+{
+  "repository": "https://github.com/Comfy-Org/ComfyUI",
+  "commit": "08ff3c11b3a85eb07c2c06f21cb378ac2e086840",
+  "purpose": "offline SDK and cache tests; no server installation or execution",
+  "archive_sha256": "882f92fb50c8a6522e4d00e9e0ebf027f521185ceda6be1567c050e08b0034f5"
+}

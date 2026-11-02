@@ -1,0 +1,3209 @@
+[
+  {
+    "node_id": "MediaToolkit_MaxIntegers",
+    "display_name": "取较大整数",
+    "description": "返回两个非负整数中较大的值。整数精确输出，无图像批处理。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "第一个整数，范围0～999999999。",
+        "default": 0,
+        "min": 0,
+        "max": 999999999,
+        "step": 1,
+        "id": "a",
+        "io_type": "INT"
+      },
+      {
+        "optional": false,
+        "tooltip": "第二个整数，范围0～999999999。",
+        "default": 0,
+        "min": 0,
+        "max": 999999999,
+        "step": 1,
+        "id": "b",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "INT",
+        "tooltip": "两个整数的较大值。",
+        "is_output_list": false,
+        "id": "INT",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_CompareMaskSimilarity",
+    "display_name": "掩码相似度对比",
+    "description": "以 IoU 40%、单向距离变换 40%、Hu 轮廓 20% 综合比较两张掩码。取各输入首张，尺寸不同缩放到较小宽高，再按大于 0.5 二值化。布尔输出在分数低于阈值时为 True，等于或高于时为 False，保留原触发方向。",
+    "category": "MediaToolkit/掩码",
+    "inputs": [
+      {
+        "display_name": "第一张掩码",
+        "optional": false,
+        "tooltip": "第一张掩码，二维或批量取首张，大于 0.5 为前景。",
+        "id": "mask1",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "第二张掩码",
+        "optional": false,
+        "tooltip": "第二张掩码，二维或批量取首张，距离分数计算由 mask1 指向 mask2。",
+        "id": "mask2",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "阈值",
+        "optional": false,
+        "tooltip": "触发阈值，百分数 0～100；分数低于阈值输出 True，达到或超过阈值输出 False。",
+        "default": 95.0,
+        "min": 0.0,
+        "max": 100.0,
+        "step": 0.1,
+        "id": "threshold",
+        "io_type": "FLOAT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "相似度不足",
+        "tooltip": "相似度不足触发状态：分数低于阈值为 True，否则 False。",
+        "is_output_list": false,
+        "id": "is_similar",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "相似度分数",
+        "tooltip": "综合相似度，百分数 0～100；两张全空掩码为 100。",
+        "is_output_list": false,
+        "id": "similarity_score",
+        "io_type": "FLOAT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_CalibrateColorsFromReference",
+    "display_name": "参考图色彩校准",
+    "description": "用参考图统计校准目标首帧。保留 uint8/LAB路径、四种机器选项及首帧规则；参考图缩到目标尺寸，MASK取首张并最近邻缩放，1应用校准、0保留目标，输出单帧CPU float32 RGB。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "参考图",
+        "optional": false,
+        "tooltip": "参考 IMAGE，仅取首帧；尺寸不同以INTER_AREA缩到目标尺寸，RGBA丢弃alpha。",
+        "id": "reference",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "目标图",
+        "optional": false,
+        "tooltip": "待校准 IMAGE，仅首帧，内部按uint8 RGB计算；输出保持此图尺寸。",
+        "id": "target",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "方法",
+        "optional": false,
+        "tooltip": "reinhard_lab：LAB均值和标准差迁移；histogram_match：逐像素LAB经验CDF匹配；linear_correct：原RGB线性统计变换；wavelet：原高斯/拉普拉斯多频层统计迁移。",
+        "default": "reinhard_lab",
+        "multiselect": false,
+        "options": [
+          "reinhard_lab",
+          "histogram_match",
+          "linear_correct",
+          "wavelet"
+        ],
+        "id": "method",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "强度",
+        "optional": false,
+        "tooltip": "0至1：0保留原方法路径中的目标图，1完全应用统计变换；中间值按原uint8混合规则。",
+        "default": 1.0,
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.05,
+        "id": "strength",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "掩码",
+        "optional": true,
+        "tooltip": "可选 MASK，取首张并最近邻缩到目标尺寸；1应用，0保留原图，中间值混合。未连接时全图应用。",
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "校准图像",
+        "tooltip": "单帧CPU float32 RGB IMAGE，0至1；经原内部uint8量化和掩码混合。",
+        "is_output_list": false,
+        "id": "calibrated_image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SharpenImageEdges",
+    "display_name": "图像边缘锐化",
+    "description": "对首帧图像应用边缘增强或反锐化掩模。内部使用 8 位 RGB，丢弃 alpha。可选 MASK 取首张并最近邻缩放到图像；输出 CPU float32 RGB 单帧。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "待锐化图像首帧，内部转为 8 位 RGB。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "锐化方法",
+        "optional": false,
+        "tooltip": "canny=Canny 边缘亮度增强；sobel=Sobel 幅度归一化增强；laplacian=拉普拉斯幅度归一化增强；unsharp_mask=高斯反锐化掩模。",
+        "default": "canny",
+        "multiselect": false,
+        "options": [
+          "canny",
+          "sobel",
+          "laplacian",
+          "unsharp_mask"
+        ],
+        "id": "method",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "强度",
+        "optional": false,
+        "tooltip": "增强强度，0=不增强，范围 0～3。",
+        "default": 1.0,
+        "min": 0.0,
+        "max": 3.0,
+        "step": 0.05,
+        "id": "strength",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "掩码",
+        "optional": true,
+        "tooltip": "可选作用区域，1=锐化结果，0=原图，取首张并最近邻缩放到图像尺寸。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "低阈值",
+        "optional": true,
+        "tooltip": "Canny 低阈值，8 位灰度单位，0～255，只影响 canny。",
+        "default": 50,
+        "min": 0,
+        "max": 255,
+        "id": "threshold_low",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "高阈值",
+        "optional": true,
+        "tooltip": "Canny 高阈值，8 位灰度单位，0～255，只影响 canny。",
+        "default": 150,
+        "min": 0,
+        "max": 255,
+        "id": "threshold_high",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "核大小",
+        "optional": true,
+        "tooltip": "Sobel/Laplacian 核大小，奇数像素 3、5、7；其他方法不使用。",
+        "default": 3,
+        "min": 3,
+        "max": 7,
+        "step": 2,
+        "id": "kernel_size",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "锐化图像",
+        "tooltip": "边缘锐化 RGB 结果，CPU float32 [1,H,W,3]，保留内部 8 位量化。",
+        "is_output_list": false,
+        "id": "sharpened_image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SharpenMaskEdges",
+    "display_name": "掩码边缘锐化",
+    "description": "取首张掩码，使用 Canny 边缘增强、阈值二值化及高斯平滑，返回 CPU float32 单张 MASK。输入先裁剪到 [0,1]；保留原多次迭代规则。",
+    "category": "MediaToolkit/掩码",
+    "inputs": [
+      {
+        "display_name": "掩码",
+        "optional": false,
+        "tooltip": "二维或批量 MASK，取首张，先裁剪到 [0,1]。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "强度",
+        "optional": false,
+        "tooltip": "边缘增强倍率，0～2，仍执行阈值和可选平滑。",
+        "default": 1.0,
+        "min": 0.0,
+        "max": 2.0,
+        "step": 0.05,
+        "id": "strength",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "平滑半径",
+        "optional": false,
+        "tooltip": "平滑半径，像素，0=不做掩码平滑，范围 0～10；Canny 边缘仍至少用 3×3 核。",
+        "default": 2,
+        "min": 0,
+        "max": 10,
+        "id": "smooth_radius",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "二值化阈值",
+        "optional": false,
+        "tooltip": "二值化阈值，0～1，达到或超过阈值置 1。",
+        "default": 0.5,
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.05,
+        "id": "edge_threshold",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "迭代次数",
+        "optional": true,
+        "tooltip": "重复完整增强/阈值/平滑的次数，1～5。",
+        "default": 1,
+        "min": 1,
+        "max": 5,
+        "id": "iterations",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "锐化掩码",
+        "tooltip": "边缘锐化 MASK，CPU float32 [1,H,W]，值范围 [0,1]。",
+        "is_output_list": false,
+        "id": "sharpened_mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_GetImageMaxDimension",
+    "display_name": "图像最大尺寸",
+    "description": "读取图像首帧的宽度与高度，返回二者较大的像素数，不更改图像或批量。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "图像 [B,H,W,C]，读取首帧宽高。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "最大尺寸",
+        "tooltip": "首帧宽度与高度中的较大值，整数像素。",
+        "is_output_list": false,
+        "id": "max_dimension",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_RemoveBackgroundBiRefNet",
+    "display_name": "BiRefNet 主体抠图",
+    "description": "使用配套 RMBG-2.0 BiRefNet 架构抠图。IMAGE 与约束 MASK 均只取第一张；图像内部量化为 uint8 后缩放至 1024×1024。输出顺序为软掩码、乘软掩码的 RGB 图像，均为 CPU float32。CUDA 保留 float16 推理、CPU 保留 float32；资源不齐明确报错，不自动下载。模型/GPU 与真实数值一致性待用户手动验证。",
+    "category": "MediaToolkit/分割",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "输入 IMAGE；B>1 只处理第一张，RGBA 丢弃 alpha 后按 RGB 推理。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "约束掩码",
+        "optional": true,
+        "tooltip": "可选 MASK；多张只取第一张，必要时双线性缩放；1 保留、0 去除，以乘法限制软掩码。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "阈值",
+        "optional": true,
+        "tooltip": "取值 0～1；保留旧参数与工作流布局。旧有效输出始终为软掩码，该阈值不改变两个返回值。",
+        "default": 0.5,
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.05,
+        "id": "threshold",
+        "io_type": "FLOAT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "软掩码",
+        "tooltip": "[1,H,W] CPU float32，0～1，不透明度极性；不作阈值二值化。",
+        "is_output_list": false,
+        "id": "segmentation_mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "抠图图像",
+        "tooltip": "[1,H,W,3] CPU float32，0～1；RGB 乘软掩码，背景置黑，未增加 alpha 通道。",
+        "is_output_list": false,
+        "id": "segmented_image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_DrawMaskContour",
+    "display_name": "绘制掩码轮廓",
+    "description": "取首张掩码，大于 0.5 作为前景，绘制外部轮廓并平滑抗锯齿；忽略面积小于 5 像素的轮廓。依次输出轮廓 MASK 与绿色轮廓预览，CPU float32。",
+    "category": "MediaToolkit/掩码",
+    "inputs": [
+      {
+        "display_name": "掩码",
+        "optional": false,
+        "tooltip": "二维或批量 MASK，取首张并裁剪到 [0,1]；大于 0.5 为前景。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "轮廓宽度",
+        "optional": false,
+        "tooltip": "轮廓宽度，像素，1～20。",
+        "default": 2,
+        "min": 1,
+        "max": 20,
+        "id": "contour_width",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "轮廓平滑",
+        "optional": false,
+        "tooltip": "轮廓多边形简化/平滑倍率，0=关闭简化，范围 0～2。",
+        "default": 0.5,
+        "min": 0.0,
+        "max": 2.0,
+        "step": 0.05,
+        "id": "smooth_factor",
+        "io_type": "FLOAT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "轮廓掩码",
+        "tooltip": "外轮廓 MASK，CPU float32 [1,H,W]。",
+        "is_output_list": false,
+        "id": "contour_mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "轮廓预览",
+        "tooltip": "绿色轮廓与灰色掩码底图预览，CPU float32 [1,H,W,3]。",
+        "is_output_list": false,
+        "id": "contour_overlay",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_CreateMaskFromBBoxes",
+    "display_name": "边界框生成掩码",
+    "description": "按检测框生成与整批图像对应的矩形 MASK，1=框内。支持单框字典、框列表及逐帧框列表；单组框广播到整批，多组不足补空、超出截断。坐标四舍五入并裁剪到画布，输出 CPU float32。",
+    "category": "MediaToolkit/掩码",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "图像批量 [B,H,W,C]，仅用批量和尺寸。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "检测框",
+        "optional": false,
+        "tooltip": "BBOX 检测框：字典、框列表或逐帧框列表，字段 x/y/width/height，label 可选；坐标为像素。",
+        "id": "bboxes",
+        "io_type": "BBOX"
+      },
+      {
+        "display_name": "类别筛选",
+        "optional": true,
+        "tooltip": "类别 label 精确筛选，去除首尾空格；空字符串=保留全部。",
+        "default": "",
+        "multiline": false,
+        "id": "class_name",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "填充空洞",
+        "optional": true,
+        "tooltip": "True=按外部轮廓填充内部空洞；False=保留矩形并集原形状。",
+        "default": true,
+        "id": "fill_holes",
+        "io_type": "BOOLEAN"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "掩码",
+        "tooltip": "与图像整批对应的二值 MASK，CPU float32 [B,H,W]，框内为 1。",
+        "is_output_list": false,
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_StackImageFocus",
+    "display_name": "景深堆栈",
+    "description": "通过拉普拉斯清晰度比较融合两幅焦点不同的图像。仅处理各输入首帧，内部 8 位 RGB；B 自动缩放到 A。依次输出融合图、A 的融合权重和焦点可视化，均为 CPU float32。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像A",
+        "optional": false,
+        "tooltip": "图像 A 首帧，8 位 RGB 量化，决定输出尺寸。",
+        "id": "image_a",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像B",
+        "optional": false,
+        "tooltip": "图像 B 首帧，8 位 RGB 量化，不同尺寸缩放到 A。",
+        "id": "image_b",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "配准方式",
+        "optional": false,
+        "tooltip": "none=不配准；ecc=ECC 仿射配准；feature=ORB 特征单应配准；配准不足时保留缩放后的 B。",
+        "default": "none",
+        "multiselect": false,
+        "options": [
+          "none",
+          "ecc",
+          "feature"
+        ],
+        "id": "alignment",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "核大小",
+        "optional": false,
+        "tooltip": "拉普拉斯核大小，奇数像素 3～15。",
+        "default": 3,
+        "min": 3,
+        "max": 15,
+        "step": 2,
+        "id": "kernel_size",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "阈值",
+        "optional": false,
+        "tooltip": "清晰度差异响应倍率，0=固定均分权重，1=更强选择，范围 0～1。",
+        "default": 0.5,
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.05,
+        "id": "threshold",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "平滑半径",
+        "optional": false,
+        "tooltip": "清晰度权重高斯平滑半径，像素，1～10。",
+        "default": 3,
+        "min": 1,
+        "max": 10,
+        "id": "smooth_radius",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "金字塔下采样次数",
+        "optional": false,
+        "tooltip": "金字塔下采样次数，1～6，包含最低频融合。",
+        "default": 3,
+        "min": 1,
+        "max": 6,
+        "id": "blend_iterations",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "融合图像",
+        "tooltip": "景深融合 RGB 图像，CPU float32 [1,H,W,3]。",
+        "is_output_list": false,
+        "id": "fused_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "焦点权重",
+        "tooltip": "图像 A 的融合权重，1=A，0=B，CPU float32 [1,H,W]。",
+        "is_output_list": false,
+        "id": "focus_mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "焦点预览",
+        "tooltip": "基于 A 的焦点权重可视化，绿色偏向 A、蓝色偏向 B，CPU float32 RGB。",
+        "is_output_list": false,
+        "id": "focus_map",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_AlignImagesByFeatures",
+    "display_name": "特征匹配对齐",
+    "description": "用 ORB/SIFT 特征将 A 对齐到 B，成功时输出尺寸与 B 一致。仅处理首帧，内部 8 位 RGB；特征不足或变换失败时返回量化后的 A，保留 A 尺寸。名称体现实际特征匹配算法。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像A",
+        "optional": false,
+        "tooltip": "待配准图像 A 首帧，内部转 8 位 RGB。",
+        "id": "image_a",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像B",
+        "optional": false,
+        "tooltip": "参考图像 B 首帧，成功配准时决定输出尺寸。",
+        "id": "image_b",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "特征类型",
+        "optional": false,
+        "tooltip": "ORB=二进制特征及汉明距离；SIFT=尺度特征及 L2 距离。",
+        "default": "ORB",
+        "multiselect": false,
+        "options": [
+          "ORB",
+          "SIFT"
+        ],
+        "id": "feature_type",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "变换类型",
+        "optional": false,
+        "tooltip": "homography=单应透视变换；affine=二维仿射变换。",
+        "default": "homography",
+        "multiselect": false,
+        "options": [
+          "homography",
+          "affine"
+        ],
+        "id": "motion_type",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "最大特征数",
+        "optional": false,
+        "tooltip": "检测特征点数量上限，500～50000。",
+        "default": 10000,
+        "min": 500,
+        "max": 50000,
+        "step": 500,
+        "id": "max_features",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "重投影容差",
+        "optional": false,
+        "tooltip": "RANSAC 重投影容差，像素，1～20。",
+        "default": 5.0,
+        "min": 1.0,
+        "max": 20.0,
+        "step": 0.5,
+        "id": "ransac_reproj",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "最近邻比例阈值",
+        "optional": false,
+        "tooltip": "最近邻与次近邻距离比上限，越小筛选越严格，范围 0.5～0.95。",
+        "default": 0.75,
+        "min": 0.5,
+        "max": 0.95,
+        "step": 0.05,
+        "id": "ratio_threshold",
+        "io_type": "FLOAT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "对齐图像",
+        "tooltip": "对齐后的 RGB 图像，失败时为原 A 的 8 位量化结果，CPU float32 [1,H,W,3]。",
+        "is_output_list": false,
+        "id": "aligned_image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_FuseImageDetails",
+    "display_name": "金字塔图像融合",
+    "description": "将参考图与目标图的拉普拉斯金字塔各层按掩码融合，包含最低频层。仅处理首帧，内部使用 8 位 RGB 量化；参考图尺寸调整为目标尺寸。依次返回 CPU float32 RGB 图像和融合掩码。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "参考图像",
+        "optional": false,
+        "tooltip": "参考图首帧，量化为 8 位 RGB，尺寸不同时线性缩放到目标图。",
+        "id": "reference",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "目标图像",
+        "optional": false,
+        "tooltip": "目标图首帧，量化为 8 位 RGB，决定输出尺寸。",
+        "id": "target",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "融合强度",
+        "optional": false,
+        "tooltip": "各金字塔层参考权重倍率，0=目标，1=参考，1～2 允许外推后裁剪，范围 0～2。",
+        "default": 0.8,
+        "min": 0.0,
+        "max": 2.0,
+        "step": 0.05,
+        "id": "blend_strength",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "金字塔层数",
+        "optional": false,
+        "tooltip": "请求金字塔层数，1～8；小图自动限制到可用层数，至少 1 层。",
+        "default": 4,
+        "min": 1,
+        "max": 8,
+        "step": 1,
+        "id": "pyramid_levels",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "掩码来源",
+        "optional": false,
+        "tooltip": "auto_white_bg=从参考图白底提取主体，主体占比超过 95% 时改用全图；full_image=全图；from_input=外接掩码，未连接时全图。",
+        "default": "auto_white_bg",
+        "multiselect": false,
+        "options": [
+          "auto_white_bg",
+          "full_image",
+          "from_input"
+        ],
+        "id": "mask_source",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "白底阈值",
+        "optional": false,
+        "tooltip": "白底灰度阈值，8 位灰度单位，100～254；小于等于阈值为主体。",
+        "default": 240.0,
+        "min": 100.0,
+        "max": 254.0,
+        "step": 1.0,
+        "id": "mask_threshold",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "掩码羽化半径",
+        "optional": false,
+        "tooltip": "自动白底掩码高斯羽化半径，像素，0=不羽化，范围 0～50。",
+        "default": 15,
+        "min": 0,
+        "max": 50,
+        "step": 1,
+        "id": "mask_feather",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "掩码",
+        "optional": true,
+        "tooltip": "外接融合掩码，仅 from_input 使用；取首张，尺寸不同线性缩放，最大值超过 1 时按 255 归一化。",
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "融合图像",
+        "tooltip": "融合 RGB 图像，CPU float32 [1,H,W,3]，保留 8 位量化。",
+        "is_output_list": false,
+        "id": "fused_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "融合掩码",
+        "tooltip": "融合权重掩码，1=参考，0=目标，CPU float32 [1,H,W]。",
+        "is_output_list": false,
+        "id": "detail_mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ComputeColorCorrection",
+    "display_name": "计算色卡校正矩阵",
+    "description": "以首帧色卡的网格采样拟合 Finlayson 2015 根多项式矩阵。沿用内部 uint8 量化、sRGB 编码空间及 colour-science 优先/NumPy SVD 后备路径；矩阵记录实际求解来源。输出依次为版本矩阵、采样 RGB、误差和调试图，不处理整批。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "色卡图像",
+        "optional": false,
+        "tooltip": "色卡 IMAGE；仅取首帧，RGBA 丢弃 alpha，内部按 uint8 RGB 计算。",
+        "id": "source_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "多项式阶数",
+        "optional": false,
+        "tooltip": "1 至 4 阶：分别使用 3、6、13、22 个有序根多项式基函数；阶数越高需要更多有效色块。",
+        "default": 2,
+        "min": 1,
+        "max": 4,
+        "step": 1,
+        "id": "poly_order",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "色卡行数",
+        "optional": false,
+        "tooltip": "网格行数，1 至 10；默认 ColorChecker 为 4 行。",
+        "default": 4,
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "id": "chart_rows",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "色卡列数",
+        "optional": false,
+        "tooltip": "网格列数，1 至 10；默认 ColorChecker 为 6 列。",
+        "default": 6,
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "id": "chart_cols",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "采样半径",
+        "optional": false,
+        "tooltip": "色块中心方形采样半径，单位像素，1 至 50；越界部分截到图像边缘。",
+        "default": 10,
+        "min": 1,
+        "max": 50,
+        "step": 1,
+        "id": "sample_radius",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "使用预设",
+        "optional": false,
+        "tooltip": "开启：自定义目标值为空时用包内 CC24 标准；关闭：为空时输出空矩阵和状态，不改用其他标准。",
+        "default": true,
+        "id": "use_preset",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "检测色卡",
+        "optional": false,
+        "tooltip": "开启：尝试四边形检测及透视校正，失败回退全图网格；关闭：直接按全图网格采样。",
+        "default": true,
+        "id": "detect_chart",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "目标 RGB",
+        "optional": true,
+        "tooltip": "每行至少三个RGB数值，可用空格、逗号或制表符。保留旧解释：全部目标值的最大值大于10才除255，否则直接视为规范化值；[1,1,1]代表白色。最大值在1至10之间时目标会超出通常0至1范围，请使用规范化0至1或最大值大于10的0至255标准。非空时优先于预设。",
+        "default": "",
+        "multiline": true,
+        "id": "target_values",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "倒序行",
+        "optional": true,
+        "tooltip": "逗号分隔零起始行号，如1,3；这些完整采样行从右向左与目标值对齐，空串保持从左向右。",
+        "default": "",
+        "multiline": false,
+        "id": "reverse_rows",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "校正矩阵",
+        "tooltip": "带协议版本、sRGB编码空间、实际求解路径和有序基函数的 JSON STRING；只交给对应应用节点。",
+        "is_output_list": false,
+        "id": "correction_matrix",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "采样 RGB",
+        "tooltip": "按色块顺序输出真实uint8 RGB均值的JSON，范围0至255；已按倒序行选项调整。",
+        "is_output_list": false,
+        "id": "sample_rgb",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "拟合误差",
+        "tooltip": "每块及每通道的拟合绝对误差 JSON；百分数表示 0至1 量程比例；不足色块时为状态文字。",
+        "is_output_list": false,
+        "id": "fit_error",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "采样调试图",
+        "tooltip": "首帧 CPU float32 RGB 图；网格采样点及检测边界可视化，范围0至1。",
+        "is_output_list": false,
+        "id": "debug_grid",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ApplyColorCorrection",
+    "display_name": "应用色彩校正",
+    "description": "将同包计算节点的版本化 Finlayson 2015 矩阵应用到首帧。保持 uint8 RGB 量化和 sRGB 编码空间；严格核对空间、基函数、维度及有限数值，不猜测旧 JSON。RGBA 丢弃 alpha，输出单帧 CPU float32。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "待校正 IMAGE；取首帧，RGB/RGBA/灰度转为 uint8 RGB。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "校正矩阵",
+        "optional": false,
+        "tooltip": "连接计算色卡校正矩阵的 JSON STRING；旧协议或身份不明的矩阵需重新计算。",
+        "default": "",
+        "multiline": true,
+        "id": "correction_matrix",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "校正图像",
+        "tooltip": "单帧 CPU float32 RGB IMAGE，值截到0至1；保持原首帧尺寸。",
+        "is_output_list": false,
+        "id": "corrected_image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ComputeWhiteBalance",
+    "display_name": "计算白平衡矩阵",
+    "description": "检测首帧底部灰阶条，失败时使用原底部网格规则；以亮度加权对角增益在线性 sRGB 空间求解，按 BT.709 归一化亮度。内部 uint8 采样，保持首帧行为；输出版本矩阵、RGB采样、误差、调试图。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "灰阶卡图像",
+        "optional": false,
+        "tooltip": "灰阶卡 IMAGE；仅首帧，RGBA 丢弃 alpha，内部 uint8 RGB 采样。",
+        "id": "source_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "灰阶数量",
+        "optional": false,
+        "tooltip": "期望检测3至12个灰阶；内置标准只有6个，实际求解取采样和目标数量的较小者。",
+        "default": 6,
+        "min": 3,
+        "max": 12,
+        "step": 1,
+        "id": "num_patches",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "采样收缩比例",
+        "optional": false,
+        "tooltip": "0.02至0.40的比例，用于避开灰阶分隔条及边界；保留原检测和网格采样规则。",
+        "default": 0.15,
+        "min": 0.02,
+        "max": 0.4,
+        "step": 0.01,
+        "id": "sample_shrink",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "使用预设",
+        "optional": false,
+        "tooltip": "开启：自定义值为空时用内置灰阶；关闭：自定义值为空仍按原有效行为回退同一内置灰阶。非空自定义值优先。",
+        "default": true,
+        "id": "use_preset",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "倒序灰阶",
+        "optional": true,
+        "tooltip": "开启：将采样灰阶顺序反转再匹配目标；关闭：保持从左到右的检测顺序。",
+        "default": false,
+        "id": "reverse_patches",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "自定义标准 RGB",
+        "optional": true,
+        "tooltip": "每行三个0至255的 RGB 标准值，最多取灰阶数量；空串用内置6阶标准，无法提取三元组时沿用预设回退。",
+        "default": "",
+        "multiline": true,
+        "id": "custom_ref_values",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "白平衡矩阵",
+        "tooltip": "线性 sRGB 空间的3×3对角增益 JSON，含版本和有序 RGB 基函数。",
+        "is_output_list": false,
+        "id": "white_balance_matrix",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "采样 RGB",
+        "tooltip": "首帧灰阶样本的0至255 RGB均值 JSON；已按倒序选项排列。",
+        "is_output_list": false,
+        "id": "sample_rgb",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "拟合误差",
+        "tooltip": "线性空间绝对误差及百分数 JSON；百分数相对于0至1量程。",
+        "is_output_list": false,
+        "id": "fit_error",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "采样调试图",
+        "tooltip": "首帧 CPU float32 RGB 图，标注灰阶 ROI及检测卡片带；范围0至1。",
+        "is_output_list": false,
+        "id": "debug_grid",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ApplyWhiteBalance",
+    "display_name": "应用白平衡校正",
+    "description": "在线性 sRGB 空间应用同包计算节点的版本化3×3白平衡矩阵，再编码回sRGB。取首帧，保持内部 uint8量化；拒绝空间或基函数不明的旧矩阵，RGBA丢弃alpha。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "待校正 IMAGE，仅首帧；RGBA/灰度转为uint8 RGB。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "白平衡矩阵",
+        "optional": false,
+        "tooltip": "连接计算白平衡矩阵的JSON STRING，必须声明线性sRGB、一阶有序RGB基函数及有限3×3系数。",
+        "default": "",
+        "multiline": true,
+        "id": "white_balance_matrix",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "校正图像",
+        "tooltip": "单帧 CPU float32 RGB IMAGE，0至1，尺寸保持首帧输入。",
+        "is_output_list": false,
+        "id": "corrected_image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_MatchNeutralColors",
+    "display_name": "中性区域色彩匹配",
+    "description": "从源图与参考图首帧的近中性像素计算线性RGB对角增益，同步匹配白平衡和曝光。保留uint8输入/输出量化及采样规则；中性样本不足时选择通道偏差最小的候选像素。输出图像、增益JSON和匹配信息。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "源图",
+        "optional": false,
+        "tooltip": "待匹配 IMAGE，仅首帧；内部uint8 RGB量化，RGBA丢弃alpha。",
+        "id": "source_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "参考图",
+        "optional": false,
+        "tooltip": "提供近中性颜色与曝光参照的IMAGE，仅首帧；不要求与源图尺寸一致。",
+        "id": "reference_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "中性阈值",
+        "optional": false,
+        "tooltip": "3至40：在线性RGB计算通道标准差并与此值/255比较；越小越严格。候选不足100时沿用最小偏差采样。",
+        "default": 12.0,
+        "min": 3.0,
+        "max": 40.0,
+        "step": 1.0,
+        "id": "neutral_threshold",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "采样比例",
+        "optional": false,
+        "tooltip": "0.05至1：1使用原尺寸；小于1用INTER_AREA缩放，保留每边至少100像素的原规则，因此小图可能放大，统计会随采样变化。",
+        "default": 1.0,
+        "min": 0.05,
+        "max": 1.0,
+        "step": 0.05,
+        "id": "sample_ratio",
+        "io_type": "FLOAT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "匹配图像",
+        "tooltip": "源图尺寸的单帧CPU float32 RGB IMAGE，0至1，经线性增益和uint8量化。",
+        "is_output_list": false,
+        "id": "matched_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "增益信息",
+        "tooltip": "原参考匹配诊断JSON，含对角矩阵和各通道增益；用于说明，不作为版本化白平衡矩阵输入。",
+        "is_output_list": false,
+        "id": "gain_matrix",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "匹配统计",
+        "tooltip": "线性中性RGB均值、样本数量、曝光变化百分数和匹配误差JSON。",
+        "is_output_list": false,
+        "id": "match_info",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_BlendImageWithAlpha",
+    "display_name": "透明度图像合成",
+    "description": "按不透明度合成 Logo 与背景，仅处理各输入首帧。Logo RGBA 可自带 alpha，外接 MASK 覆盖 alpha，1=不透明；官方 LoadImage 的 MASK=1-alpha，须先显式取反。fit 将 Logo 最长边缩放到画布最长边；fill 等比容纳于画布，均不拉伸。依次输出 RGB 合成图、RGBA Logo 预览，CPU float32。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "背景图像",
+        "optional": false,
+        "tooltip": "背景图像，取首帧前 3 通道。",
+        "id": "background",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "Logo图像",
+        "optional": false,
+        "tooltip": "Logo 图像，取首帧；RGB 视为全不透明，RGBA 使用其 alpha。",
+        "id": "logo_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "Logo不透明度",
+        "optional": true,
+        "tooltip": "Logo 不透明度，取首张 MASK，1=显示 Logo，0=显示背景，覆盖内置 alpha；尺寸须与 Logo 一致。",
+        "id": "logo_mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "输出最长边",
+        "optional": true,
+        "tooltip": "输出最长边像素数，0=保留背景尺寸，范围 0～8192。",
+        "default": 0,
+        "min": 0,
+        "max": 8192,
+        "step": 1,
+        "id": "target_size",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "合成位置",
+        "optional": true,
+        "tooltip": "top-left=左上；top-right=右上；bottom-left=左下；bottom-right=右下；center=居中；top-center=顶部居中；bottom-center=底部居中。",
+        "default": "top-left",
+        "multiselect": false,
+        "options": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right",
+          "center",
+          "top-center",
+          "bottom-center"
+        ],
+        "id": "position",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "缩放模式",
+        "optional": true,
+        "tooltip": "fit=将 Logo 最长边缩放到画布最长边，可能超出画布；fill=等比缩放并完整容纳于画布，可能留空。",
+        "default": "fit",
+        "multiselect": false,
+        "options": [
+          "fit",
+          "fill"
+        ],
+        "id": "scale_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "水平偏移",
+        "optional": true,
+        "tooltip": "水平偏移像素，正=向右，负=向左，范围 -10000～10000。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "offset_x",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "垂直偏移",
+        "optional": true,
+        "tooltip": "垂直偏移像素，正=向下，负=向上，范围 -10000～10000。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "offset_y",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "合成图像",
+        "tooltip": "RGB 合成图，仅首帧，CPU float32 [1,H,W,3]。",
+        "is_output_list": false,
+        "id": "composed",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "Logo预览",
+        "tooltip": "缩放后的完整 Logo 预览，含非预乘 alpha，CPU float32 [1,H,W,4]，不裁切到画布。",
+        "is_output_list": false,
+        "id": "preview",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_OverlayLogoFromFile",
+    "display_name": "文件 Logo 叠加",
+    "description": "从 ComfyUI input 顶层读取 Logo 文件，按最长边等比缩放并合成到背景首帧。读取 alpha 作为不透明度；无 alpha 和灰度图补全不透明 alpha。使用预乘 alpha 缩放，输出 RGB、CPU float32 [1,H,W,3]。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "背景图像",
+        "optional": false,
+        "tooltip": "背景图像，取首帧前 3 通道。",
+        "id": "background",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "Logo文件",
+        "optional": false,
+        "tooltip": "来自 ComfyUI input 顶层的 PNG/WebP/TIFF/TIF 文件；上传由宿主原生控件提供。",
+        "multiselect": false,
+        "options": [
+          "range_16_1.png",
+          "range_16_3.png",
+          "range_16_4.png",
+          "range_8_1.png",
+          "range_8_3.png",
+          "range_8_4.png"
+        ],
+        "image_upload": true,
+        "image_folder": "input",
+        "id": "logo_file",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "输出最长边",
+        "optional": true,
+        "tooltip": "输出最长边像素数，0=背景原尺寸，范围 0～8192。",
+        "default": 0,
+        "min": 0,
+        "max": 8192,
+        "step": 1,
+        "id": "target_size",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "合成位置",
+        "optional": true,
+        "tooltip": "top-left=左上；top-right=右上；bottom-left=左下；bottom-right=右下；center=居中。",
+        "default": "top-left",
+        "multiselect": false,
+        "options": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right",
+          "center"
+        ],
+        "id": "position",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "水平偏移",
+        "optional": true,
+        "tooltip": "水平偏移像素，正=右，负=左，范围 -10000～10000。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "offset_x",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "垂直偏移",
+        "optional": true,
+        "tooltip": "垂直偏移像素，正=下，负=上，范围 -10000～10000。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "offset_y",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "合成图像",
+        "tooltip": "RGB Logo 合成结果，仅首帧，CPU float32 [1,H,W,3]。",
+        "is_output_list": false,
+        "id": "composed",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_LoadRGBAImage",
+    "display_name": "加载透明通道图像",
+    "description": "从ComfyUI input读取单张PNG/WebP/TIFF；含alpha或灰度保留/生成RGBA，无alpha彩色输出RGB。按实际整数位深统一归一化，CPU float32值域[0,1]。MASK保留不透明度alpha：1不透明、0透明，与官方LoadImage的1-alpha极性不同；不会自动取反。",
+    "category": "MediaToolkit/输入输出",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "input目录中的PNG/WebP/TIFF文件，使用原生图片上传控件；文件选项来自当前目录。",
+        "multiselect": false,
+        "options": [
+          "range_16_1.png",
+          "range_16_3.png",
+          "range_16_4.png",
+          "range_8_1.png",
+          "range_8_3.png",
+          "range_8_4.png"
+        ],
+        "image_upload": true,
+        "image_folder": "input",
+        "id": "image",
+        "io_type": "COMBO"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "rgba_image",
+        "tooltip": "单张RGBA或RGB图像，所有通道[0,1]。",
+        "is_output_list": false,
+        "id": "rgba_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "mask",
+        "tooltip": "[1,H,W]不透明度alpha；无alpha图像为全1。",
+        "is_output_list": false,
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SelectPresentImage",
+    "display_name": "优先选择已连接图像",
+    "description": "A存在时透传A，否则透传B，保留原对象、批量、通道和设备。上游仍按eager规则求值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "备用图像B，A不存在时透传。",
+        "id": "image_b",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "可选优先图像A；未连接时使用B。",
+        "id": "image_a",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "选择后的原始图像。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_BlendImagesWithMask",
+    "display_name": "掩码图像合成",
+    "description": "将图像 B 平移、缩放后在掩码白色区域合成到 A。各输入仅取首帧，丢弃图像 alpha，MASK 尺寸必须与 A 一致。scale_factor=0 保留 B 原尺寸；输出 RGB、CPU float32 [1,H,W,3]。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像A",
+        "optional": false,
+        "tooltip": "底图 A，取首帧 RGB，决定输出尺寸。",
+        "id": "image_a",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像B",
+        "optional": false,
+        "tooltip": "覆盖图 B，取首帧 RGB；尺寸可以不同于 A，默认不缩放。",
+        "id": "image_b",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "掩码",
+        "optional": false,
+        "tooltip": "取首张掩码，必须与 A 同尺寸；1=B，0=A，中间值线性混合。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "缩放比例",
+        "optional": true,
+        "tooltip": "B 缩放比例，0=保持原尺寸；大于 0 时 B 最长边=A 最长边×比例，范围 0～10。",
+        "default": 0.0,
+        "min": 0.0,
+        "max": 10.0,
+        "step": 0.01,
+        "id": "scale_factor",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "水平偏移",
+        "optional": true,
+        "tooltip": "B 相对于 A 左上角的水平偏移像素，范围 -10000～10000。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "offset_x",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "垂直偏移",
+        "optional": true,
+        "tooltip": "B 相对于 A 左上角的垂直偏移像素，范围 -10000～10000。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "offset_y",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "合成图像",
+        "tooltip": "掩码合成 RGB 结果，仅首帧，CPU float32 [1,H,W,3]。",
+        "is_output_list": false,
+        "id": "blended",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_RGBToHex",
+    "display_name": "RGB 转十六进制",
+    "description": "将RGB整数输出为大写 #RRGGBB。保留原优先级：rgb_int>0时解码24位整数，否则使用r/g/b；默认rgb_int=0且通道均为255，因此默认输出白色。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "RGB整数",
+        "optional": false,
+        "tooltip": "0至16777215；大于0时优先拆出RGB通道，等于0时采用可选r/g/b。",
+        "default": 0,
+        "min": 0,
+        "max": 16777215,
+        "step": 1,
+        "id": "rgb_int",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "红",
+        "optional": true,
+        "tooltip": "红通道整数0至255，仅rgb_int=0时使用；默认255。",
+        "default": 255,
+        "min": 0,
+        "max": 255,
+        "step": 1,
+        "id": "r",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "绿",
+        "optional": true,
+        "tooltip": "绿通道整数0至255，仅rgb_int=0时使用；默认255。",
+        "default": 255,
+        "min": 0,
+        "max": 255,
+        "step": 1,
+        "id": "g",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "蓝",
+        "optional": true,
+        "tooltip": "蓝通道整数0至255，仅rgb_int=0时使用；默认255。",
+        "default": 255,
+        "min": 0,
+        "max": 255,
+        "step": 1,
+        "id": "b",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "十六进制颜色",
+        "tooltip": "大写字符串#RRGGBB；RGB整数0使用通道值，默认#FFFFFF。",
+        "is_output_list": false,
+        "id": "hex",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_UseImageOrSolidColor",
+    "display_name": "图像或纯色背景",
+    "description": "有图时透传原图及完整批量；无图时生成指定尺寸的单张CPU float32 RGB纯色图，范围[0,1]。输出只有一个IMAGE，上游eager求值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "无图生成宽度，像素，1～8192。",
+        "default": 512,
+        "min": 1,
+        "max": 8192,
+        "step": 1,
+        "id": "width",
+        "io_type": "INT"
+      },
+      {
+        "optional": false,
+        "tooltip": "无图生成高度，像素，1～8192。",
+        "default": 512,
+        "min": 1,
+        "max": 8192,
+        "step": 1,
+        "id": "height",
+        "io_type": "INT"
+      },
+      {
+        "optional": false,
+        "tooltip": "红色分量，整数0～255。",
+        "default": 255,
+        "min": 0,
+        "max": 255,
+        "step": 1,
+        "id": "r",
+        "io_type": "INT"
+      },
+      {
+        "optional": false,
+        "tooltip": "绿色分量，整数0～255。",
+        "default": 255,
+        "min": 0,
+        "max": 255,
+        "step": 1,
+        "id": "g",
+        "io_type": "INT"
+      },
+      {
+        "optional": false,
+        "tooltip": "蓝色分量，整数0～255。",
+        "default": 255,
+        "min": 0,
+        "max": 255,
+        "step": 1,
+        "id": "b",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "可选图像；存在时忽略纯色生成参数并透传。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "原图或单张RGB纯色背景。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SelectImageWithPresence",
+    "display_name": "图像选择与存在检测",
+    "description": "A存在时输出A与True，否则输出B与False。保留原对象与批量，上游eager求值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "A不存在时使用的备用图像B。",
+        "id": "image_b",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "可选优先图像A。",
+        "id": "image_a",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "选择后的原始图像。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "has_a",
+        "tooltip": "A存在为True，否则为False。",
+        "is_output_list": false,
+        "id": "has_a",
+        "io_type": "BOOLEAN"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_MarkOptionalImage",
+    "display_name": "可选图像与有效性",
+    "description": "有输入时透传整个图像批量；缺输入时输出CPU float32的1×1 RGB黑色标记和False、0。标记不含透明通道，不阻断上游。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": true,
+        "tooltip": "可选图像；有输入原样透传，无输入生成黑色标记。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "image_out",
+        "tooltip": "原图或1×1 RGB黑色标记。",
+        "is_output_list": false,
+        "id": "image_out",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "is_valid_str",
+        "tooltip": "有效为字符串True，无效为False。",
+        "is_output_list": false,
+        "id": "is_valid_str",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "is_valid_int",
+        "tooltip": "有效为1，无效为0。",
+        "is_output_list": false,
+        "id": "is_valid_int",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_MarkOptionalMask",
+    "display_name": "可选掩码与有效性",
+    "description": "有输入时透传原掩码与批量；缺输入时输出CPU float32的1×1零掩码和False、0。上游eager求值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": true,
+        "tooltip": "可选掩码；有输入原样透传，无输入为零标记。",
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "mask_out",
+        "tooltip": "原掩码或1×1零掩码。",
+        "is_output_list": false,
+        "id": "mask_out",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "is_valid_str",
+        "tooltip": "有效为字符串True，无效为False。",
+        "is_output_list": false,
+        "id": "is_valid_str",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "is_valid_int",
+        "tooltip": "有效为1，无效为0。",
+        "is_output_list": false,
+        "id": "is_valid_int",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SwitchImageWithState",
+    "display_name": "图像开关与状态",
+    "description": "启用且有图时透传整批图像并输出ON、1；否则输出CPU float32的1×1 RGB黑色标记及OFF、0。不能静音上游节点。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "True启用；False输出黑色标记与关闭状态。",
+        "default": true,
+        "id": "enable",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "optional": true,
+        "tooltip": "可选图像；缺图时即使启用也输出关闭状态。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "原图或黑色标记。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "state_str",
+        "tooltip": "开启为ON，否则OFF。",
+        "is_output_list": false,
+        "id": "state_str",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "state_int",
+        "tooltip": "开启为1，否则0。",
+        "is_output_list": false,
+        "id": "state_int",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SwitchLabeledImage",
+    "display_name": "带组标识的图像开关",
+    "description": "组标题仅用于日志标识。启用且有图时透传原对象及1，否则输出1×1 RGB黑色标记及0；不改变其他节点组运行状态，保留eager求值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "True允许有图透传，False生成黑色标记。",
+        "default": true,
+        "id": "enable",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "optional": false,
+        "tooltip": "日志中的组标识文本；不会静音同名组。",
+        "default": "Group",
+        "multiline": false,
+        "placeholder": "输入用于日志标识的组标题",
+        "id": "group_title",
+        "io_type": "STRING"
+      },
+      {
+        "optional": true,
+        "tooltip": "可选整批图像，原样透传。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "原图或黑色标记。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "state",
+        "tooltip": "实际透传为1，否则0。",
+        "is_output_list": false,
+        "id": "state",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SelectImageByPriority",
+    "display_name": "按优先级选择图像",
+    "description": "从1～8路有图输入选择最小优先级；同值时取较小路号。整批原样透传，上游eager求值；全缺时输出CPU float32的1×1 RGB黑色标记、0、0，不控制组执行顺序。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": true,
+        "tooltip": "第1路可选图像，整批透传。",
+        "id": "image_1",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第1路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 10,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_1",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "第2路可选图像，整批透传。",
+        "id": "image_2",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第2路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 20,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_2",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "第3路可选图像，整批透传。",
+        "id": "image_3",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第3路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 30,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_3",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "第4路可选图像，整批透传。",
+        "id": "image_4",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第4路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 40,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_4",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "第5路可选图像，整批透传。",
+        "id": "image_5",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第5路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 50,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_5",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "第6路可选图像，整批透传。",
+        "id": "image_6",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第6路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 60,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_6",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "第7路可选图像，整批透传。",
+        "id": "image_7",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第7路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 70,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_7",
+        "io_type": "INT"
+      },
+      {
+        "optional": true,
+        "tooltip": "第8路可选图像，整批透传。",
+        "id": "image_8",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": true,
+        "tooltip": "第8路优先级，越小越优先；相同优先级选择较小路号。",
+        "default": 80,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "priority_8",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "选中原图或黑色标记。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "selected_index",
+        "tooltip": "选中路号1～8，无图为0。",
+        "is_output_list": false,
+        "id": "selected_index",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "priority",
+        "tooltip": "选中优先级，无图为0。",
+        "is_output_list": false,
+        "id": "priority",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SelectImageByBoolean",
+    "display_name": "按布尔值选择图像",
+    "description": "True选择A，False选择B。透传原图、完整批量、通道、设备；A和B的上游均保持eager求值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "switch=True时选择的图像A。",
+        "id": "image_a",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": false,
+        "tooltip": "switch=False时选择的图像B。",
+        "id": "image_b",
+        "io_type": "IMAGE"
+      },
+      {
+        "optional": false,
+        "tooltip": "True选A；False选B。",
+        "default": true,
+        "id": "switch",
+        "io_type": "BOOLEAN"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "选中的原始图像。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_StackImagesVertically",
+    "display_name": "图像纵向拼接",
+    "description": "读取前 num_slots 个可选图像槽，每槽仅取首帧，跳过未连接槽，按比例统一宽度后从上到下拼接。丢弃 alpha，输出 CPU float32；全空返回 1×1 RGB 黑色标记和计数 0。 保留 Lanczos4 插值，强边缘缩放后可能产生小于0或大于1的数值，不自动裁剪。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "读取输入槽数",
+        "optional": false,
+        "tooltip": "读取前几个输入槽，2～10；其余已连接输入仍按宿主 eager 规则求值。",
+        "default": 2,
+        "min": 2,
+        "max": 10,
+        "step": 1,
+        "id": "num_slots",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "宽度对齐方式",
+        "optional": false,
+        "tooltip": "max=统一到最宽图；min=统一到最窄图；first=统一到第一个有效输入的宽度。",
+        "default": "max",
+        "multiselect": false,
+        "options": [
+          "max",
+          "min",
+          "first"
+        ],
+        "id": "width_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "图像1",
+        "optional": true,
+        "tooltip": "第 1 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_1",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像2",
+        "optional": true,
+        "tooltip": "第 2 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_2",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像3",
+        "optional": true,
+        "tooltip": "第 3 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_3",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像4",
+        "optional": true,
+        "tooltip": "第 4 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_4",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像5",
+        "optional": true,
+        "tooltip": "第 5 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_5",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像6",
+        "optional": true,
+        "tooltip": "第 6 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_6",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像7",
+        "optional": true,
+        "tooltip": "第 7 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_7",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像8",
+        "optional": true,
+        "tooltip": "第 8 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_8",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像9",
+        "optional": true,
+        "tooltip": "第 9 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_9",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图像10",
+        "optional": true,
+        "tooltip": "第 10 个可选图像槽；仅取首帧，未连接跳过，序号超过 num_slots 时不参与拼接。",
+        "id": "image_10",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "拼接图像",
+        "tooltip": "纵向拼接 RGB 图像，CPU float32 [1,H,W,3]；全空为 1×1 黑图。 强边缘缩放可能超出[0,1]，保留原插值值。",
+        "is_output_list": false,
+        "id": "stacked",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "有效图像数",
+        "tooltip": "实际参与拼接的有效输入槽数量。",
+        "is_output_list": false,
+        "id": "count",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ReturnImageWhenEnabled",
+    "display_name": "条件图像透传",
+    "description": "启用且有图时原样透传整个批量，否则输出实际None。保留eager求值；None不是执行阻断，下游需处理空值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "True允许透传，False输出None。",
+        "default": true,
+        "id": "enable",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "optional": true,
+        "tooltip": "可选整批图像；缺输入时输出None。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "output",
+        "tooltip": "原图或实际None。",
+        "is_output_list": false,
+        "id": "output",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_LoadImageByFolderIndex",
+    "display_name": "按文件夹索引加载图像",
+    "description": "读取任意用户文件夹中的图片，按含数字的自然文件名排序；索引超出数量时使用最后一张。读取单张CPU float32 RGB图像，内部8位解码，忽略alpha。路径空/无效/无图时返回None、0、空文本；解码失败保留数量和文件名。文件内容与列表变化会更新指纹。",
+    "category": "MediaToolkit/输入输出",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "任意用户图片文件夹，留空不加载；支持PNG/JPG/JPEG/BMP/WEBP/TIFF。",
+        "default": "",
+        "multiline": false,
+        "id": "folder_path",
+        "io_type": "STRING"
+      },
+      {
+        "optional": false,
+        "tooltip": "自然排序索引，从0开始；超过数量选择末张。",
+        "default": 0,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "index",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "image",
+        "tooltip": "单张RGB图像，范围[0,1]；缺图或解码失败为None。",
+        "is_output_list": false,
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "total",
+        "tooltip": "支持扩展名的图片数量，包括解码失败文件。",
+        "is_output_list": false,
+        "id": "total",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "filename",
+        "tooltip": "所选文件名，无图时为空文本。",
+        "is_output_list": false,
+        "id": "filename",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_DrawBBoxesAndMask",
+    "display_name": "边界框绘制与掩码",
+    "description": "在整批图像上绘制检测框与可选 label/score，并返回框区域 MASK。无图像时以第一组框的最大右下坐标生成黑画布，空框默认为 640×640；单组框广播，逐帧框不足补空。图像经 8 位 RGB 量化，输出 CPU float32。",
+    "category": "MediaToolkit/掩码",
+    "inputs": [
+      {
+        "display_name": "检测框",
+        "optional": false,
+        "tooltip": "BOUNDING_BOX 检测框字典、框列表或逐帧框列表；x/y/width/height 为像素，label/score 可选。",
+        "id": "bboxes",
+        "io_type": "BOUNDING_BOX"
+      },
+      {
+        "display_name": "图像",
+        "optional": true,
+        "tooltip": "可选 RGB 整批图像，决定输出尺寸与 batch；未连接时生成黑画布，非 RGB 通道不支持。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "检测框图像",
+        "tooltip": "已绘制检测框和可选标签的整批 RGB 图像，CPU float32 [B,H,W,3]。",
+        "is_output_list": false,
+        "id": "out_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "掩码",
+        "tooltip": "对应整批矩形区域二值 MASK，CPU float32 [B,H,W]，框内=1。",
+        "is_output_list": false,
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ListSubfolders",
+    "display_name": "列出子文件夹",
+    "description": "读取任意用户父路径，按名称字典序输出最多4个直属子文件夹名称。缺少的端口为空字符串；不递归、不返回完整路径。目录列表变化更新指纹。",
+    "category": "MediaToolkit/输入输出",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "任意用户父文件夹路径；留空或不存在时四个端口均为空字符串。",
+        "default": "",
+        "multiline": false,
+        "id": "folder_path",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "sub_1",
+        "tooltip": "字典序第1个子文件夹名称，不存在时为空字符串。",
+        "is_output_list": false,
+        "id": "sub_1",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "sub_2",
+        "tooltip": "字典序第2个子文件夹名称，不存在时为空字符串。",
+        "is_output_list": false,
+        "id": "sub_2",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "sub_3",
+        "tooltip": "字典序第3个子文件夹名称，不存在时为空字符串。",
+        "is_output_list": false,
+        "id": "sub_3",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "sub_4",
+        "tooltip": "字典序第4个子文件夹名称，不存在时为空字符串。",
+        "is_output_list": false,
+        "id": "sub_4",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ExpandMaskDirections",
+    "display_name": "定向扩展掩码",
+    "description": "按左、右、上、下像素数对整批掩码做定向最大值扩展。使用原掩码定义准确距离，超出画布的部分裁掉；保留 MASK 的 dtype、设备与批量形状。",
+    "category": "MediaToolkit/掩码",
+    "inputs": [
+      {
+        "display_name": "掩码",
+        "optional": false,
+        "tooltip": "批量掩码 [B,H,W]，整批处理，保留值及 dtype/设备。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "向左扩展",
+        "optional": false,
+        "tooltip": "向左扩展像素数，0=不扩展，范围 0～200。",
+        "default": 0,
+        "min": 0,
+        "max": 200,
+        "step": 1,
+        "id": "left",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "向右扩展",
+        "optional": false,
+        "tooltip": "向右扩展像素数，0=不扩展，范围 0～200。",
+        "default": 0,
+        "min": 0,
+        "max": 200,
+        "step": 1,
+        "id": "right",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "向上扩展",
+        "optional": false,
+        "tooltip": "向上扩展像素数，0=不扩展，范围 0～200。",
+        "default": 0,
+        "min": 0,
+        "max": 200,
+        "step": 1,
+        "id": "top",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "向下扩展",
+        "optional": false,
+        "tooltip": "向下扩展像素数，0=不扩展，范围 0～200。",
+        "default": 0,
+        "min": 0,
+        "max": 200,
+        "step": 1,
+        "id": "bottom",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "掩码",
+        "tooltip": "准确四向扩展后的整批掩码，与输入形状/dtype/设备一致。",
+        "is_output_list": false,
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SelectNonemptyText",
+    "display_name": "优先选择非空文本",
+    "description": "A包含非空白字符时返回原始A文本，否则返回B；不剥离输出内容中的空格。不使用lazy求值。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "optional": false,
+        "tooltip": "A无有效内容时输出的备用文本。",
+        "default": "",
+        "multiline": true,
+        "placeholder": "保底文本（A为空时输出）",
+        "id": "text_b",
+        "io_type": "STRING"
+      },
+      {
+        "optional": true,
+        "tooltip": "优先文本A；空字符串或全空白时回退B。",
+        "default": "",
+        "multiline": true,
+        "placeholder": "优先文本（有内容时输出）",
+        "id": "text_a",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "text",
+        "tooltip": "被选文本，保留原始空白。",
+        "is_output_list": false,
+        "id": "text",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_CropImageByMaskCentroid",
+    "display_name": "遮罩质心裁剪",
+    "description": "用首张 MASK 中大于 0.5 的区域质心定位，共用裁剪框处理整批图像和整批 MASK。裁剪尺寸由宽高比与 scale 决定；空 MASK 使用图像中心。无旋转时保留 tensor dtype/设备，旋转时转 CPU 8 位后输出 float32，黑色补边。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "整批图像 [B,H,W,C]，共用由首张 MASK 决定的裁剪框。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "掩码",
+        "optional": false,
+        "tooltip": "批量掩码 [B,H,W]；首张大于 0.5 的区域用于质心，所有掩码应用相同裁剪。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "裁剪宽高比",
+        "optional": false,
+        "tooltip": "1:1=正方形；4:3、3:4、16:9、9:16、3:2、2:3、21:9、9:21、5:4、4:5=对应宽高比；custom=自定义宽高比。",
+        "default": "1:1",
+        "multiselect": false,
+        "options": [
+          "1:1",
+          "4:3",
+          "3:4",
+          "16:9",
+          "9:16",
+          "3:2",
+          "2:3",
+          "21:9",
+          "9:21",
+          "5:4",
+          "4:5",
+          "custom"
+        ],
+        "id": "aspect_ratio",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "自定义宽比",
+        "optional": false,
+        "tooltip": "custom 模式宽度比例整数，1～100。",
+        "default": 1,
+        "min": 1,
+        "max": 100,
+        "step": 1,
+        "id": "custom_w",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "自定义高比",
+        "optional": false,
+        "tooltip": "custom 模式高度比例整数，1～100。",
+        "default": 1,
+        "min": 1,
+        "max": 100,
+        "step": 1,
+        "id": "custom_h",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "裁剪倍率",
+        "optional": false,
+        "tooltip": "符合目标比例的最大裁剪框的线性倍率，范围 0.05～1；1 仍可能因宽高比裁掉原图。",
+        "default": 1.0,
+        "min": 0.05,
+        "max": 1.0,
+        "step": 0.01,
+        "display": "slider",
+        "id": "scale",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "旋转角度",
+        "optional": true,
+        "tooltip": "裁剪后旋转角度，度，正=顺时针、负=逆时针，范围 -180～180；保持裁剪尺寸并补黑边。",
+        "default": 0,
+        "min": -180.0,
+        "max": 180.0,
+        "step": 0.5,
+        "id": "rotation",
+        "io_type": "FLOAT"
+      },
+      {
+        "display_name": "水平偏移",
+        "optional": true,
+        "tooltip": "裁剪中心水平偏移，占原图宽度百分比，正=右、负=左，范围 -100～100。",
+        "default": 0,
+        "min": -100,
+        "max": 100,
+        "step": 1,
+        "id": "offset_x",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "垂直偏移",
+        "optional": true,
+        "tooltip": "裁剪中心垂直偏移，占原图高度百分比，正=下、负=上，范围 -100～100。",
+        "default": 0,
+        "min": -100,
+        "max": 100,
+        "step": 1,
+        "id": "offset_y",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "裁剪图像",
+        "tooltip": "整批裁剪图像；无旋转保留输入 dtype/设备，旋转时 CPU float32 8 位量化。",
+        "is_output_list": false,
+        "id": "cropped_image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "裁剪掩码",
+        "tooltip": "整批裁剪掩码；无旋转保留输入 dtype/设备，旋转时 CPU float32 8 位量化。",
+        "is_output_list": false,
+        "id": "cropped_mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SampleCornerRGB",
+    "display_name": "左上角采样 RGB",
+    "description": "计算首帧左上角30×30像素的RGB均值；小图取可用区域，RGBA忽略alpha。直接保留输入tensor均值精度，四舍五入为0至255整数，输出依次R、G、B。",
+    "category": "MediaToolkit/色彩",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "非空IMAGE [B,H,W,C]；仅首帧，至少3个RGB通道，采样最多30×30像素。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "红",
+        "tooltip": "首帧左上角区域红通道均值，四舍五入并截到0至255。",
+        "is_output_list": false,
+        "id": "R",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "绿",
+        "tooltip": "首帧左上角区域绿通道均值，四舍五入并截到0至255。",
+        "is_output_list": false,
+        "id": "G",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "蓝",
+        "tooltip": "首帧左上角区域蓝通道均值，四舍五入并截到0至255。",
+        "is_output_list": false,
+        "id": "B",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SubmitH3TextRegeneration",
+    "display_name": "提交 H3 文本视频再生成",
+    "description": "提交 MiniMax-H3 2K 视频再生成任务，立即输出 task_id，不等待生成完成。POST 属于付费服务；本地开发只做模拟 API 测试。只有提交与全部祖先缓存签名仍有效时才复用任务；清缓存、重启或祖先改变可能新建任务。POST 网络结果未知时不自动重发。供应商素材规格及真实服务效果待用户手动验证。",
+    "category": "MediaToolkit/视频",
+    "inputs": [
+      {
+        "display_name": "API 密钥",
+        "optional": false,
+        "tooltip": "MiniMax API Key；节点非空值优先，留空回退环境变量 MINIMAX_API_KEY；请勿分享含密钥的工作流。",
+        "default": "",
+        "multiline": false,
+        "placeholder": "留空使用 MINIMAX_API_KEY",
+        "id": "api_key",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "原始提示词",
+        "optional": false,
+        "tooltip": "必填；使用生成 768P 源视频时的最终提示词，去除首尾空白后提交。",
+        "default": "",
+        "multiline": true,
+        "placeholder": "生成 768P 源视频时实际使用的最终 prompt",
+        "id": "prompt",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "AIGC 水印",
+        "optional": false,
+        "tooltip": "True 向 API 请求添加 AIGC 水印；False 请求不添加。",
+        "default": false,
+        "label_on": "添加",
+        "label_off": "不添加",
+        "id": "aigc_watermark",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "源视频",
+        "optional": false,
+        "tooltip": "符合供应商 H3 再生成要求的 768P VIDEO；本地文件与内存流按原字节 base64 上传，URL 原样提交。保留旧实现本地单媒体 64 MiB 限制，未将它宣称为供应商限制。",
+        "id": "base_video",
+        "io_type": "VIDEO"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "任务 ID",
+        "tooltip": "API 返回的 task_id，可保存后接查询节点续查；输出顺序与原节点一致。",
+        "is_output_list": false,
+        "id": "task_id",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": true,
+    "is_input_list": false,
+    "not_idempotent": true,
+    "hidden": [
+      "PROMPT",
+      "UNIQUE_ID"
+    ]
+  },
+  {
+    "node_id": "MediaToolkit_SubmitH3FirstFrameRegeneration",
+    "display_name": "提交 H3 首帧视频再生成",
+    "description": "提交 MiniMax-H3 2K 视频再生成任务，立即输出 task_id，不等待生成完成。POST 属于付费服务；本地开发只做模拟 API 测试。只有提交与全部祖先缓存签名仍有效时才复用任务；清缓存、重启或祖先改变可能新建任务。POST 网络结果未知时不自动重发。供应商素材规格及真实服务效果待用户手动验证。",
+    "category": "MediaToolkit/视频",
+    "inputs": [
+      {
+        "display_name": "API 密钥",
+        "optional": false,
+        "tooltip": "MiniMax API Key；节点非空值优先，留空回退环境变量 MINIMAX_API_KEY；请勿分享含密钥的工作流。",
+        "default": "",
+        "multiline": false,
+        "placeholder": "留空使用 MINIMAX_API_KEY",
+        "id": "api_key",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "原始提示词",
+        "optional": false,
+        "tooltip": "必填；使用生成 768P 源视频时的最终提示词，去除首尾空白后提交。",
+        "default": "",
+        "multiline": true,
+        "placeholder": "生成 768P 源视频时实际使用的最终 prompt",
+        "id": "prompt",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "AIGC 水印",
+        "optional": false,
+        "tooltip": "True 向 API 请求添加 AIGC 水印；False 请求不添加。",
+        "default": false,
+        "label_on": "添加",
+        "label_off": "不添加",
+        "id": "aigc_watermark",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "首帧图像",
+        "optional": false,
+        "tooltip": "原始首帧 IMAGE；批次仅取第一张，内部量化 uint8、RGBA 丢弃 alpha 后编码 PNG，素材角色为 first_frame。",
+        "id": "first_frame",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "源视频",
+        "optional": false,
+        "tooltip": "符合供应商 H3 再生成要求的 768P VIDEO；本地文件与内存流按原字节 base64 上传，URL 原样提交。保留旧实现本地单媒体 64 MiB 限制，未将它宣称为供应商限制。",
+        "id": "base_video",
+        "io_type": "VIDEO"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "任务 ID",
+        "tooltip": "API 返回的 task_id，可保存后接查询节点续查；输出顺序与原节点一致。",
+        "is_output_list": false,
+        "id": "task_id",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": true,
+    "is_input_list": false,
+    "not_idempotent": true,
+    "hidden": [
+      "PROMPT",
+      "UNIQUE_ID"
+    ]
+  },
+  {
+    "node_id": "MediaToolkit_SubmitH3ReferenceRegeneration",
+    "display_name": "提交 H3 多模态参考视频再生成",
+    "description": "提交 MiniMax-H3 2K 视频再生成任务，立即输出 task_id，不等待生成完成。POST 属于付费服务；本地开发只做模拟 API 测试。只有提交与全部祖先缓存签名仍有效时才复用任务；清缓存、重启或祖先改变可能新建任务。POST 网络结果未知时不自动重发。供应商素材规格及真实服务效果待用户手动验证。",
+    "category": "MediaToolkit/视频",
+    "inputs": [
+      {
+        "display_name": "API 密钥",
+        "optional": false,
+        "tooltip": "MiniMax API Key；节点非空值优先，留空回退环境变量 MINIMAX_API_KEY；请勿分享含密钥的工作流。",
+        "default": "",
+        "multiline": false,
+        "placeholder": "留空使用 MINIMAX_API_KEY",
+        "id": "api_key",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "原始提示词",
+        "optional": false,
+        "tooltip": "必填；使用生成 768P 源视频时的最终提示词，去除首尾空白后提交。",
+        "default": "",
+        "multiline": true,
+        "placeholder": "生成 768P 源视频时实际使用的最终 prompt",
+        "id": "prompt",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "AIGC 水印",
+        "optional": false,
+        "tooltip": "True 向 API 请求添加 AIGC 水印；False 请求不添加。",
+        "default": false,
+        "label_on": "添加",
+        "label_off": "不添加",
+        "id": "aigc_watermark",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "源视频",
+        "optional": false,
+        "tooltip": "符合供应商 H3 再生成要求的 768P VIDEO；本地文件与内存流按原字节 base64 上传，URL 原样提交。保留旧实现本地单媒体 64 MiB 限制，未将它宣称为供应商限制。",
+        "id": "base_video",
+        "io_type": "VIDEO"
+      },
+      {
+        "display_name": "参考音频",
+        "optional": true,
+        "tooltip": "可选 AUDIO；取第一批 waveform，按 sample_rate 重编码 MP3 192 kb/s，素材角色 reference_audio；需要 PyAV。",
+        "id": "audio",
+        "io_type": "AUDIO"
+      },
+      {
+        "display_name": "参考图像 1",
+        "optional": true,
+        "tooltip": "可选第 1 路 IMAGE；只取该批第一张，编码 PNG；图像依输入 1～4 的顺序追加，角色 reference_image，未连接则跳过。",
+        "id": "image_1",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "参考图像 2",
+        "optional": true,
+        "tooltip": "可选第 2 路 IMAGE；只取该批第一张，编码 PNG；图像依输入 1～4 的顺序追加，角色 reference_image，未连接则跳过。",
+        "id": "image_2",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "参考图像 3",
+        "optional": true,
+        "tooltip": "可选第 3 路 IMAGE；只取该批第一张，编码 PNG；图像依输入 1～4 的顺序追加，角色 reference_image，未连接则跳过。",
+        "id": "image_3",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "参考图像 4",
+        "optional": true,
+        "tooltip": "可选第 4 路 IMAGE；只取该批第一张，编码 PNG；图像依输入 1～4 的顺序追加，角色 reference_image，未连接则跳过。",
+        "id": "image_4",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "任务 ID",
+        "tooltip": "API 返回的 task_id，可保存后接查询节点续查；输出顺序与原节点一致。",
+        "is_output_list": false,
+        "id": "task_id",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": true,
+    "is_input_list": false,
+    "not_idempotent": true,
+    "hidden": [
+      "PROMPT",
+      "UNIQUE_ID"
+    ]
+  },
+  {
+    "node_id": "MediaToolkit_FetchH3Regeneration",
+    "display_name": "查询并下载 H3 视频",
+    "description": "按已有 task_id 查询 H3 视频，成功后下载到宿主 output。返回真实 SDK VIDEO、原 task_id、状态 JSON；不创建新任务。查询网络故障最多连续重试 10 次，总时限 1800 秒；本地中断不代表远端取消。下载经长度、解码与校验记录检查后原子发布，同任务在本进程串行下载；无有效完成记录的已有文件重新获取。缓存不保证跨进程去重或供应商素材完全性。真实 API/宿主输出目录效果待用户手动验证。",
+    "category": "MediaToolkit/视频",
+    "inputs": [
+      {
+        "display_name": "API 密钥",
+        "optional": false,
+        "tooltip": "MiniMax API Key；节点非空值优先，留空回退环境变量 MINIMAX_API_KEY；请勿分享含密钥的工作流。",
+        "default": "",
+        "multiline": false,
+        "placeholder": "留空使用 MINIMAX_API_KEY",
+        "id": "api_key",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "任务 ID",
+        "optional": false,
+        "tooltip": "非空 task_id；可用于重启后主动续查，仍受供应商查询窗口约束。",
+        "default": "",
+        "multiline": false,
+        "placeholder": "连接提交输出，或粘贴已有任务 ID",
+        "id": "task_id",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "查询间隔",
+        "optional": false,
+        "tooltip": "正常状态查询间隔，单位秒，1～60；网络故障重试间隔最多 3 秒，总时限 1800 秒。",
+        "default": 5,
+        "min": 1,
+        "max": 60,
+        "step": 1,
+        "id": "poll_interval",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "视频",
+        "tooltip": "下载文件包装为 SDK InputImpl.VideoFromFile，保留 VIDEO 类型，可接宿主保存视频节点。",
+        "is_output_list": false,
+        "id": "video",
+        "io_type": "VIDEO"
+      },
+      {
+        "display_name": "任务 ID",
+        "tooltip": "去除首尾空白后的原 task_id；用于保存与继续查询。",
+        "is_output_list": false,
+        "id": "task_id",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "状态 JSON",
+        "tooltip": "成功任务的原始 task 状态 JSON；只作为状态输出，不写入日志。",
+        "is_output_list": false,
+        "id": "status_json",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": true,
+    "is_input_list": false,
+    "not_idempotent": true,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SelectVideoWithConfirmation",
+    "display_name": "视频选择与确认",
+    "description": "从三路 VIDEO 按 selected 选择原对象。首次 Queue 中断，后续不同 Queue 的同选择/同媒体版本确认后放行；第三次及后续可复用确认，改选、换媒体或重启重新确认。每次执行检查输入存在，无文件持久化状态；连接的上游仍 eager 求值。只支持带稳定 extra_pnginfo.workflow.id 的上下文，URL 无可信版本不支持确认。媒体内容身份包含解码后帧、音频、帧率及 alpha，开销待实际视频验收。真实宿主队列/工作流隔离待用户手动验证。",
+    "category": "MediaToolkit/视频",
+    "inputs": [
+      {
+        "display_name": "选择视频",
+        "optional": false,
+        "tooltip": "video_1 选第 1 路；video_2 选第 2 路；video_3 选第 3 路。选择必须对应已提供的 VIDEO，改选需下一次 Queue 确认。",
+        "default": "video_1",
+        "multiselect": false,
+        "options": [
+          "video_1",
+          "video_2",
+          "video_3"
+        ],
+        "id": "selected",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "视频 1",
+        "optional": true,
+        "tooltip": "可选第 1 路原生 VIDEO，透传其对象及音频；未连接时不能选择该路放行。",
+        "id": "video_1",
+        "io_type": "VIDEO"
+      },
+      {
+        "display_name": "视频 2",
+        "optional": true,
+        "tooltip": "可选第 2 路原生 VIDEO，透传其对象及音频；未连接时不能选择该路放行。",
+        "id": "video_2",
+        "io_type": "VIDEO"
+      },
+      {
+        "display_name": "视频 3",
+        "optional": true,
+        "tooltip": "可选第 3 路原生 VIDEO，透传其对象及音频；未连接时不能选择该路放行。",
+        "id": "video_3",
+        "io_type": "VIDEO"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "所选视频",
+        "tooltip": "确认后的原 VIDEO 对象，不转换媒体、不改变帧或音频。",
+        "is_output_list": false,
+        "id": "video",
+        "io_type": "VIDEO"
+      },
+      {
+        "display_name": "选择序号",
+        "tooltip": "所选输入编号：video_1→1、video_2→2、video_3→3，保留原输出槽顺序。",
+        "is_output_list": false,
+        "id": "selected_index",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": true,
+    "hidden": [
+      "UNIQUE_ID",
+      "EXTRA_PNGINFO"
+    ]
+  },
+  {
+    "node_id": "MediaToolkit_ConcatenateStrings",
+    "display_name": "拼接文本",
+    "description": "按第一段文本、分隔符、第二段文本的顺序拼接，保留空白和空文本。各输入必须是文本；宿主列表按正常逐项求值处理。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "display_name": "第一段文本",
+        "optional": false,
+        "tooltip": "第一段文本，保留原始空白。",
+        "default": "",
+        "multiline": false,
+        "id": "string1",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "第二段文本",
+        "optional": false,
+        "tooltip": "第二段文本，保留原始空白。",
+        "default": "",
+        "multiline": false,
+        "id": "string2",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "分隔符",
+        "optional": false,
+        "tooltip": "插入两段文本之间的分隔符；为空时直接连接。",
+        "default": "",
+        "multiline": false,
+        "id": "separator",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "拼接结果",
+        "tooltip": "第一段文本、分隔符和第二段文本组成的结果。",
+        "is_output_list": false,
+        "id": "concatenated_string",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_DelayData",
+    "display_name": "延迟数据透传",
+    "description": "实际执行时先回收Python垃圾，并在CUDA可用时清理未使用的CUDA缓存和IPC缓存，再等待指定秒数后返回原始数据对象。不卸载模型、不重置显存峰值统计，不保证释放仍被引用的活跃显存。等待支持宿主取消；清理失败会记录警告并继续等待。保留默认缓存：命中缓存时不重新清理或等待。仅延迟依赖本输出的下游，不控制其他节点组的执行顺序。张量批量完整透传；宿主列表按正常逐项求值处理。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "display_name": "输入数据",
+        "optional": false,
+        "tooltip": "需要延迟传递的数据；输出保留同一个对象及其批量、类型和设备。",
+        "id": "input_data",
+        "io_type": "*"
+      },
+      {
+        "display_name": "延迟秒数",
+        "optional": false,
+        "tooltip": "本节点实际执行时等待的整数秒数，范围1至100秒；缓存命中时不等待。等待期间可取消。",
+        "default": 5,
+        "min": 1,
+        "max": 100,
+        "step": 1,
+        "id": "delay_seconds",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "输出数据",
+        "tooltip": "等待完成后返回原始输入对象；取消时不产出结果。",
+        "is_output_list": false,
+        "id": "output_data",
+        "io_type": "*"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_DetectWhiteMaskPixel",
+    "display_name": "检测掩码白色像素",
+    "description": "检查整张或整个批次掩码是否含白色像素。输入为非空二维 [H,W] 或三维 [B,H,W] 浮点张量，所有值须有限且位于 [0,1]。整个输入的最大值大于或等于 1 时输出整数 1，否则输出 2；此结果表示像素内容，不表示是否连接了掩码。",
+    "category": "MediaToolkit/掩码",
+    "inputs": [
+      {
+        "display_name": "掩码",
+        "optional": false,
+        "tooltip": "非空二维或三维浮点掩码，范围 [0,1]；检查所有批次，任意像素达到 1 即为白色。",
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "检测结果",
+        "tooltip": "整个输入最大值 >=1 返回 1，否则返回 2；全黑、半灰和未达到 1 的掩码均返回 2。",
+        "is_output_list": false,
+        "id": "result",
+        "io_type": "INT"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_CreateRGBAFromMask",
+    "display_name": "由掩码生成透明图像",
+    "description": "取图像首帧的 RGB 与掩码首张生成 RGBA；RGB 不预乘透明度，原图 alpha 被掩码替代。输入 IMAGE 为非空 [B,H,W,3/4]、MASK 为非空 [B,H,W] 浮点张量，所有值须有限且位于 [0,1]。掩码尺寸不同时使用 OpenCV 默认线性插值缩放；保留实际不透明度，0=透明、0.5=半透明、1=不透明，不按最大值归一化，也不自动反转。官方 LoadImage 的 MASK 为 1-alpha，使用前须显式取反。输出 CPU float32 [1,H,W,4]。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "非空 [B,H,W,3/4] 浮点图像，范围 [0,1]；只取首帧前三通道，原 alpha 不参与输出。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "不透明度掩码",
+        "optional": false,
+        "tooltip": "非空 [B,H,W] 浮点掩码，范围 [0,1]；只取首张，1=不透明、0=透明，中间值保留。尺寸不同线性缩放；官方 LoadImage 的 MASK 须先显式取反。",
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "透明通道图像",
+        "tooltip": "首帧非预乘 RGBA，CPU float32 [1,H,W,4]；前三通道保留输入 RGB，第四通道为掩码不透明度。",
+        "is_output_list": false,
+        "id": "rgba_image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  }
+]

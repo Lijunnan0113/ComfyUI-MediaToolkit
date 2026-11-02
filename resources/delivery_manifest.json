@@ -1,0 +1,538 @@
+[
+  {
+    "path": "__init__.py",
+    "sha256": "a8f47bf735e051f7d879d099588c3af31f4d9b1d03e4c0950e84c2ae724ae726"
+  },
+  {
+    "path": "AGENTS.md",
+    "sha256": "ff15948554a150abc42344f010b6fe188378774e8f4ab378fede523481f85fdc"
+  },
+  {
+    "path": "core/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "core/color.py",
+    "sha256": "f2d705cab00299155561a5ad4299d0a452cf702b7cf92e111198569880c738c3"
+  },
+  {
+    "path": "core/compositing.py",
+    "sha256": "e9afabef23e59e650006a0b46c694d689ef40b33033bfe571815d5007cc336b3"
+  },
+  {
+    "path": "core/files.py",
+    "sha256": "8b53dd2f2834f8708d907066ac780dbb41455ef64b0b187263fb28e083824838"
+  },
+  {
+    "path": "core/model_loading.py",
+    "sha256": "da016406519690d4cd6fda8b74666b41e963d95c1ff8c11ba5dd5f0a91dbf53c"
+  },
+  {
+    "path": "core/tensors.py",
+    "sha256": "e16a1cf1c9af7dff445c08c11bc523be327378ffea6a6f3aeb369dc34dac7d8b"
+  },
+  {
+    "path": "core/validation.py",
+    "sha256": "e4be9f47ccf4a6f61081007b9665bbd97123742aa38c11f805d097cb2f88596a"
+  },
+  {
+    "path": "core/video.py",
+    "sha256": "38f59a87f2f67444cdb274c2c04108fb2a138541d4b20ba1c5ef657fc1cb89d9"
+  },
+  {
+    "path": "core/workflow.py",
+    "sha256": "d6567baf205ef79864705a72694b9e00bf0773ac3a8f288e6889a9034ef50fb7"
+  },
+  {
+    "path": "docs/BiRefNet模型安装.md",
+    "sha256": "3a3876aae7e12574bb040b19993d760ffddd92806392798af77ec4b76f556cd6"
+  },
+  {
+    "path": "docs/H3视频节点重设计.md",
+    "sha256": "86f0de2db771592fcc37ba52cf04eda5bc6862665455dd5a4ce46d0f9b75872e"
+  },
+  {
+    "path": "docs/MediaToolkit_AlignImagesByFeatures.md",
+    "sha256": "7cf6105539fa7b4dd60c6daee6456889ebd80f45eef6c54bdb1d682ace1466da"
+  },
+  {
+    "path": "docs/MediaToolkit_ApplyColorCorrection.md",
+    "sha256": "cf9f1a06d3c60111bf9ed2787ffa4da0af4acf9e4b7a327dbf299a13694a0fe5"
+  },
+  {
+    "path": "docs/MediaToolkit_ApplyWhiteBalance.md",
+    "sha256": "4e83c5b1e3593cf869d8409bf6e6b2eae278283ee20b0833000cf5ec0c844ac2"
+  },
+  {
+    "path": "docs/MediaToolkit_BlendImagesWithMask.md",
+    "sha256": "a66223f732d77c0e931dd37fde0cfeba671f7e37302bbdb9c079de70528467e9"
+  },
+  {
+    "path": "docs/MediaToolkit_BlendImageWithAlpha.md",
+    "sha256": "e5427d5b91b32e181e304d1f8ee1c369663150c7f1787d8d29a934ae849d47ef"
+  },
+  {
+    "path": "docs/MediaToolkit_CalibrateColorsFromReference.md",
+    "sha256": "c16f98c3fae78a08afb89bcb08b8207f7985ab2ab65f16cbf9e602d04a205099"
+  },
+  {
+    "path": "docs/MediaToolkit_CompareMaskSimilarity.md",
+    "sha256": "14b6b11e55c38318ea1d77fa26e6c5b721af400a319910d9d338719bcf9ff337"
+  },
+  {
+    "path": "docs/MediaToolkit_ComputeColorCorrection.md",
+    "sha256": "1fed900767d198a9a3e62f271fd224ca4584697927be5ad7b41eff8cab75b669"
+  },
+  {
+    "path": "docs/MediaToolkit_ComputeWhiteBalance.md",
+    "sha256": "779c9a555fa68c355ad7335a49e617af437b765180e80d6556bd80ce48316df7"
+  },
+  {
+    "path": "docs/MediaToolkit_ConcatenateStrings.md",
+    "sha256": "4730aac3c986ef7eb4289d6fef13a87a317b6dd0c55d6c376623ec1a48d9ec63"
+  },
+  {
+    "path": "docs/MediaToolkit_CreateMaskFromBBoxes.md",
+    "sha256": "a3fce02112ce061226a3794d74032cb8467b29be914a2035844589cf57f42575"
+  },
+  {
+    "path": "docs/MediaToolkit_CreateRGBAFromMask.md",
+    "sha256": "c80cca2aca6f7bb9b7b247d6d0f1ba776d6fd1fa1ae0eb147d22947b833f6a3d"
+  },
+  {
+    "path": "docs/MediaToolkit_CropImageByMaskCentroid.md",
+    "sha256": "bd953869fca859f2b13629cb03bc2856c70413768f72fa50f4669f8228b0e234"
+  },
+  {
+    "path": "docs/MediaToolkit_DelayData.md",
+    "sha256": "edf1970da485907ff39d55391c58458bac72edbdbea507e5f28514f569b35aee"
+  },
+  {
+    "path": "docs/MediaToolkit_DetectWhiteMaskPixel.md",
+    "sha256": "6ba415d1a06de244b90f9f52cf9298cc55763c4efbc1803072d48d0c9709d910"
+  },
+  {
+    "path": "docs/MediaToolkit_DrawBBoxesAndMask.md",
+    "sha256": "bb854769b9a04788e1e3e06e39ecc0b0503a6fffff9bb4e4abc6014e0f377a67"
+  },
+  {
+    "path": "docs/MediaToolkit_DrawMaskContour.md",
+    "sha256": "e8a634427ddd406069c2109aca3caf29c1dee1d878be0fb90ffcbd67816990ff"
+  },
+  {
+    "path": "docs/MediaToolkit_ExpandMaskDirections.md",
+    "sha256": "7228eae558c59e5f2fc333be8fd0e82cf660e0a1b66009e60992867eb1e0882b"
+  },
+  {
+    "path": "docs/MediaToolkit_FetchH3Regeneration.md",
+    "sha256": "cd1caeb8bd8be7d14c581e729f8c7d8f9a18303a2db2d38716867967ff6e0133"
+  },
+  {
+    "path": "docs/MediaToolkit_FuseImageDetails.md",
+    "sha256": "5197eb661ce521407f1a96bff029ad0df23bbf4701a0b5d5ea0a24b5c8690cfc"
+  },
+  {
+    "path": "docs/MediaToolkit_GetImageMaxDimension.md",
+    "sha256": "421f9fef3d3a3dc70af1ff8e9af7184f29de610587e199380fc193eda466cff4"
+  },
+  {
+    "path": "docs/MediaToolkit_ListSubfolders.md",
+    "sha256": "84b6fe6ea5544b29646a68e2776960065b52707c661466ed904ae841213376ce"
+  },
+  {
+    "path": "docs/MediaToolkit_LoadImageByFolderIndex.md",
+    "sha256": "7cd79e46bfd523a098a5ef8912a0003f0f109f2c8749fea8b361958e4375f709"
+  },
+  {
+    "path": "docs/MediaToolkit_LoadRGBAImage.md",
+    "sha256": "4e2ead6ec9267ca4cba0056cc1ea1f1a1bfce6120c9a06679e35c19a1caee057"
+  },
+  {
+    "path": "docs/MediaToolkit_MarkOptionalImage.md",
+    "sha256": "141b5b710e38fe7c617d735a22a3915c4298e2537efee78f6cafc671228c713e"
+  },
+  {
+    "path": "docs/MediaToolkit_MarkOptionalMask.md",
+    "sha256": "a854f9142fa3604bc8bb7e5028dbd48baf47fb8860232f4a4cd1972a1d72f699"
+  },
+  {
+    "path": "docs/MediaToolkit_MatchNeutralColors.md",
+    "sha256": "112b9a721fc0e281ceb9b59065e9e3f4c0525fde26d229b548b9b2f5d7de72da"
+  },
+  {
+    "path": "docs/MediaToolkit_MaxIntegers.md",
+    "sha256": "a5e2324eb9d0e34e12d2d80872cd6c489070a49a1cbf1b9f3ede55d9d890f73c"
+  },
+  {
+    "path": "docs/MediaToolkit_OverlayLogoFromFile.md",
+    "sha256": "343c1157b6a0188d331e1185f5e3ce044dc50a0c700e7fee6f417a903f141957"
+  },
+  {
+    "path": "docs/MediaToolkit_RemoveBackgroundBiRefNet.md",
+    "sha256": "d89632a9bd452145f25929425d95bc2514caf07cf07af91e1315917206227e1f"
+  },
+  {
+    "path": "docs/MediaToolkit_ReturnImageWhenEnabled.md",
+    "sha256": "6bd5cd0402db3c54ad07c99ff9a23ae709cfa0ba7a4a68262944f1d151eda91e"
+  },
+  {
+    "path": "docs/MediaToolkit_RGBToHex.md",
+    "sha256": "e1183ae48b087c76f09493db0ad8edaafdc4a9c94abb7bbdb55872868e0a6c53"
+  },
+  {
+    "path": "docs/MediaToolkit_SampleCornerRGB.md",
+    "sha256": "2f5d9d9593bc967855dbd978bd74562c3b75f16b2efb2789797a7884f0118a5e"
+  },
+  {
+    "path": "docs/MediaToolkit_SelectImageByBoolean.md",
+    "sha256": "0408f8dd58ae3fa418345a14ed10e7f1f24a3c2d0452a6e4c8fbfced7a63e2d5"
+  },
+  {
+    "path": "docs/MediaToolkit_SelectImageByPriority.md",
+    "sha256": "549b2ffccdd9706289c0c42f5bfc17b03cd2d4d090d2c7bb5d13cf9ddd961d39"
+  },
+  {
+    "path": "docs/MediaToolkit_SelectImageWithPresence.md",
+    "sha256": "b862fe2e7970287ded6b9234a6c110e8716ff94e44d9a27a40754edd246c38a3"
+  },
+  {
+    "path": "docs/MediaToolkit_SelectNonemptyText.md",
+    "sha256": "08fa0ca7eafb584c0d788d199b75221bc338934dc251ac6768a9bdffbba52989"
+  },
+  {
+    "path": "docs/MediaToolkit_SelectPresentImage.md",
+    "sha256": "318f01d08fe8a61f88af1a2adb7b9ba3deb838504b087c7d6f23f006b10bfca1"
+  },
+  {
+    "path": "docs/MediaToolkit_SelectVideoWithConfirmation.md",
+    "sha256": "c9ef9564ed2cc8b356f8e3e3d1a635437ff74569e0d3e5ed46afa3c1f976b4ad"
+  },
+  {
+    "path": "docs/MediaToolkit_SharpenImageEdges.md",
+    "sha256": "06ec34c54a7e184a32d187a9bfacec31b7aa018d784acdcaae699b6e62ec5e88"
+  },
+  {
+    "path": "docs/MediaToolkit_SharpenMaskEdges.md",
+    "sha256": "59c85f8afdfc6e6b791ff504c1f38687c8ef8a424deb12a3b87b580bb7f77372"
+  },
+  {
+    "path": "docs/MediaToolkit_StackImageFocus.md",
+    "sha256": "8d485c644d490bb7fa0278999b6dd1feda96130e26801e7891d68d77d612aa50"
+  },
+  {
+    "path": "docs/MediaToolkit_StackImagesVertically.md",
+    "sha256": "cea8742fd2682bdf312c6449f3eca020639aa3b4ec2694f2963f6c753188dbd2"
+  },
+  {
+    "path": "docs/MediaToolkit_SubmitH3FirstFrameRegeneration.md",
+    "sha256": "407c1ba50d8e0417786ba4fcb24d2b31c4319410d30e1cfadf29682f12fecde1"
+  },
+  {
+    "path": "docs/MediaToolkit_SubmitH3ReferenceRegeneration.md",
+    "sha256": "0150bfef6ffc3afdf821c7ae098c53a380b84bb820741f5f68fdf9df4ec816b6"
+  },
+  {
+    "path": "docs/MediaToolkit_SubmitH3TextRegeneration.md",
+    "sha256": "12cf0fe4284af85f0fa1c93e47cb532bb21aee3a66e56e9d25e7b91cc4a1505f"
+  },
+  {
+    "path": "docs/MediaToolkit_SwitchImageWithState.md",
+    "sha256": "207deccb0ffcbaa5fa431b9705a6812af12d7e8c9ad2ffdc732ef6065fb00844"
+  },
+  {
+    "path": "docs/MediaToolkit_SwitchLabeledImage.md",
+    "sha256": "54dd748c452d315c1e782b5c240bbafd32d01a1a5efb36f3b358237e394d830d"
+  },
+  {
+    "path": "docs/MediaToolkit_UseImageOrSolidColor.md",
+    "sha256": "ae433c9b1dc493da87b30183f39fbbb016cec0350e708b71f19f7eb4cd147b4c"
+  },
+  {
+    "path": "docs/手动验收清单.md",
+    "sha256": "b0eff5bace058e7056a8d89deb3620482c007c1fc713f7eb96a155647e23016f"
+  },
+  {
+    "path": "docs/节点迁移映射.md",
+    "sha256": "a62b21fd9f91890ee5584ac167bb20b4ff86138190ed430673d2c6f4bbaf65da"
+  },
+  {
+    "path": "docs/视频验证说明.md",
+    "sha256": "01549a8e2b73c3027068e2da3980c9501defd6fa4d009c9eee7b6da219dff7f6"
+  },
+  {
+    "path": "docs/验证报告.md",
+    "sha256": "86da910673c1d9d2cc82df30579047830a539aacc996a86302406c54353ab2be"
+  },
+  {
+    "path": "extension.py",
+    "sha256": "b43121a6d755cade1d837f8f2ba97490fd9a158f931404b3cf9497dc4ab8033d"
+  },
+  {
+    "path": "nodes/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/color/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/color/apply_color_correction.py",
+    "sha256": "3a29ee616e3e2237eb87c3926a010f51c773690fb2c94143671a70b7d905f0bd"
+  },
+  {
+    "path": "nodes/color/apply_white_balance.py",
+    "sha256": "fc7fb10d0c5cabf5d8ceb34ce4e68b41eed67ab6636ec755c2824745313eb786"
+  },
+  {
+    "path": "nodes/color/calibrate_colors.py",
+    "sha256": "f2b6492775661a3067e2d1034e7da6e2a8396f19bc75af7f4622419d0b3770cb"
+  },
+  {
+    "path": "nodes/color/compute_color_correction.py",
+    "sha256": "bc5ca65d5aadee01d2563aa4bef5983e3ca5c9ce6910b8992c3013e7608a9dd0"
+  },
+  {
+    "path": "nodes/color/compute_white_balance.py",
+    "sha256": "c419a5c569f2ef6cf9cdc8169197bb3d58fb3b6fb6310aff74bb6e162d1c4f69"
+  },
+  {
+    "path": "nodes/color/match_neutral_colors.py",
+    "sha256": "dac3fc230d7797bd50bc4f2874341e88faa7a22c85522400b93d940a246b7a6b"
+  },
+  {
+    "path": "nodes/color/rgb_to_hex.py",
+    "sha256": "ea50dd19227eaa61119c7ea3e16d8ff11d68c7b3d3fbdfcf15ba9c6bc037b88b"
+  },
+  {
+    "path": "nodes/color/sample_corner_rgb.py",
+    "sha256": "e97f5438f7c6c4be08dbfa2d63c8a1562b918ea4fbe2bcf92956141700d31162"
+  },
+  {
+    "path": "nodes/image/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/image/alpha_blend.py",
+    "sha256": "50e44902358d27e2b18cbd4f2543c0cecfed913b0b198ea8e341a2f51de82eff"
+  },
+  {
+    "path": "nodes/image/create_rgba_from_mask.py",
+    "sha256": "4eb4bef09b4873ce3f4b66edaee8b170409555cd101e406eb240fd946f58c0cb"
+  },
+  {
+    "path": "nodes/image/detail_fusion.py",
+    "sha256": "25f729eaa164d66c01d9cc5cfa93d4f5739efe8f124f6892f070cad96e2cfbc0"
+  },
+  {
+    "path": "nodes/image/edge_sharpen.py",
+    "sha256": "1dd54b1d844f882351e0b38570b566e2ee7a16d84906f42ac1a9ce54e81ec59e"
+  },
+  {
+    "path": "nodes/image/feature_alignment.py",
+    "sha256": "4764beae44839c538eec41c7c91e1b02bb0e49c1a6771745e99202358fabeb3e"
+  },
+  {
+    "path": "nodes/image/focus_stack.py",
+    "sha256": "3e97264352257dacdef227497b96e2e80576c2ca337b2628026841260ff14561"
+  },
+  {
+    "path": "nodes/image/image_max_dimension.py",
+    "sha256": "5052f29d0503613103ace0a5268e4e64cef7fa5abe97f3d8850d4dda270c0b62"
+  },
+  {
+    "path": "nodes/image/image_stack.py",
+    "sha256": "b276e42a262cd00b2dfd41896b5eb72ba08efe1bed6e1635eea295fa442d7d3d"
+  },
+  {
+    "path": "nodes/image/logo_overlay.py",
+    "sha256": "8c888a91f05d285719467d0360ecac2f94c681005be7b171335c5fe5d933f73e"
+  },
+  {
+    "path": "nodes/image/masked_blend.py",
+    "sha256": "c16f940c1066af8d3f925c94fa211e129e33dba0a5219e764c3d6962c3b4b5ab"
+  },
+  {
+    "path": "nodes/image/smart_crop.py",
+    "sha256": "cf52f423fd3b81d1b5131f6ce3b9dd8a5e2691441c701c77daec9d527bed9f6e"
+  },
+  {
+    "path": "nodes/io/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/io/folder_image_loader.py",
+    "sha256": "cfcb60f0157691717a1d53040adb0db8e70aeb88a67c443eb489b36dbc448f00"
+  },
+  {
+    "path": "nodes/io/folder_lister.py",
+    "sha256": "de539739de2708fa77ff4b174a7e66a269aafba27b1292afac8a7867fe77c8a7"
+  },
+  {
+    "path": "nodes/io/load_rgba.py",
+    "sha256": "a3a2bdd6ed346215918cdd34163903804dbc0e147e1ace7479595608a582dc90"
+  },
+  {
+    "path": "nodes/mask/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/mask/detect_white_mask_pixel.py",
+    "sha256": "44716e9f66aa89dc050bba63f7b1c2042f23c8bc786ae7c774380dc3c593ac3b"
+  },
+  {
+    "path": "nodes/mask/draw_bboxes_mask.py",
+    "sha256": "a3efbf934c9cf123dcef1da3681cfe138b27f9c3d15ab101c1da591f9e0e692f"
+  },
+  {
+    "path": "nodes/mask/mask_comparison.py",
+    "sha256": "9a8d292c6b3a616d7a0f12e0234f8e5d2004d6c46ed8b972b10fa4c0ebd60862"
+  },
+  {
+    "path": "nodes/mask/mask_contour.py",
+    "sha256": "8e4663f79e5ee3472353982d8322968caf809f1187336d51a4688f55f999e115"
+  },
+  {
+    "path": "nodes/mask/mask_edge_sharpen.py",
+    "sha256": "24979d687712e4400ca404af07c0db22522d8051f3bcb4399b98ac2b6756549f"
+  },
+  {
+    "path": "nodes/mask/mask_expand.py",
+    "sha256": "1c1700bb116004f0cd9aa5e950d98d9404b8743ecab0cf362f8d96170af468e4"
+  },
+  {
+    "path": "nodes/mask/mask_from_bbox.py",
+    "sha256": "3c7f67f2399e78652d89bd717d24036352055e044dda013543ef92b9cc399277"
+  },
+  {
+    "path": "nodes/segmentation/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/segmentation/remove_background_birefnet.py",
+    "sha256": "7c6a1159e8657efa737e9304ed54a8b548998acbee1f40b75e8f324da6c687ce"
+  },
+  {
+    "path": "nodes/video/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/video/h3_regeneration.py",
+    "sha256": "57c63e6cec3982163c21da648291f90b1d5c68f5797fe4fa6c3714fa25ead360"
+  },
+  {
+    "path": "nodes/video/select_video_with_confirmation.py",
+    "sha256": "712277aba3ce2753ba7004eb356680df00a61f930c38e030dc68a03aa7236247"
+  },
+  {
+    "path": "nodes/workflow/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nodes/workflow/bool_gate.py",
+    "sha256": "c25ce733d578010c13b852092e0734df964ba05cbd079a3505e06cb36ec46dc3"
+  },
+  {
+    "path": "nodes/workflow/bool_image_switch.py",
+    "sha256": "521eea9c7314d6c513687b9a51fa77492503684587fc805ae40db8397224f103"
+  },
+  {
+    "path": "nodes/workflow/bool_switch.py",
+    "sha256": "b7efd8bde1e4bebdabdf14fcc62c4475a29594e0dd389c9c3875bba6466c746e"
+  },
+  {
+    "path": "nodes/workflow/concatenate_strings.py",
+    "sha256": "fed2d2314f49c5cd62ad5a8423e292d6af8ea7dc0cfb68509738b3d535aac851"
+  },
+  {
+    "path": "nodes/workflow/delay_data.py",
+    "sha256": "4626d4fecd4759f44279b0bfcae0bf34a0b2c97d9fd2b56eb5994489e7771477"
+  },
+  {
+    "path": "nodes/workflow/group_switch.py",
+    "sha256": "6284a461d6ea339d52f111f8756e60d2b872a290a743cd944c768d46f284b05c"
+  },
+  {
+    "path": "nodes/workflow/image_detector.py",
+    "sha256": "f1640a8891e6142bf88de1f5fe172c02b9ffacf17aaa4072e9df95a3e0cc7e0c"
+  },
+  {
+    "path": "nodes/workflow/image_or_solid.py",
+    "sha256": "72bde18ec043db5cdc75c2609495f949913d130e904bbbee8af1c6446fbd2e52"
+  },
+  {
+    "path": "nodes/workflow/image_switch.py",
+    "sha256": "c1ba66ad97f8f9063f59a81f5ed70f2331f7b3892b276a778a3f2c7c30d9813c"
+  },
+  {
+    "path": "nodes/workflow/max_int.py",
+    "sha256": "c07f7e4c2cb4ce3f8192aeccf8a6fd5baab1e9788686e4fd9473c8167ae4a2ad"
+  },
+  {
+    "path": "nodes/workflow/optional_image.py",
+    "sha256": "c624e59b936072b95047e9ace0f36fd32c23a830ee794133037e68191606626a"
+  },
+  {
+    "path": "nodes/workflow/optional_mask.py",
+    "sha256": "1d107a27ed6c402a9d52b45bc0eda6412b525c767e3e60d047023c72364bfb37"
+  },
+  {
+    "path": "nodes/workflow/priority_selection.py",
+    "sha256": "7cb5dc34dabe6f3d6e22a5765e972907ed0e15243cb16a28d833f7c4b9f751cf"
+  },
+  {
+    "path": "nodes/workflow/text_switch.py",
+    "sha256": "0f55c9529ca21a956d6a6dbba5d9adfc70f22018b4cd43d7c8fa3c7c065e2cbf"
+  },
+  {
+    "path": "pyproject.toml",
+    "sha256": "64b79f128e6d40462d0c703413ab98aa839f1d739e6d507e7f9eced9db77b5f2"
+  },
+  {
+    "path": "README.md",
+    "sha256": "0e2c790ccaadbff61fe49e8af181344287ed847bfa0af0626200b18c8f80fb27"
+  },
+  {
+    "path": "requirements.txt",
+    "sha256": "f7a30e672df5b2b57964cc1721b61779762e9d90a95e11f60b87f4e8968da7bb"
+  },
+  {
+    "path": "resources/color_charts/CC24_sRGB_finlayson2015.npy",
+    "sha256": "85c0fd2c20d44e9500520492d26f6a2e62cd4a591ea2ff229eb02620a07fefd0"
+  },
+  {
+    "path": "resources/color_charts/Datacolor24_sRGB.npy",
+    "sha256": "87af842688340f92b9f0b1c75204c7cd270e53b7c4d9d81db51365101eda051b"
+  },
+  {
+    "path": "resources/color_charts/SC24_sRGB_finlayson2015.npy",
+    "sha256": "57df65c1fc1739f4efd93e26f1802a4e756b1e034237df945370a439398cd2cd"
+  },
+  {
+    "path": "resources/node_manifest.json",
+    "sha256": "7e74c3e5ab3100548809dc2491f81ff8bd674c09dc5be80fa42d4cad09becc62"
+  },
+  {
+    "path": "resources/schema_manifest.json",
+    "sha256": "5649707e0b6f10183a31a00fec66bbc2059c35088c5adf3b63f4aca851b1adac"
+  },
+  {
+    "path": "tools/convert_workflow.py",
+    "sha256": "b2324433b6f81121770fb5093a97574d9e13ba77862f80ca9c6ac19a4afc47d6"
+  },
+  {
+    "path": "tools/export_node_help.py",
+    "sha256": "936ed52a6461f2af49fc39449945f8b6fb4b211a22a50758f75168ddcdfa1f1a"
+  },
+  {
+    "path": "tools/freeze_legacy_contracts.py",
+    "sha256": "69630f714720a2d76005bec78b0ab3c984a2fb1886c4cc9dc0a0945c6425886a"
+  },
+  {
+    "path": "tools/verify_delivery.py",
+    "sha256": "8b3f79a87560f8d9c427dcd906b38da661463c8ce55198704006604a7fc4e942"
+  },
+  {
+    "path": "重构方案.md",
+    "sha256": "5fc7f17d7940f4a152fb26f212545f56e1508fec0ae13ab6fcadb1a0298f412f"
+  }
+]

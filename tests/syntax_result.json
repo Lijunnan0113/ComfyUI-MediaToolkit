@@ -1,0 +1,12 @@
+{
+  "files_checked": 89,
+  "status": "passed",
+  "scope": [
+    "entrypoint",
+    "extension",
+    "nodes",
+    "core",
+    "tools",
+    "tests"
+  ]
+}

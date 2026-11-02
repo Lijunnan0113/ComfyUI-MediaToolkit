@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ComfyUI-MediaToolkit"
+version = "0.1.0"
+description = "原生 V3 图像、色彩、掩码、流程和视频节点"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0,<3", "opencv-python-headless>=4.10,<6", "Pillow>=10,<13"]
+
+[project.optional-dependencies]
+color = ["colour-science>=0.4.6,<0.5"]
+model = ["safetensors>=0.4,<1"]
+video = ["av>=14,<20"]
+dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1,<2"]
+
+[tool.setuptools]
+packages = ["mediatoolkit", "mediatoolkit.core", "mediatoolkit.nodes", "mediatoolkit.nodes.color", "mediatoolkit.nodes.image", "mediatoolkit.nodes.mask", "mediatoolkit.nodes.workflow", "mediatoolkit.nodes.io", "mediatoolkit.nodes.segmentation", "mediatoolkit.nodes.video"]
+package-dir = {mediatoolkit = "."}
+
+[tool.setuptools.package-data]
+mediatoolkit = ["resources/*.json", "resources/color_charts/*.npy", "docs/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [".agents", ".venv"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

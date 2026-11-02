@@ -1,0 +1,2634 @@
+[
+  {
+    "old_id": "MaxIntNode",
+    "source": "max_int_node.py",
+    "old_class": "MaxIntNode",
+    "inputs": {
+      "required": {
+        "a": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 999999999,
+            "step": 1
+          }
+        ],
+        "b": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 999999999,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "INT"
+    ],
+    "output_names": [
+      "INT"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "get_max",
+    "old_widget_ids": [
+      "a",
+      "b"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "CannyComparisonNode",
+    "source": "canny_comparison_node.py",
+    "old_class": "CannyComparisonNode",
+    "inputs": {
+      "required": {
+        "mask1": [
+          "MASK"
+        ],
+        "mask2": [
+          "MASK"
+        ],
+        "threshold": [
+          "FLOAT",
+          {
+            "default": 95.0,
+            "min": 0.0,
+            "max": 100.0,
+            "step": 0.1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "BOOLEAN",
+      "FLOAT"
+    ],
+    "output_names": [
+      "is_similar",
+      "similarity_score"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "compare_masks",
+    "old_widget_ids": [
+      "threshold"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ColorCalibrationNode",
+    "source": "color_calibration_node.py",
+    "old_class": "ColorCalibrationNode",
+    "inputs": {
+      "required": {
+        "reference": [
+          "IMAGE"
+        ],
+        "target": [
+          "IMAGE"
+        ],
+        "method": [
+          [
+            "reinhard_lab",
+            "histogram_match",
+            "linear_correct",
+            "wavelet"
+          ]
+        ],
+        "strength": [
+          "FLOAT",
+          {
+            "default": 1.0,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.05
+          }
+        ]
+      },
+      "optional": {
+        "mask": [
+          "MASK"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "calibrated_image"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "color_calibrate",
+    "old_widget_ids": [
+      "method",
+      "strength"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "EdgeSharpenNode",
+    "source": "edge_sharpen_node.py",
+    "old_class": "EdgeSharpenNode",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ],
+        "method": [
+          [
+            "canny",
+            "sobel",
+            "laplacian",
+            "unsharp_mask"
+          ]
+        ],
+        "strength": [
+          "FLOAT",
+          {
+            "default": 1.0,
+            "min": 0.0,
+            "max": 3.0,
+            "step": 0.05
+          }
+        ]
+      },
+      "optional": {
+        "mask": [
+          "MASK"
+        ],
+        "threshold_low": [
+          "INT",
+          {
+            "default": 50,
+            "min": 0,
+            "max": 255
+          }
+        ],
+        "threshold_high": [
+          "INT",
+          {
+            "default": 150,
+            "min": 0,
+            "max": 255
+          }
+        ],
+        "kernel_size": [
+          "INT",
+          {
+            "default": 3,
+            "min": 3,
+            "max": 7,
+            "step": 2
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "sharpened_image"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "sharpen_edge",
+    "old_widget_ids": [
+      "method",
+      "strength",
+      "threshold_low",
+      "threshold_high",
+      "kernel_size"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "MaskEdgeSharpenNode",
+    "source": "mask_edge_sharpen_node.py",
+    "old_class": "MaskEdgeSharpenNode",
+    "inputs": {
+      "required": {
+        "mask": [
+          "MASK"
+        ],
+        "strength": [
+          "FLOAT",
+          {
+            "default": 1.0,
+            "min": 0.0,
+            "max": 2.0,
+            "step": 0.05
+          }
+        ],
+        "smooth_radius": [
+          "INT",
+          {
+            "default": 2,
+            "min": 0,
+            "max": 10
+          }
+        ],
+        "edge_threshold": [
+          "FLOAT",
+          {
+            "default": 0.5,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.05
+          }
+        ]
+      },
+      "optional": {
+        "iterations": [
+          "INT",
+          {
+            "default": 1,
+            "min": 1,
+            "max": 5
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "MASK"
+    ],
+    "output_names": [
+      "sharpened_mask"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "sharpen_mask_edge",
+    "old_widget_ids": [
+      "strength",
+      "smooth_radius",
+      "edge_threshold",
+      "iterations"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ImageMaxDimension",
+    "source": "image_max_dimension.py",
+    "old_class": "ImageMaxDimension",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "INT"
+    ],
+    "output_names": [
+      "max_dimension"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "get_max_dimension",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "BiRefNetNode",
+    "source": "birefnet_node.py",
+    "old_class": "BiRefNetNode",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ]
+      },
+      "optional": {
+        "mask": [
+          "MASK"
+        ],
+        "threshold": [
+          "FLOAT",
+          {
+            "default": 0.5,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.05
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "MASK",
+      "IMAGE"
+    ],
+    "output_names": [
+      "segmentation_mask",
+      "segmented_image"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "segment",
+    "old_widget_ids": [
+      "threshold"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "MaskContourNode",
+    "source": "mask_contour_node.py",
+    "old_class": "MaskContourNode",
+    "inputs": {
+      "required": {
+        "mask": [
+          "MASK"
+        ],
+        "contour_width": [
+          "INT",
+          {
+            "default": 2,
+            "min": 1,
+            "max": 20
+          }
+        ],
+        "smooth_factor": [
+          "FLOAT",
+          {
+            "default": 0.5,
+            "min": 0.0,
+            "max": 2.0,
+            "step": 0.05
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "MASK",
+      "IMAGE"
+    ],
+    "output_names": [
+      "contour_mask",
+      "contour_overlay"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "draw_contour",
+    "old_widget_ids": [
+      "contour_width",
+      "smooth_factor"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "MaskFromBBoxNode",
+    "source": "mask_from_bbox_node.py",
+    "old_class": "MaskFromBBoxNode",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ],
+        "bboxes": [
+          "BBOX"
+        ]
+      },
+      "optional": {
+        "class_name": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false
+          }
+        ],
+        "fill_holes": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "MASK"
+    ],
+    "output_names": [
+      "mask"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "generate_mask",
+    "old_widget_ids": [
+      "class_name",
+      "fill_holes"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "FocusStackNode",
+    "source": "focus_stack_node.py",
+    "old_class": "FocusStackNode",
+    "inputs": {
+      "required": {
+        "image_a": [
+          "IMAGE"
+        ],
+        "image_b": [
+          "IMAGE"
+        ],
+        "alignment": [
+          [
+            "none",
+            "ecc",
+            "feature"
+          ]
+        ],
+        "kernel_size": [
+          "INT",
+          {
+            "default": 3,
+            "min": 3,
+            "max": 15,
+            "step": 2
+          }
+        ],
+        "threshold": [
+          "FLOAT",
+          {
+            "default": 0.5,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.05
+          }
+        ],
+        "smooth_radius": [
+          "INT",
+          {
+            "default": 3,
+            "min": 1,
+            "max": 10
+          }
+        ],
+        "blend_iterations": [
+          "INT",
+          {
+            "default": 3,
+            "min": 1,
+            "max": 6
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "MASK",
+      "IMAGE"
+    ],
+    "output_names": [
+      "fused_image",
+      "focus_mask",
+      "focus_map"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "focus_stack",
+    "old_widget_ids": [
+      "alignment",
+      "kernel_size",
+      "threshold",
+      "smooth_radius",
+      "blend_iterations"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ECCAlignNode",
+    "source": "ecc_align_node.py",
+    "old_class": "ECCAlignNode",
+    "inputs": {
+      "required": {
+        "image_a": [
+          "IMAGE"
+        ],
+        "image_b": [
+          "IMAGE"
+        ],
+        "feature_type": [
+          [
+            "ORB",
+            "SIFT"
+          ]
+        ],
+        "motion_type": [
+          [
+            "homography",
+            "affine"
+          ]
+        ],
+        "max_features": [
+          "INT",
+          {
+            "default": 10000,
+            "min": 500,
+            "max": 50000,
+            "step": 500
+          }
+        ],
+        "ransac_reproj": [
+          "FLOAT",
+          {
+            "default": 5.0,
+            "min": 1.0,
+            "max": 20.0,
+            "step": 0.5
+          }
+        ],
+        "ratio_threshold": [
+          "FLOAT",
+          {
+            "default": 0.75,
+            "min": 0.5,
+            "max": 0.95,
+            "step": 0.05
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "aligned_image"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "ecc_align",
+    "old_widget_ids": [
+      "feature_type",
+      "motion_type",
+      "max_features",
+      "ransac_reproj",
+      "ratio_threshold"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "DetailFusionNode",
+    "source": "detail_fusion_node.py",
+    "old_class": "DetailFusionNode",
+    "inputs": {
+      "required": {
+        "reference": [
+          "IMAGE"
+        ],
+        "target": [
+          "IMAGE"
+        ],
+        "blend_strength": [
+          "FLOAT",
+          {
+            "default": 0.8,
+            "min": 0.0,
+            "max": 2.0,
+            "step": 0.05
+          }
+        ],
+        "pyramid_levels": [
+          "INT",
+          {
+            "default": 4,
+            "min": 1,
+            "max": 8,
+            "step": 1
+          }
+        ],
+        "mask_source": [
+          [
+            "auto_white_bg",
+            "full_image",
+            "from_input"
+          ]
+        ],
+        "mask_threshold": [
+          "FLOAT",
+          {
+            "default": 240.0,
+            "min": 100.0,
+            "max": 254.0,
+            "step": 1.0
+          }
+        ],
+        "mask_feather": [
+          "INT",
+          {
+            "default": 15,
+            "min": 0,
+            "max": 50,
+            "step": 1
+          }
+        ]
+      },
+      "optional": {
+        "mask": [
+          "MASK"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "MASK"
+    ],
+    "output_names": [
+      "fused_image",
+      "detail_mask"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "detail_fusion",
+    "old_widget_ids": [
+      "blend_strength",
+      "pyramid_levels",
+      "mask_source",
+      "mask_threshold",
+      "mask_feather"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ColorMatrixNode",
+    "source": "color_matrix_node.py",
+    "old_class": "ColorMatrixNode",
+    "inputs": {
+      "required": {
+        "source_image": [
+          "IMAGE"
+        ],
+        "poly_order": [
+          "INT",
+          {
+            "default": 2,
+            "min": 1,
+            "max": 4,
+            "step": 1
+          }
+        ],
+        "chart_rows": [
+          "INT",
+          {
+            "default": 4,
+            "min": 1,
+            "max": 10,
+            "step": 1
+          }
+        ],
+        "chart_cols": [
+          "INT",
+          {
+            "default": 6,
+            "min": 1,
+            "max": 10,
+            "step": 1
+          }
+        ],
+        "sample_radius": [
+          "INT",
+          {
+            "default": 10,
+            "min": 1,
+            "max": 50,
+            "step": 1
+          }
+        ],
+        "use_preset": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ],
+        "detect_chart": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ]
+      },
+      "optional": {
+        "target_values": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "留空则使用内置 CC24 标准值。自定义：每行一个色块 RGB..."
+          }
+        ],
+        "reverse_rows": [
+          "STRING",
+          {
+            "default": "",
+            "placeholder": "逗号分隔的行号（从0开始），指定哪些行是右→左排列。如 '1' 或 '1,3'。留空即全左→右"
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "STRING",
+      "STRING",
+      "STRING",
+      "IMAGE"
+    ],
+    "output_names": [
+      "correction_matrix",
+      "sample_rgb",
+      "fit_error",
+      "debug_grid"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "compute_matrix",
+    "old_widget_ids": [
+      "poly_order",
+      "chart_rows",
+      "chart_cols",
+      "sample_radius",
+      "use_preset",
+      "detect_chart",
+      "target_values",
+      "reverse_rows"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ColorCorrectorNode",
+    "source": "color_corrector_node.py",
+    "old_class": "ColorCorrectorNode",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ],
+        "correction_matrix": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "粘贴 Color Matrix 节点输出的 correction_matrix JSON..."
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "corrected_image"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "correct",
+    "old_widget_ids": [
+      "correction_matrix"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "WhiteBalanceNode",
+    "source": "white_balance_node.py",
+    "old_class": "WhiteBalanceNode",
+    "inputs": {
+      "required": {
+        "source_image": [
+          "IMAGE"
+        ],
+        "num_patches": [
+          "INT",
+          {
+            "default": 6,
+            "min": 3,
+            "max": 12,
+            "step": 1
+          }
+        ],
+        "sample_shrink": [
+          "FLOAT",
+          {
+            "default": 0.15,
+            "min": 0.02,
+            "max": 0.4,
+            "step": 0.01
+          }
+        ],
+        "linearize_gamma": [
+          "BOOLEAN",
+          {
+            "default": false
+          }
+        ],
+        "use_preset": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ]
+      },
+      "optional": {
+        "reverse_patches": [
+          "BOOLEAN",
+          {
+            "default": false
+          }
+        ],
+        "custom_ref_values": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "可选：覆盖内置标准值。每行一个色块的 RGB（空格分隔），如：\n242 242 242\n218 218 218\n..."
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "STRING",
+      "STRING",
+      "STRING",
+      "IMAGE"
+    ],
+    "output_names": [
+      "white_balance_matrix",
+      "sample_rgb",
+      "fit_error",
+      "debug_grid"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "compute_wb",
+    "old_widget_ids": [
+      "num_patches",
+      "sample_shrink",
+      "linearize_gamma",
+      "use_preset",
+      "reverse_patches",
+      "custom_ref_values"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "WhiteBalanceCorrectorNode",
+    "source": "white_balance_corrector_node.py",
+    "old_class": "WhiteBalanceCorrectorNode",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ],
+        "white_balance_matrix": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "粘贴 White Balance Matrix 节点输出的 JSON..."
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "corrected_image"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "correct",
+    "old_widget_ids": [
+      "white_balance_matrix"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ReferenceColorMatchNode",
+    "source": "reference_color_match_node.py",
+    "old_class": "ReferenceColorMatchNode",
+    "inputs": {
+      "required": {
+        "source_image": [
+          "IMAGE"
+        ],
+        "reference_image": [
+          "IMAGE"
+        ],
+        "neutral_threshold": [
+          "FLOAT",
+          {
+            "default": 12.0,
+            "min": 3.0,
+            "max": 40.0,
+            "step": 1.0,
+            "display": "slider"
+          }
+        ],
+        "sample_ratio": [
+          "FLOAT",
+          {
+            "default": 1.0,
+            "min": 0.05,
+            "max": 1.0,
+            "step": 0.05,
+            "display": "slider"
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "STRING",
+      "STRING"
+    ],
+    "output_names": [
+      "matched_image",
+      "gain_matrix",
+      "match_info"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "match",
+    "old_widget_ids": [
+      "neutral_threshold",
+      "sample_ratio"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "AlphaBlendNode",
+    "source": "alpha_blend_node.py",
+    "old_class": "AlphaBlendNode",
+    "inputs": {
+      "required": {
+        "background": [
+          "IMAGE"
+        ],
+        "logo_image": [
+          "IMAGE"
+        ]
+      },
+      "optional": {
+        "logo_mask": [
+          "MASK"
+        ],
+        "target_size": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 8192,
+            "step": 1
+          }
+        ],
+        "position": [
+          [
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+            "center",
+            "top-center",
+            "bottom-center"
+          ],
+          {
+            "default": "top-left"
+          }
+        ],
+        "scale_mode": [
+          [
+            "fit",
+            "fill"
+          ],
+          {
+            "default": "fit"
+          }
+        ],
+        "offset_x": [
+          "INT",
+          {
+            "default": 0,
+            "min": -10000,
+            "max": 10000,
+            "step": 1
+          }
+        ],
+        "offset_y": [
+          "INT",
+          {
+            "default": 0,
+            "min": -10000,
+            "max": 10000,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "IMAGE"
+    ],
+    "output_names": [
+      "composed",
+      "preview"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "blend",
+    "old_widget_ids": [
+      "target_size",
+      "position",
+      "scale_mode",
+      "offset_x",
+      "offset_y"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "LogoOverlayNode",
+    "source": "logo_overlay_node.py",
+    "old_class": "LogoOverlayNode",
+    "inputs": {
+      "required": {
+        "background": [
+          "IMAGE"
+        ],
+        "logo_file": [
+          [
+            "(请将 logo 放入 input 文件夹)"
+          ],
+          {
+            "image_upload": true
+          }
+        ]
+      },
+      "optional": {
+        "target_size": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 8192,
+            "step": 1
+          }
+        ],
+        "position": [
+          [
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+            "center"
+          ],
+          {
+            "default": "top-left"
+          }
+        ],
+        "offset_x": [
+          "INT",
+          {
+            "default": 0,
+            "min": -10000,
+            "max": 10000,
+            "step": 1
+          }
+        ],
+        "offset_y": [
+          "INT",
+          {
+            "default": 0,
+            "min": -10000,
+            "max": 10000,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "composed"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "overlay",
+    "old_widget_ids": [
+      "logo_file",
+      "target_size",
+      "position",
+      "offset_x",
+      "offset_y"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "LoadRGBAImage",
+    "source": "load_rgba_image.py",
+    "old_class": "LoadRGBAImage",
+    "inputs": {
+      "required": {
+        "image": [
+          [
+            "(请将图片放入 input 文件夹)"
+          ],
+          {
+            "image_upload": true
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "MASK"
+    ],
+    "output_names": [
+      "rgba_image",
+      "mask"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "load",
+    "old_widget_ids": [
+      "image"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ImageSwitchNode",
+    "source": "image_switch_node.py",
+    "old_class": "ImageSwitchNode",
+    "inputs": {
+      "required": {
+        "image_b": [
+          "IMAGE"
+        ]
+      },
+      "optional": {
+        "image_a": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "output"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "switch",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "MaskedBlendNode",
+    "source": "masked_blend_node.py",
+    "old_class": "MaskedBlendNode",
+    "inputs": {
+      "required": {
+        "image_a": [
+          "IMAGE"
+        ],
+        "image_b": [
+          "IMAGE"
+        ],
+        "mask": [
+          "MASK"
+        ]
+      },
+      "optional": {
+        "scale_factor": [
+          "FLOAT",
+          {
+            "default": 0.0,
+            "min": 0.0,
+            "max": 10.0,
+            "step": 0.01
+          }
+        ],
+        "offset_x": [
+          "INT",
+          {
+            "default": 0,
+            "min": -10000,
+            "max": 10000,
+            "step": 1
+          }
+        ],
+        "offset_y": [
+          "INT",
+          {
+            "default": 0,
+            "min": -10000,
+            "max": 10000,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "blended"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "blend",
+    "old_widget_ids": [
+      "scale_factor",
+      "offset_x",
+      "offset_y"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "RGBToHexNode",
+    "source": "rgb_to_hex_node.py",
+    "old_class": "RGBToHexNode",
+    "inputs": {
+      "required": {
+        "rgb_int": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 16777215,
+            "step": 1
+          }
+        ]
+      },
+      "optional": {
+        "r": [
+          "INT",
+          {
+            "default": 255,
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        ],
+        "g": [
+          "INT",
+          {
+            "default": 255,
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        ],
+        "b": [
+          "INT",
+          {
+            "default": 255,
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "STRING"
+    ],
+    "output_names": [
+      "hex"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "convert",
+    "old_widget_ids": [
+      "rgb_int",
+      "r",
+      "g",
+      "b"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ImageOrSolidNode",
+    "source": "image_or_solid_node.py",
+    "old_class": "ImageOrSolidNode",
+    "inputs": {
+      "required": {
+        "width": [
+          "INT",
+          {
+            "default": 512,
+            "min": 1,
+            "max": 8192,
+            "step": 1
+          }
+        ],
+        "height": [
+          "INT",
+          {
+            "default": 512,
+            "min": 1,
+            "max": 8192,
+            "step": 1
+          }
+        ],
+        "r": [
+          "INT",
+          {
+            "default": 255,
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        ],
+        "g": [
+          "INT",
+          {
+            "default": 255,
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        ],
+        "b": [
+          "INT",
+          {
+            "default": 255,
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        ]
+      },
+      "optional": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "output"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "resolve",
+    "old_widget_ids": [
+      "width",
+      "height",
+      "r",
+      "g",
+      "b"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ImageDetectorNode",
+    "source": "image_detector_node.py",
+    "old_class": "ImageDetectorNode",
+    "inputs": {
+      "required": {
+        "image_b": [
+          "IMAGE"
+        ]
+      },
+      "optional": {
+        "image_a": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "BOOLEAN"
+    ],
+    "output_names": [
+      "output",
+      "has_a"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "detect",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "OptionalImageNode",
+    "source": "optional_image_node.py",
+    "old_class": "OptionalImageNode",
+    "inputs": {
+      "optional": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "STRING",
+      "INT"
+    ],
+    "output_names": [
+      "image_out",
+      "is_valid_str",
+      "is_valid_int"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "resolve",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "OptionalMaskNode",
+    "source": "optional_mask_node.py",
+    "old_class": "OptionalMaskNode",
+    "inputs": {
+      "optional": {
+        "mask": [
+          "MASK"
+        ]
+      }
+    },
+    "outputs": [
+      "MASK",
+      "STRING",
+      "INT"
+    ],
+    "output_names": [
+      "mask_out",
+      "is_valid_str",
+      "is_valid_int"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "resolve",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "BoolSwitchNode",
+    "source": "bool_switch_node.py",
+    "old_class": "BoolSwitchNode",
+    "inputs": {
+      "required": {
+        "enable": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ]
+      },
+      "optional": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "STRING",
+      "INT"
+    ],
+    "output_names": [
+      "output",
+      "state_str",
+      "state_int"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "switch",
+    "old_widget_ids": [
+      "enable"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "GroupSwitchNode",
+    "source": "group_switch_node.py",
+    "old_class": "GroupSwitchNode",
+    "inputs": {
+      "required": {
+        "enable": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ],
+        "group_title": [
+          "STRING",
+          {
+            "default": "Group",
+            "multiline": false,
+            "placeholder": "输入要控制的节点组标题"
+          }
+        ]
+      },
+      "optional": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "INT"
+    ],
+    "output_names": [
+      "output",
+      "state"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "switch",
+    "old_widget_ids": [
+      "enable",
+      "group_title"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "GroupSequencerNode",
+    "source": "group_sequencer_node.py",
+    "old_class": "GroupSequencerNode",
+    "inputs": {
+      "optional": {
+        "image_1": [
+          "IMAGE"
+        ],
+        "priority_1": [
+          "INT",
+          {
+            "default": 10,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ],
+        "image_2": [
+          "IMAGE"
+        ],
+        "priority_2": [
+          "INT",
+          {
+            "default": 20,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ],
+        "image_3": [
+          "IMAGE"
+        ],
+        "priority_3": [
+          "INT",
+          {
+            "default": 30,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ],
+        "image_4": [
+          "IMAGE"
+        ],
+        "priority_4": [
+          "INT",
+          {
+            "default": 40,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ],
+        "image_5": [
+          "IMAGE"
+        ],
+        "priority_5": [
+          "INT",
+          {
+            "default": 50,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ],
+        "image_6": [
+          "IMAGE"
+        ],
+        "priority_6": [
+          "INT",
+          {
+            "default": 60,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ],
+        "image_7": [
+          "IMAGE"
+        ],
+        "priority_7": [
+          "INT",
+          {
+            "default": 70,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ],
+        "image_8": [
+          "IMAGE"
+        ],
+        "priority_8": [
+          "INT",
+          {
+            "default": 80,
+            "min": 0,
+            "max": 9999,
+            "step": 1,
+            "display": "number"
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "INT",
+      "INT"
+    ],
+    "output_names": [
+      "output",
+      "selected_index",
+      "priority"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "sequence",
+    "old_widget_ids": [
+      "priority_1",
+      "priority_2",
+      "priority_3",
+      "priority_4",
+      "priority_5",
+      "priority_6",
+      "priority_7",
+      "priority_8"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "BoolImageSwitchNode",
+    "source": "bool_image_switch_node.py",
+    "old_class": "BoolImageSwitchNode",
+    "inputs": {
+      "required": {
+        "image_a": [
+          "IMAGE"
+        ],
+        "image_b": [
+          "IMAGE"
+        ],
+        "switch": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "output"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "choose",
+    "old_widget_ids": [
+      "switch"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "ImageStackNode",
+    "source": "image_stack_node.py",
+    "old_class": "ImageStackNode",
+    "inputs": {
+      "required": {
+        "num_slots": [
+          "INT",
+          {
+            "default": 2,
+            "min": 2,
+            "max": 10,
+            "step": 1
+          }
+        ],
+        "width_mode": [
+          [
+            "max",
+            "min",
+            "first"
+          ],
+          {
+            "default": "max"
+          }
+        ]
+      },
+      "optional": {
+        "image_1": [
+          "IMAGE"
+        ],
+        "image_2": [
+          "IMAGE"
+        ],
+        "image_3": [
+          "IMAGE"
+        ],
+        "image_4": [
+          "IMAGE"
+        ],
+        "image_5": [
+          "IMAGE"
+        ],
+        "image_6": [
+          "IMAGE"
+        ],
+        "image_7": [
+          "IMAGE"
+        ],
+        "image_8": [
+          "IMAGE"
+        ],
+        "image_9": [
+          "IMAGE"
+        ],
+        "image_10": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "INT"
+    ],
+    "output_names": [
+      "stacked",
+      "count"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "stack",
+    "old_widget_ids": [
+      "num_slots",
+      "width_mode"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "BoolGateNode",
+    "source": "bool_gate_node.py",
+    "old_class": "BoolGateNode",
+    "inputs": {
+      "required": {
+        "enable": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ]
+      },
+      "optional": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "output"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "gate",
+    "old_widget_ids": [
+      "enable"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "FolderImageLoaderNode",
+    "source": "folder_image_loader_node.py",
+    "old_class": "FolderImageLoaderNode",
+    "inputs": {
+      "required": {
+        "folder_path": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false,
+            "placeholder": "输入图片文件夹路径（留空=不加载）"
+          }
+        ],
+        "index": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 9999,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "INT",
+      "STRING"
+    ],
+    "output_names": [
+      "image",
+      "total",
+      "filename"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "load",
+    "old_widget_ids": [
+      "folder_path",
+      "index"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "DrawBBoxesMaskNode",
+    "source": "draw_bboxes_mask_node.py",
+    "old_class": "DrawBBoxesMaskNode",
+    "inputs": {
+      "required": {
+        "bboxes": [
+          "BOUNDING_BOX"
+        ]
+      },
+      "optional": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "MASK"
+    ],
+    "output_names": [
+      "out_image",
+      "mask"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "draw",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "FolderListerNode",
+    "source": "folder_lister_node.py",
+    "old_class": "FolderListerNode",
+    "inputs": {
+      "required": {
+        "folder_path": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false,
+            "placeholder": "输入父文件夹路径"
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "STRING",
+      "STRING",
+      "STRING",
+      "STRING"
+    ],
+    "output_names": [
+      "sub_1",
+      "sub_2",
+      "sub_3",
+      "sub_4"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "list_folders",
+    "old_widget_ids": [
+      "folder_path"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "MaskExpandNode",
+    "source": "mask_expand_node.py",
+    "old_class": "MaskExpandNode",
+    "inputs": {
+      "required": {
+        "mask": [
+          "MASK"
+        ],
+        "left": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 200,
+            "step": 1
+          }
+        ],
+        "right": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 200,
+            "step": 1
+          }
+        ],
+        "top": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 200,
+            "step": 1
+          }
+        ],
+        "bottom": [
+          "INT",
+          {
+            "default": 0,
+            "min": 0,
+            "max": 200,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "MASK"
+    ],
+    "output_names": [
+      "mask"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "expand",
+    "old_widget_ids": [
+      "left",
+      "right",
+      "top",
+      "bottom"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "TextSwitchNode",
+    "source": "text_switch_node.py",
+    "old_class": "TextSwitchNode",
+    "inputs": {
+      "required": {
+        "text_b": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "保底文本（A为空时输出）"
+          }
+        ]
+      },
+      "optional": {
+        "text_a": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "优先文本（有内容时输出）"
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "STRING"
+    ],
+    "output_names": [
+      "text"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "choose",
+    "old_widget_ids": [
+      "text_b",
+      "text_a"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "SmartCropNode",
+    "source": "smart_crop_node.py",
+    "old_class": "SmartCropNode",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ],
+        "mask": [
+          "MASK"
+        ],
+        "aspect_ratio": [
+          [
+            "1:1",
+            "4:3",
+            "3:4",
+            "16:9",
+            "9:16",
+            "3:2",
+            "2:3",
+            "21:9",
+            "9:21",
+            "5:4",
+            "4:5",
+            "custom"
+          ],
+          {
+            "default": "1:1"
+          }
+        ],
+        "custom_w": [
+          "INT",
+          {
+            "default": 1,
+            "min": 1,
+            "max": 100,
+            "step": 1
+          }
+        ],
+        "custom_h": [
+          "INT",
+          {
+            "default": 1,
+            "min": 1,
+            "max": 100,
+            "step": 1
+          }
+        ],
+        "scale": [
+          "FLOAT",
+          {
+            "default": 1.0,
+            "min": 0.05,
+            "max": 1.0,
+            "step": 0.01,
+            "display": "slider",
+            "tooltip": "裁剪区域占原图比例。1.0=全图，0.5=半图，越小放大效果越强"
+          }
+        ]
+      },
+      "optional": {
+        "rotation": [
+          "FLOAT",
+          {
+            "default": 0,
+            "min": -180.0,
+            "max": 180.0,
+            "step": 0.5,
+            "tooltip": "裁剪后旋转角度（正值顺时针，负值逆时针）"
+          }
+        ],
+        "offset_x": [
+          "INT",
+          {
+            "default": 0,
+            "min": -100,
+            "max": 100,
+            "step": 1,
+            "tooltip": "水平偏移百分比（正=右，负=左）"
+          }
+        ],
+        "offset_y": [
+          "INT",
+          {
+            "default": 0,
+            "min": -100,
+            "max": 100,
+            "step": 1,
+            "tooltip": "垂直偏移百分比（正=下，负=上）"
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE",
+      "MASK"
+    ],
+    "output_names": [
+      "cropped_image",
+      "cropped_mask"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "crop",
+    "old_widget_ids": [
+      "aspect_ratio",
+      "custom_w",
+      "custom_h",
+      "scale",
+      "rotation",
+      "offset_x",
+      "offset_y"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "SampleCornerRGBNode",
+    "source": "sample_corner_rgb_node.py",
+    "old_class": "SampleCornerRGBNode",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "INT",
+      "INT",
+      "INT"
+    ],
+    "output_names": [
+      "R",
+      "G",
+      "B"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "sample",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "VideoRelayNode",
+    "source": "video_relay_node.py",
+    "old_class": "VideoRelayNode",
+    "inputs": {
+      "required": {
+        "selected": [
+          [
+            "video_1",
+            "video_2",
+            "video_3"
+          ],
+          {
+            "default": "video_1"
+          }
+        ]
+      },
+      "optional": {
+        "video_1": [
+          "VIDEO"
+        ],
+        "video_2": [
+          "VIDEO"
+        ],
+        "video_3": [
+          "VIDEO"
+        ]
+      }
+    },
+    "outputs": [
+      "VIDEO",
+      "INT"
+    ],
+    "output_names": [
+      "video",
+      "selected_index"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "choose",
+    "old_widget_ids": [
+      "selected"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "H32KT2VSubmit",
+    "source": "h3_2k_regen_node.py",
+    "old_class": "H32KT2VSubmit",
+    "inputs": {
+      "required": {
+        "api_key": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false,
+            "placeholder": "留空则使用环境变量 MINIMAX_API_KEY"
+          }
+        ],
+        "prompt": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "必须使用生成 768P 源视频时实际送入模型的最终 prompt"
+          }
+        ],
+        "aigc_watermark": [
+          "BOOLEAN",
+          {
+            "default": false
+          }
+        ],
+        "base_video": [
+          "VIDEO"
+        ]
+      }
+    },
+    "outputs": [
+      "STRING"
+    ],
+    "output_names": [
+      "task_id"
+    ],
+    "output_root": true,
+    "input_list": false,
+    "output_list": [],
+    "function": "submit",
+    "old_widget_ids": [
+      "api_key",
+      "prompt",
+      "aigc_watermark"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "H32KFL2VSubmit",
+    "source": "h3_2k_regen_node.py",
+    "old_class": "H32KFL2VSubmit",
+    "inputs": {
+      "required": {
+        "api_key": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false,
+            "placeholder": "留空则使用环境变量 MINIMAX_API_KEY"
+          }
+        ],
+        "prompt": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "必须使用生成 768P 源视频时实际送入模型的最终 prompt"
+          }
+        ],
+        "aigc_watermark": [
+          "BOOLEAN",
+          {
+            "default": false
+          }
+        ],
+        "first_frame": [
+          "IMAGE"
+        ],
+        "base_video": [
+          "VIDEO"
+        ]
+      }
+    },
+    "outputs": [
+      "STRING"
+    ],
+    "output_names": [
+      "task_id"
+    ],
+    "output_root": true,
+    "input_list": false,
+    "output_list": [],
+    "function": "submit",
+    "old_widget_ids": [
+      "api_key",
+      "prompt",
+      "aigc_watermark"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "H32KR2VSubmit",
+    "source": "h3_2k_regen_node.py",
+    "old_class": "H32KR2VSubmit",
+    "inputs": {
+      "required": {
+        "api_key": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false,
+            "placeholder": "留空则使用环境变量 MINIMAX_API_KEY"
+          }
+        ],
+        "prompt": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": true,
+            "placeholder": "必须使用生成 768P 源视频时实际送入模型的最终 prompt"
+          }
+        ],
+        "aigc_watermark": [
+          "BOOLEAN",
+          {
+            "default": false
+          }
+        ],
+        "base_video": [
+          "VIDEO"
+        ]
+      },
+      "optional": {
+        "audio": [
+          "AUDIO"
+        ],
+        "image_1": [
+          "IMAGE"
+        ],
+        "image_2": [
+          "IMAGE"
+        ],
+        "image_3": [
+          "IMAGE"
+        ],
+        "image_4": [
+          "IMAGE"
+        ]
+      }
+    },
+    "outputs": [
+      "STRING"
+    ],
+    "output_names": [
+      "task_id"
+    ],
+    "output_root": true,
+    "input_list": false,
+    "output_list": [],
+    "function": "submit",
+    "old_widget_ids": [
+      "api_key",
+      "prompt",
+      "aigc_watermark"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "H32KFetch",
+    "source": "h3_2k_regen_node.py",
+    "old_class": "H32KFetch",
+    "inputs": {
+      "required": {
+        "api_key": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false,
+            "placeholder": "留空则使用环境变量 MINIMAX_API_KEY"
+          }
+        ],
+        "task_id": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false,
+            "placeholder": "连接提交节点的 task_id 输出，或粘贴已有任务 ID"
+          }
+        ],
+        "poll_interval": [
+          "INT",
+          {
+            "default": 5,
+            "min": 1,
+            "max": 60,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "VIDEO",
+      "STRING",
+      "STRING"
+    ],
+    "output_names": [
+      "video",
+      "task_id",
+      "status_json"
+    ],
+    "output_root": true,
+    "input_list": false,
+    "output_list": [],
+    "function": "fetch",
+    "old_widget_ids": [
+      "api_key",
+      "task_id",
+      "poll_interval"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "StringConcatenator",
+    "source": "comfyui-chw_nodes/string_operations.py",
+    "old_class": "StringConcatenator",
+    "inputs": {
+      "required": {
+        "string1": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false
+          }
+        ],
+        "string2": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false
+          }
+        ],
+        "separator": [
+          "STRING",
+          {
+            "default": "",
+            "multiline": false
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "STRING"
+    ],
+    "output_names": [
+      "concatenated_string"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "concatenate",
+    "old_widget_ids": [
+      "string1",
+      "string2",
+      "separator"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "DelayNode",
+    "source": "comfyui-chw_nodes/delay_node.py",
+    "old_class": "DelayNode",
+    "inputs": {
+      "required": {
+        "input_data": [
+          "*",
+          {}
+        ],
+        "delay_seconds": [
+          "INT",
+          {
+            "default": 5,
+            "min": 1,
+            "max": 100,
+            "step": 1
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "*"
+    ],
+    "output_names": [
+      "output_data"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "delay",
+    "old_widget_ids": [
+      "delay_seconds"
+    ],
+    "special_methods": []
+  },
+  {
+    "old_id": "MaskOneDetector",
+    "source": "comfyui-chw_nodes/mask_one_detector.py",
+    "old_class": "MaskOneDetector",
+    "inputs": {
+      "required": {
+        "mask": [
+          "MASK"
+        ]
+      }
+    },
+    "outputs": [
+      "INT"
+    ],
+    "output_names": [
+      "result"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "detect_one",
+    "old_widget_ids": [],
+    "special_methods": []
+  },
+  {
+    "old_id": "MaskImageExtractor",
+    "source": "comfyui-chw_nodes/mask_image_extractor.py",
+    "old_class": "MaskImageExtractor",
+    "inputs": {
+      "required": {
+        "image": [
+          "IMAGE"
+        ],
+        "mask": [
+          "MASK"
+        ]
+      }
+    },
+    "outputs": [
+      "IMAGE"
+    ],
+    "output_names": [
+      "rgba_image"
+    ],
+    "output_root": false,
+    "input_list": false,
+    "output_list": [],
+    "function": "extract",
+    "old_widget_ids": [],
+    "special_methods": []
+  }
+]
