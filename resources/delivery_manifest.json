@@ -1,7 +1,7 @@
 [
   {
     "path": "AGENTS.md",
-    "sha256": "10f6f84c36be04856639bac79789811b0519ff04fd56aeebc8670abad36642af"
+    "sha256": "7ee463c8c545cd20727cca2e31260d56f3e1f7a7e0c2a633628e36a720f0dbbf"
   },
   {
     "path": "README.md",
@@ -262,6 +262,10 @@
   {
     "path": "docs/视频验证说明.md",
     "sha256": "8f1b587a3cca5d77fc3c3cbebe5981308ea2281ea5318997309c7b2a577469b0"
+  },
+  {
+    "path": "docs/重构方案.md",
+    "sha256": "22325c4032def36d7efccff12207bfa8dcd0a5e69098891da74203e51c6dbee2"
   },
   {
     "path": "docs/验证报告.md",
@@ -529,14 +533,10 @@
   },
   {
     "path": "tools/verify_delivery.py",
-    "sha256": "47dc481270a12a01ba0e150cf1b0ac0f9171f50c60890bbeda3a4c7a5ed1ea42"
+    "sha256": "7913d38ac79f1ce83923e74dc825410a6a73e1677f9c161cc506587f9d705256"
   },
   {
     "path": "web/media_toolkit_branding.js",
     "sha256": "ea2d707e06a6f8717e4406773b9ce6bd6916457f31dda944de844470b6a4025b"
-  },
-  {
-    "path": "重构方案.md",
-    "sha256": "c29d59d693ec3ae252f313cfdb59b6211f0ee5420c861a2916cb10872b4c8fdc"
   }
 ]

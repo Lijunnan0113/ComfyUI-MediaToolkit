@@ -16,16 +16,7 @@ def digest(path):
 
 def create_manifest():
     paths = [
-        ROOT / name
-        for name in (
-            "__init__.py",
-            "extension.py",
-            "README.md",
-            "AGENTS.md",
-            "重构方案.md",
-            "pyproject.toml",
-            "requirements.txt",
-        )
+        ROOT / name for name in ("__init__.py", "extension.py", "README.md", "AGENTS.md", "pyproject.toml", "requirements.txt")
     ]
     for folder, pattern in (
         ("nodes", "*.py"),
