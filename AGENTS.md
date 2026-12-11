@@ -9,7 +9,9 @@
 ## 开发流程
 
 - 使用 `comfy` CLI 辅助开发：`comfy --json knowledge authoring <class>` 查询官方知识（invocation、api-schema、validation、frontend-extension、packaging-publishing 等）；`comfy code-search` 检索 ComfyUI 生态参考实现。本仓库节点包任务调用 comfy 相关 skills（`comfy-custom-nodes` 等）。
-- 采用 SDD（规格驱动开发）：任何变更先写规格（范围、不做的事、验收标准）登记于本文件或 `docs/重构方案.md`，实现后按规格验证；缺陷修复先复现再修。
+- 采用 SDD（规格驱动开发），OpenSpec 结构见 `openspec/`：项目上下文在 `openspec/project.md`，可测试行为需求在 `openspec/specs/<capability>/spec.md`，变更提案在 `openspec/changes/<change-id>/`（proposal.md + tasks.md + specs 增量），完成后归档至 `openspec/changes/archive/YYYY-MM-DD-<change-id>/`。
+- 严格顺序：规格提交在前，实现提交在后（同一分支至少两个提交）。行为需求变化同步更新 `openspec/specs/`；治理规则与例外仍只维护于 `docs/重构方案.md`，冲突以方案为准。
+- 缺陷修复先复现再修：复现证据、正确规则与回归测试按 `docs/重构方案.md` §5 记录。
 - 结构整理前先核对 `tests/fixtures/legacy_contracts.json`、`resources/node_manifest.json` 与 `resources/delivery_manifest.json` 的引用面；冻结契约的语义不随目录整理改变。
 
 ## 前端（E-08）

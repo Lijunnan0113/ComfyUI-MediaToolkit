@@ -23,6 +23,7 @@ def create_manifest():
         ("core", "*.py"),
         ("tools", "*.py"),
         ("docs", "*.md"),
+        ("openspec", "*.md"),
         ("web", "*.js"),
         ("resources", "*"),
     ):

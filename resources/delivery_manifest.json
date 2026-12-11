@@ -1,7 +1,7 @@
 [
   {
     "path": "AGENTS.md",
-    "sha256": "7ee463c8c545cd20727cca2e31260d56f3e1f7a7e0c2a633628e36a720f0dbbf"
+    "sha256": "81f37d0e34eb07c36d22d535f33ac4672de4560b50b07dc32e89980051e81640"
   },
   {
     "path": "README.md",
@@ -492,6 +492,58 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
+    "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
+    "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-10-code-review-fixes/specs/workflow-conversion/spec.md",
+    "sha256": "178f5ac50dcf3bcbf8ee946e0c630ae07ebf56deaa94b3e00ac0338775d234ea"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-10-code-review-fixes/tasks.md",
+    "sha256": "4dad81e084b80f4383c1b18d02ddb65ccdd876870e145f5f03e42b53f8a513a4"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-10-structure-branding/proposal.md",
+    "sha256": "59fec7e575fa75a0e5be131bb61b151c5d489a87ac27d0e7a7c10f9208196436"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-10-structure-branding/specs/canvas-branding/spec.md",
+    "sha256": "556013ed79a63a9562f1aae4f03b0bf8269861ebf8a6a9aedc8a5cbf0631c2b0"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-10-structure-branding/specs/node-package/spec.md",
+    "sha256": "d780f34f19fa50fbf2c584268c149efa770ef111e176d41ed9c37a9a902c3730"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-10-structure-branding/tasks.md",
+    "sha256": "abec050766f3fdc5e6db8f93192f7f32d38712cad139bb9fa251d954e8e9030f"
+  },
+  {
+    "path": "openspec/project.md",
+    "sha256": "2832a7bb99ab8587853fb777d897b74635a62953d5f2981ff449a76ff3633fbe"
+  },
+  {
+    "path": "openspec/specs/canvas-branding/spec.md",
+    "sha256": "b5c46ad405d960e09e2a309e8a8a4671616bba525f60b242326d973c6fb7eb4d"
+  },
+  {
+    "path": "openspec/specs/delivery-verification/spec.md",
+    "sha256": "5b5ff706cd8cb99a88c0f139e4fb8e9f5a0fbacc32c1312d73dd08221facde36"
+  },
+  {
+    "path": "openspec/specs/h3-video/spec.md",
+    "sha256": "080b49677ecb33eadf57e8a5f9840f2233562a86e5590f2602f6b711d146090a"
+  },
+  {
+    "path": "openspec/specs/node-package/spec.md",
+    "sha256": "35b45a3851dc902e079342fabc777a55bc72ac711db2bc7cb5a891ce3986cfce"
+  },
+  {
+    "path": "openspec/specs/workflow-conversion/spec.md",
+    "sha256": "9349c8e6b9f907425cc2a3b748848283c34a5500f41d6cd337a7d96906195793"
+  },
+  {
     "path": "pyproject.toml",
     "sha256": "20ba079bc36759f71e798a43a764da90bd1054522c67a68ca3a763807913f022"
   },
@@ -533,7 +585,7 @@
   },
   {
     "path": "tools/verify_delivery.py",
-    "sha256": "7913d38ac79f1ce83923e74dc825410a6a73e1677f9c161cc506587f9d705256"
+    "sha256": "39d9b955efdcd04bc78693007cce4db7d75c542eef59e973333bd8cc0246d262"
   },
   {
     "path": "web/media_toolkit_branding.js",
