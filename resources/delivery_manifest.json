@@ -1,11 +1,15 @@
 [
   {
-    "path": "__init__.py",
-    "sha256": "a8f47bf735e051f7d879d099588c3af31f4d9b1d03e4c0950e84c2ae724ae726"
+    "path": "AGENTS.md",
+    "sha256": "420e7ef8f70b170b729847a339e18f0b1ffaa152d92c5192e0d35c40dfe7f760"
   },
   {
-    "path": "AGENTS.md",
-    "sha256": "ff15948554a150abc42344f010b6fe188378774e8f4ab378fede523481f85fdc"
+    "path": "README.md",
+    "sha256": "0e2c790ccaadbff61fe49e8af181344287ed847bfa0af0626200b18c8f80fb27"
+  },
+  {
+    "path": "__init__.py",
+    "sha256": "a8f47bf735e051f7d879d099588c3af31f4d9b1d03e4c0950e84c2ae724ae726"
   },
   {
     "path": "core/__init__.py",
@@ -64,12 +68,12 @@
     "sha256": "4e83c5b1e3593cf869d8409bf6e6b2eae278283ee20b0833000cf5ec0c844ac2"
   },
   {
-    "path": "docs/MediaToolkit_BlendImagesWithMask.md",
-    "sha256": "a66223f732d77c0e931dd37fde0cfeba671f7e37302bbdb9c079de70528467e9"
-  },
-  {
     "path": "docs/MediaToolkit_BlendImageWithAlpha.md",
     "sha256": "e5427d5b91b32e181e304d1f8ee1c369663150c7f1787d8d29a934ae849d47ef"
+  },
+  {
+    "path": "docs/MediaToolkit_BlendImagesWithMask.md",
+    "sha256": "a66223f732d77c0e931dd37fde0cfeba671f7e37302bbdb9c079de70528467e9"
   },
   {
     "path": "docs/MediaToolkit_CalibrateColorsFromReference.md",
@@ -168,16 +172,16 @@
     "sha256": "343c1157b6a0188d331e1185f5e3ce044dc50a0c700e7fee6f417a903f141957"
   },
   {
+    "path": "docs/MediaToolkit_RGBToHex.md",
+    "sha256": "e1183ae48b087c76f09493db0ad8edaafdc4a9c94abb7bbdb55872868e0a6c53"
+  },
+  {
     "path": "docs/MediaToolkit_RemoveBackgroundBiRefNet.md",
     "sha256": "d89632a9bd452145f25929425d95bc2514caf07cf07af91e1315917206227e1f"
   },
   {
     "path": "docs/MediaToolkit_ReturnImageWhenEnabled.md",
     "sha256": "6bd5cd0402db3c54ad07c99ff9a23ae709cfa0ba7a4a68262944f1d151eda91e"
-  },
-  {
-    "path": "docs/MediaToolkit_RGBToHex.md",
-    "sha256": "e1183ae48b087c76f09493db0ad8edaafdc4a9c94abb7bbdb55872868e0a6c53"
   },
   {
     "path": "docs/MediaToolkit_SampleCornerRGB.md",
@@ -261,7 +265,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "86da910673c1d9d2cc82df30579047830a539aacc996a86302406c54353ab2be"
+    "sha256": "75c1fee28c4bf9f92e58a8cc06414f7dbb76add70d3470e0bf4ec0e8245c3772"
   },
   {
     "path": "extension.py",
@@ -488,10 +492,6 @@
     "sha256": "64b79f128e6d40462d0c703413ab98aa839f1d739e6d507e7f9eced9db77b5f2"
   },
   {
-    "path": "README.md",
-    "sha256": "0e2c790ccaadbff61fe49e8af181344287ed847bfa0af0626200b18c8f80fb27"
-  },
-  {
     "path": "requirements.txt",
     "sha256": "f7a30e672df5b2b57964cc1721b61779762e9d90a95e11f60b87f4e8968da7bb"
   },
@@ -533,6 +533,6 @@
   },
   {
     "path": "重构方案.md",
-    "sha256": "5fc7f17d7940f4a152fb26f212545f56e1508fec0ae13ab6fcadb1a0298f412f"
+    "sha256": "2c55f4adf0f6e9559e7cfca67d7e0fdacbd134986ba49f11a411b97ab3cf5390"
   }
 ]
