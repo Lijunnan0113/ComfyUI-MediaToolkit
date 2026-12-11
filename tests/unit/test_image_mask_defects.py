@@ -13,6 +13,7 @@ from mediatoolkit.nodes.image.image_stack import StackImagesVertically
 from mediatoolkit.nodes.image.logo_overlay import OverlayLogoFromFile
 from mediatoolkit.nodes.image.masked_blend import BlendImagesWithMask
 from mediatoolkit.nodes.image.smart_crop import CropImageByMaskCentroid
+from mediatoolkit.nodes.mask.draw_bboxes_mask import DrawBBoxesAndMask
 from mediatoolkit.nodes.mask.mask_comparison import CompareMaskSimilarity
 from mediatoolkit.nodes.mask.mask_expand import ExpandMaskDirections
 
@@ -151,6 +152,30 @@ def test_logo_all_channels_normalize_actual_bit_depth(tmp_path, dtype, maximum, 
     np.testing.assert_allclose(actual[..., 3], value / maximum if channels == 4 else 1.0, rtol=0, atol=1e-07)
 
 
+def test_logo_la_mode_tiff_alpha_survives(tmp_path):
+    # 缺陷回归：OpenCV 把 LA TIFF 解码为二维丢弃 alpha，Logo 曾被补成完全不透明。
+    import io as _io
+
+    from PIL import Image
+
+    la = Image.fromarray(np.array([[[100, 128]]], dtype=np.uint8).reshape(1, 1, 2), mode="LA")
+    path = tmp_path / "logo_la.tiff"
+    buffer = _io.BytesIO()
+    la.save(buffer, format="TIFF")
+    path.write_bytes(buffer.getvalue())
+    rgba = load_logo_rgba(path)
+    np.testing.assert_allclose(rgba[..., 0], 100 / 255.0, rtol=0, atol=1e-6)
+    np.testing.assert_allclose(rgba[..., 3], 128 / 255.0, rtol=0, atol=1e-6)
+
+
+def test_draw_bboxes_canvas_clamps_negative_extent():
+    # 缺陷回归：负坐标框曾使画布尺寸为负，torch.zeros 直接崩溃。
+    status = DrawBBoxesAndMask.execute({"x": -10, "y": 0, "width": 5, "height": 5}).result
+    assert status[0].shape[1:3] == (5, 1)
+    zero = DrawBBoxesAndMask.execute({"x": 0, "y": 0, "width": 0, "height": 0}).result
+    assert zero[0].shape[1:3] == (1, 1)
+
+
 def test_logo_fingerprint_changes_when_file_content_changes(tmp_path, monkeypatch):
     import folder_paths
 
@@ -177,6 +202,23 @@ def test_logo_rejects_path_outside_input(tmp_path, monkeypatch):
 def test_similarity_threshold_equality_does_not_trigger(threshold, expected):
     status, score = CompareMaskSimilarity.execute(torch.zeros((1, 8, 8)), torch.zeros((1, 8, 8)), threshold).result
     assert status is expected and score == 100.0
+
+
+def test_identical_small_masks_score_full_instead_of_eighty():    # 缺陷回归：前景面积 <10 的轮廓被 contourArea>10 过滤清空后 contour_score
+    # 曾置 0，完全相同的小掩码只得 80 分并在高阈值下误报"相似度不足"。
+    mask = torch.zeros((1, 8, 8))
+    mask[0, 2:5, 2:5] = 1.0
+    status, score = CompareMaskSimilarity.execute(mask, mask, 90.0).result
+    assert status is False and score == 100.0
+
+
+def test_different_small_masks_stay_distinguishable():
+    small = torch.zeros((1, 8, 8))
+    small[0, 2:5, 2:5] = 1.0
+    shifted = torch.zeros((1, 8, 8))
+    shifted[0, 5:8, 5:8] = 1.0
+    status, score = CompareMaskSimilarity.execute(small, shifted, 95.0).result
+    assert score < 95.0 and status is True
 
 
 @pytest.mark.parametrize(

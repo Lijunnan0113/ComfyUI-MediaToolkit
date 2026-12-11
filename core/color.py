@@ -143,10 +143,10 @@ def detect_chart_quad(img):
         dst_pts = np.float32([[0, 0], [dst_w - 1, 0], [dst_w - 1, dst_h - 1], [0, dst_h - 1]])
         M = cv2.getPerspectiveTransform(corners.astype(np.float32), dst_pts)
         rectified = cv2.warpPerspective(img, M, (dst_w, dst_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        logger.debug(f"[ColorMatrix] 色卡检测: {w}x{h} → {dst_w}x{dst_h}, 角点: {corners.tolist()}")
+        logger.debug("[ColorMatrix] 色卡检测: %sx%s → %sx%s, 角点: %s", w, h, dst_w, dst_h, corners.tolist())
         return (rectified, corners, True)
     except (ValueError, TypeError, AttributeError, RuntimeError, cv2.error, np.linalg.LinAlgError) as e:
-        logger.debug(f"[ColorMatrix] 色卡检测失败 ({e}), 回退到全图网格采样")
+        logger.debug("[ColorMatrix] 色卡检测失败 (%s)，回退到全图网格采样", e)
         return (img, None, False)
 
 

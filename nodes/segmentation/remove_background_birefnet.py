@@ -88,7 +88,9 @@ class RemoveBackgroundBiRefNet(io.ComfyNode):
             predictions = model(input_tensor)
             prediction = predictions[-1] if isinstance(predictions, list) else predictions
             soft_mask = torch.sigmoid(prediction).cpu()[0, 0].numpy()
-        soft_mask = cv2.resize(soft_mask, (width, height), interpolation=cv2.INTER_LINEAR)
+        # CUDA float16 推理的 numpy 结果不被 cv2.resize 支持（float16 断言崩溃），
+        # 统一转 float32 再缩放。
+        soft_mask = cv2.resize(soft_mask.astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR)
         soft_mask = np.clip(soft_mask, 0.0, 1.0)
         if mask is not None:
             constraint = mask.cpu().numpy() if hasattr(mask, "cpu") else np.array(mask)

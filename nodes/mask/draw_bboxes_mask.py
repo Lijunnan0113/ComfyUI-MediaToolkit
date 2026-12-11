@@ -59,10 +59,11 @@ class DrawBBoxesAndMask(io.ComfyNode):
         validate_parameters(cls, locals())
         B, bboxes = cls._normalize_bboxes(bboxes, image)
         if image is None:
+            # 缺陷修复：负坐标框曾使画布尺寸为负并让 torch.zeros 崩溃；画布至少 1×1。
             max_w = max((int(d["x"] + d["width"]) for frame in bboxes for d in frame), default=640)
             max_h = max((int(d["y"] + d["height"]) for frame in bboxes for d in frame), default=640)
-            image = torch.zeros((B, max_h, max_w, 3), dtype=torch.float32)
-            H, W = (max_h, max_w)
+            image = torch.zeros((B, max(1, max_h), max(1, max_w), 3), dtype=torch.float32)
+            H, W = (max(1, max_h), max(1, max_w))
         else:
             B_img, H, W, C = image.shape
             if B_img < B:

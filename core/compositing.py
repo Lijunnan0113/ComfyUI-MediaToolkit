@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -108,10 +109,29 @@ def load_logo_rgba(path):
     else:
         raise ValueError("Logo 图像位深不受支持。")
     if raw.ndim == 2:
-        raw = cv2.cvtColor(raw, cv2.COLOR_GRAY2BGRA)
+        raw = _gray_with_alpha_to_bgra(raw, path)
     elif raw.shape[2] == 3:
         raw = cv2.cvtColor(raw, cv2.COLOR_BGR2BGRA)
     rgba = cv2.cvtColor(raw, cv2.COLOR_BGRA2RGBA).astype(np.float32) / divisor
     if not np.isfinite(rgba).all() or (rgba < 0).any() or (rgba > 1).any():
         raise ValueError("浮点 Logo 文件应使用 [0,1] 通道值。")
     return rgba
+
+
+def _gray_with_alpha_to_bgra(gray, path):
+    """OpenCV 把 LA（灰度+alpha）TIFF 解码为二维并丢弃 alpha；用 PIL 后备恢复双通道。"""
+    import io
+
+    from PIL import Image
+
+    try:
+        decoded = Image.open(io.BytesIO(Path(path).read_bytes()))
+        if decoded.mode == "LA":
+            channels = np.asarray(decoded)
+            bgra = np.zeros((channels.shape[0], channels.shape[1], 4), dtype=channels.dtype)
+            bgra[..., :3] = channels[..., 0:1]
+            bgra[..., 3] = channels[..., 1]
+            return bgra
+    except (OSError, ValueError) as error:
+        logger.debug("LA 后备读取失败，按纯灰度处理：%s", error)
+    return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGRA)

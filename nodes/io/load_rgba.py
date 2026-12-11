@@ -1,3 +1,4 @@
+import io as _io
 import logging
 from pathlib import Path
 
@@ -57,7 +58,7 @@ class LoadRGBAImage(io.ComfyNode):
         if pixels is None:
             raise FileNotFoundError(f"无法读取图片：{path}")
         if pixels.ndim == 2:
-            pixels = cv2.cvtColor(pixels, cv2.COLOR_GRAY2RGBA)
+            pixels = cls._gray_with_alpha_to_rgba(pixels, data)
         elif pixels.shape[2] == 4:
             pixels = cv2.cvtColor(pixels, cv2.COLOR_BGRA2RGBA)
         else:
@@ -69,6 +70,23 @@ class LoadRGBAImage(io.ComfyNode):
         alpha = normalized[:, :, 3] if normalized.shape[2] == 4 else np.ones(normalized.shape[:2], dtype=np.float32)
         logger.debug("已加载透明图像 %s：%s", image, normalized.shape)
         return io.NodeOutput(torch.from_numpy(normalized).unsqueeze(0), torch.from_numpy(alpha.copy()).unsqueeze(0))
+
+    @classmethod
+    def _gray_with_alpha_to_rgba(cls, gray, raw_data):
+        """OpenCV 把 LA（灰度+alpha）TIFF 解码为二维并丢弃 alpha；用 PIL 后备恢复双通道。"""
+        from PIL import Image
+
+        try:
+            decoded = Image.open(_io.BytesIO(raw_data.tobytes()))
+            if decoded.mode == "LA":
+                channels = np.asarray(decoded)
+                rgba = np.zeros((channels.shape[0], channels.shape[1], 4), dtype=channels.dtype)
+                rgba[..., :3] = channels[..., 0:1]
+                rgba[..., 3] = channels[..., 1]
+                return rgba
+        except (OSError, ValueError) as error:
+            logger.debug("LA 后备读取失败，按纯灰度处理：%s", error)
+        return cv2.cvtColor(gray, cv2.COLOR_GRAY2RGBA)
 
     @classmethod
     def fingerprint_inputs(cls, image):

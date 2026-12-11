@@ -141,6 +141,40 @@ def test_e04_old_wrong_range_is_reproduced():
     assert normalized.max() == 1
 
 
+def test_la_mode_tiff_alpha_survives_decode(tmp_path):
+    # 缺陷回归：OpenCV 把 LA（灰度+alpha）TIFF 解码为二维并丢弃 alpha；
+    # PIL 后备恢复双通道后 alpha 应保留约 0.502，而不是补成不透明。
+    from PIL import Image
+
+    la = Image.fromarray(np.array([[[100, 128]]], dtype=np.uint8).reshape(1, 1, 2), mode="LA")
+    name = "la_alpha.tiff"
+    (Path(folder_paths.get_input_directory()) / name).write_bytes(_la_tiff_bytes(la))
+    image, mask = LoadRGBAImage.execute(name).result
+    assert image.shape == (1, 1, 1, 4)
+    torch.testing.assert_close(image[0, 0, 0, 0], torch.tensor(100 / 255.0), rtol=0, atol=1e-6)
+    torch.testing.assert_close(mask[0, 0, 0], torch.tensor(128 / 255.0), rtol=0, atol=1e-6)
+
+
+def _la_tiff_bytes(la_image):
+    import io as _io
+
+    buffer = _io.BytesIO()
+    la_image.save(buffer, format="TIFF")
+    return buffer.getvalue()
+
+
+def test_plain_gray_tiff_stays_opaque(tmp_path):
+    # 纯灰度（L 模式）TIFF 不受 LA 后备影响：alpha 仍为 1。
+    from PIL import Image
+
+    gray = Image.fromarray(np.full((1, 1), 77, dtype=np.uint8), mode="L")
+    name = "plain_gray.tiff"
+    (Path(folder_paths.get_input_directory()) / name).write_bytes(_la_tiff_bytes(gray))
+    image, mask = LoadRGBAImage.execute(name).result
+    torch.testing.assert_close(image[0, 0, 0, :3], torch.full((3,), 77 / 255.0), rtol=0, atol=1e-6)
+    torch.testing.assert_close(mask, torch.ones((1, 1, 1), dtype=torch.float32), rtol=0, atol=1e-7)
+
+
 @pytest.mark.parametrize(
     "node,kwargs",
     [

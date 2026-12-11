@@ -17,11 +17,11 @@
   },
   {
     "path": "core/color.py",
-    "sha256": "22564b8879f087274eb6a3d39401682f248628d622d403ed93169d65c39934fe"
+    "sha256": "40caad49a9c13041fc18deef19191e7bfc311ae348cb04d8177cc76530af5c0f"
   },
   {
     "path": "core/compositing.py",
-    "sha256": "0f6edd8c12b93eb30884f2c929974460daf342434c9fa439d0c2e7de4fbe3ba0"
+    "sha256": "ef93fdda968f986e1bdcd0fc30bfb5c9b1d3b646115c7379e9e38438076e7c7b"
   },
   {
     "path": "core/files.py",
@@ -373,7 +373,7 @@
   },
   {
     "path": "nodes/io/load_rgba.py",
-    "sha256": "cf2357f41f8aeb44105f65d3348db10b9d23db17b7be4090b30bfbc1e2c1dd15"
+    "sha256": "69b64c090123af0f9059e3bbbf0ae7d497c194e568ae6bf1c9ecb8f5cadb776d"
   },
   {
     "path": "nodes/mask/__init__.py",
@@ -385,11 +385,11 @@
   },
   {
     "path": "nodes/mask/draw_bboxes_mask.py",
-    "sha256": "338707315ec0b03828bf1ec72e83b8aaa1ccb63a686d989f8100da037d8be4c1"
+    "sha256": "ac2382cc5b128dcf36149eaacbf92859c3bf651217e2d3a9d907e58f45b61838"
   },
   {
     "path": "nodes/mask/mask_comparison.py",
-    "sha256": "face3c6f17111fdaa159a36ed030870a2ed7046e351a55c09253a062634d26ff"
+    "sha256": "daa659c2ff33228c83b5152c318af3e4e7204d56f43f3e3ed1be0dc2adf3a806"
   },
   {
     "path": "nodes/mask/mask_contour.py",
@@ -413,7 +413,7 @@
   },
   {
     "path": "nodes/segmentation/remove_background_birefnet.py",
-    "sha256": "7c6a1159e8657efa737e9304ed54a8b548998acbee1f40b75e8f324da6c687ce"
+    "sha256": "50b441bcf3423eb857635f18564662406d2b95401fe492ef9ba5f5b9583a4a60"
   },
   {
     "path": "nodes/video/__init__.py",
@@ -513,7 +513,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "3a4f11c6e22bea4e55261652a20265e386b6ca405eb0a2c57d54c961369c1742"
+    "sha256": "8a669977e8cb845d8f36a53d88877b4b1b368ac4558435855304b212507a104b"
   },
   {
     "path": "tools/convert_workflow.py",

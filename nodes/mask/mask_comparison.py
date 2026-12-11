@@ -89,20 +89,22 @@ class CompareMaskSimilarity(io.ComfyNode):
         contours1, _ = cv2.findContours(binary_mask1 * 255, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         contours2, _ = cv2.findContours(binary_mask2 * 255, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if len(contours1) > 0 and len(contours2) > 0:
+            # 缺陷修复：前景面积 >10 的过滤可能清空候选（小掩码），此前置 0 使
+            # 完全相同的小掩码只得到 80 分。候选为空时回退全部轮廓计算 Hu。
+            candidates1 = [c for c in contours1 if cv2.contourArea(c) > 10] or list(contours1)
+            candidates2 = [c for c in contours2 if cv2.contourArea(c) > 10] or list(contours2)
             hu_scores = []
-            for c1 in contours1:
-                if cv2.contourArea(c1) > 10:
-                    hu1 = cv2.HuMoments(cv2.moments(c1))
-                    hu1 = -np.sign(hu1) * np.log10(np.abs(hu1) + 1e-10)
-                    best_match = float("inf")
-                    for c2 in contours2:
-                        if cv2.contourArea(c2) > 10:
-                            hu2 = cv2.HuMoments(cv2.moments(c2))
-                            hu2 = -np.sign(hu2) * np.log10(np.abs(hu2) + 1e-10)
-                            distance = np.linalg.norm(hu1 - hu2)
-                            best_match = min(best_match, distance)
-                    if best_match < float("inf"):
-                        hu_scores.append(best_match)
+            for c1 in candidates1:
+                hu1 = cv2.HuMoments(cv2.moments(c1))
+                hu1 = -np.sign(hu1) * np.log10(np.abs(hu1) + 1e-10)
+                best_match = float("inf")
+                for c2 in candidates2:
+                    hu2 = cv2.HuMoments(cv2.moments(c2))
+                    hu2 = -np.sign(hu2) * np.log10(np.abs(hu2) + 1e-10)
+                    distance = np.linalg.norm(hu1 - hu2)
+                    best_match = min(best_match, distance)
+                if best_match < float("inf"):
+                    hu_scores.append(best_match)
             if len(hu_scores) > 0:
                 avg_hu_distance = np.mean(hu_scores)
                 contour_score = np.exp(-avg_hu_distance / 2.0) * 100.0
