@@ -6,7 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SDK_ROOT = ROOT / ".agents" / "sdk-reference"
-HOST_ROOT = Path(tempfile.gettempdir()) / "mediatoolkit-sdk-test-host"
+# 固定路径会跨进程残留测试文件并污染导出的文件选项；每进程独立宿主目录。
+HOST_ROOT = Path(tempfile.mkdtemp(prefix="mediatoolkit-sdk-test-host-"))
 
 
 def install_sdk():

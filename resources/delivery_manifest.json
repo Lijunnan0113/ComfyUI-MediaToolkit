@@ -513,7 +513,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "8a669977e8cb845d8f36a53d88877b4b1b368ac4558435855304b212507a104b"
+    "sha256": "83a0f6dc6b5d06080ddf911a81f54d7cd55aea6a07cd7553b282ea5f8601bef2"
   },
   {
     "path": "tools/convert_workflow.py",

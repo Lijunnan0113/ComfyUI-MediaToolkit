@@ -1320,12 +1320,7 @@
         "tooltip": "来自 ComfyUI input 顶层的 PNG/WebP/TIFF/TIF 文件；上传由宿主原生控件提供。",
         "multiselect": false,
         "options": [
-          "range_16_1.png",
-          "range_16_3.png",
-          "range_16_4.png",
-          "range_8_1.png",
-          "range_8_3.png",
-          "range_8_4.png"
+          "(请将 logo 放入 input 文件夹)"
         ],
         "image_upload": true,
         "image_folder": "input",
@@ -1408,12 +1403,7 @@
         "tooltip": "input目录中的PNG/WebP/TIFF文件，使用原生图片上传控件；文件选项来自当前目录。",
         "multiselect": false,
         "options": [
-          "range_16_1.png",
-          "range_16_3.png",
-          "range_16_4.png",
-          "range_8_1.png",
-          "range_8_3.png",
-          "range_8_4.png"
+          "(请将图片放入 input 文件夹)"
         ],
         "image_upload": true,
         "image_folder": "input",
