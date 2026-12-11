@@ -232,7 +232,7 @@
       {
         "display_name": "核大小",
         "optional": true,
-        "tooltip": "Sobel/Laplacian 核大小，奇数像素 3、5、7；其他方法不使用。",
+        "tooltip": "Sobel/Laplacian 核大小，奇数像素 3、5、7；仅这两个方法使用，但所有方法均要求奇数。",
         "default": 3,
         "min": 3,
         "max": 7,

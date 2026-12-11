@@ -16,7 +16,7 @@
 | mask | MASK | — | 可选作用区域，1=锐化结果，0=原图，取首张并最近邻缩放到图像尺寸。 |
 | threshold_low | INT | 50 | Canny 低阈值，8 位灰度单位，0～255，只影响 canny。 |
 | threshold_high | INT | 150 | Canny 高阈值，8 位灰度单位，0～255，只影响 canny。 |
-| kernel_size | INT | 3 | Sobel/Laplacian 核大小，奇数像素 3、5、7；其他方法不使用。 |
+| kernel_size | INT | 3 | Sobel/Laplacian 核大小，奇数像素 3、5、7；仅这两个方法使用，但所有方法均要求奇数。 |
 
 ## 输出
 

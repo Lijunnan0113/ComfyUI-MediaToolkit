@@ -62,7 +62,7 @@ class SharpenImageEdges(io.ComfyNode):
                     min=3,
                     max=7,
                     step=2,
-                    tooltip="Sobel/Laplacian 核大小，奇数像素 3、5、7；其他方法不使用。",
+                    tooltip="Sobel/Laplacian 核大小，奇数像素 3、5、7；仅这两个方法使用，但所有方法均要求奇数。",
                     optional=True,
                     display_name="核大小",
                 ),
@@ -119,15 +119,24 @@ class SharpenImageEdges(io.ComfyNode):
         original = img.copy()
         if method == "unsharp_mask":
             sharpened = cls._apply_unsharp_mask(img, strength)
+        elif method == "canny":
+            edges = cls._canny_edge(img, threshold_low, threshold_high)
+            edges = cv2.cvtColor(edges, cv2.COLOR_GRAY2RGB)
+            edges = (edges / 255.0 * strength).astype(np.float32)
+            sharpened = img.astype(np.float32)
+            for c in range(3):
+                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * 30, 0, 255)
+            sharpened = sharpened.astype(np.uint8)
+        elif method == "sobel":
+            edges = cls._sobel_edge(img, kernel_size)
+            edges = cv2.cvtColor(edges, cv2.COLOR_GRAY2RGB)
+            edges = (edges / 255.0 * strength).astype(np.float32)
+            sharpened = img.astype(np.float32)
+            for c in range(3):
+                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * 30, 0, 255)
+            sharpened = sharpened.astype(np.uint8)
         else:
-            if method == "canny":
-                edges = cls._canny_edge(img, threshold_low, threshold_high)
-            elif method == "sobel":
-                edges = cls._sobel_edge(img, kernel_size)
-            elif method == "laplacian":
-                edges = cls._laplacian_edge(img, kernel_size)
-            else:
-                edges = cls._canny_edge(img, threshold_low, threshold_high)
+            edges = cls._laplacian_edge(img, kernel_size)
             edges = cv2.cvtColor(edges, cv2.COLOR_GRAY2RGB)
             edges = (edges / 255.0 * strength).astype(np.float32)
             sharpened = img.astype(np.float32)

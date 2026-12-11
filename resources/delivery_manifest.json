@@ -213,7 +213,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_SharpenImageEdges.md",
-    "sha256": "0309400bd95c2be3fedf2d8a226613e8102d8ffc7102a07c74c86dd6822c2ba1"
+    "sha256": "a5908707f92264304b263babedceb924d972356dffc86da1a262825df2d55aa6"
   },
   {
     "path": "docs/nodes/MediaToolkit_SharpenMaskEdges.md",
@@ -329,7 +329,7 @@
   },
   {
     "path": "nodes/image/edge_sharpen.py",
-    "sha256": "24a7dfbc11dd7d0b79e331241d22d3b63ea5980029f95d5a040a97267e30bd40"
+    "sha256": "47a94ab1ab48ccde6a12548277c3eb530f7933ce37c21805a457cbcffda25fe3"
   },
   {
     "path": "nodes/image/feature_alignment.py",
@@ -513,7 +513,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "4b1ee6ae77e5faa2d48057053235e8c3d73f45670b13310d4c7c191295707c6d"
+    "sha256": "3a4f11c6e22bea4e55261652a20265e386b6ca405eb0a2c57d54c961369c1742"
   },
   {
     "path": "tools/convert_workflow.py",
