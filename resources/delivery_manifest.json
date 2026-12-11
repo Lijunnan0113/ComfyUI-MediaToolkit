@@ -265,7 +265,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "24197aaaa6071c609280efe8ba2204716b973fc9d8101926b7d36bce0332dd89"
+    "sha256": "b30ab43b903d542ed04cd931aea2fc2c68bb454d657880babb8791f688ea0bd8"
   },
   {
     "path": "extension.py",
@@ -537,6 +537,6 @@
   },
   {
     "path": "重构方案.md",
-    "sha256": "ef060a7e399bd91918f23df2d5117bc92b8787cab87563d97388be765f62f882"
+    "sha256": "6cd65537c0c07245be1b771b3a02950884744f518ec26b7ffc015f0af2c96216"
   }
 ]

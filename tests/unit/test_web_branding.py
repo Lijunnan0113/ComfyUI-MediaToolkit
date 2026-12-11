@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,8 +27,9 @@ def test_node_manifest_categories_are_exactly_the_branding_palette_keys():
 
 def test_branding_palette_covers_every_registered_category():
     js = BRANDING.read_text(encoding="utf-8")
-    for category in EXPECTED_CATEGORIES:
-        assert f"'{category}'" in js, f"web palette misses {category}"
+    # 提取 JS 对象字面量里带引号的 key，防止过期多余 key 逃过检查
+    keys = set(re.findall(r"'(MediaToolkit/[^']+)':", js))
+    assert keys == EXPECTED_CATEGORIES, keys
 
 
 def test_branding_js_passes_node_offline_verification():
