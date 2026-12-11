@@ -195,14 +195,10 @@ def draw_chart_grid(img, rows, cols, radius, corners, detected):
     h, w = debug.shape[:2]
     if detected and corners is not None:
         cv2.polylines(debug, [corners.astype(np.int32)], True, (0, 255, 0), 3)
-    if detected:
-        dh, dw = (h, w)
-    else:
-        dh, dw = (h, w)
-    margin_x = int(dw * 0.05)
-    margin_y = int(dh * 0.05)
-    region_w = dw - 2 * margin_x
-    region_h = dh - 2 * margin_y
+    margin_x = int(w * 0.05)
+    margin_y = int(h * 0.05)
+    region_w = w - 2 * margin_x
+    region_h = h - 2 * margin_y
     patch_w = region_w / cols
     patch_h = region_h / rows
     for r in range(rows):

@@ -17,7 +17,7 @@
   },
   {
     "path": "core/color.py",
-    "sha256": "b947775b8e1d9311399e8e71b917f04798397305871de0060cba26e52148b90b"
+    "sha256": "22564b8879f087274eb6a3d39401682f248628d622d403ed93169d65c39934fe"
   },
   {
     "path": "core/compositing.py",
