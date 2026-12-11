@@ -1,6 +1,6 @@
-import torch
 from comfy_api.latest import io
 
+from ...core.tensors import black_rgb_marker
 from ...core.validation import validate_parameters
 
 
@@ -135,6 +135,6 @@ class SelectImageByPriority(io.ComfyNode):
             (values[f"priority_{i}"], i, values[f"image_{i}"]) for i in range(1, 9) if values[f"image_{i}"] is not None
         ]
         if not candidates:
-            return io.NodeOutput(torch.zeros((1, 1, 1, 3), dtype=torch.float32), 0, 0)
+            return io.NodeOutput(black_rgb_marker(), 0, 0)
         priority, index, image = min(candidates, key=lambda item: (item[0], item[1]))
         return io.NodeOutput(image, index, priority)

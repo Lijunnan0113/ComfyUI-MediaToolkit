@@ -1,6 +1,7 @@
 from comfy_api.latest import io
 
 from ...core.color import correct_white_balance
+from ...core.validation import validate_parameters
 
 
 class ApplyWhiteBalance(io.ComfyNode):
@@ -36,4 +37,6 @@ class ApplyWhiteBalance(io.ComfyNode):
 
     @classmethod
     def execute(cls, image, white_balance_matrix):
+        # 审查 L8：与全包其他节点对齐，参数校验入口统一。
+        validate_parameters(cls, locals())
         return io.NodeOutput(correct_white_balance(image, white_balance_matrix))

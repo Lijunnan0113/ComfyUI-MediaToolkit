@@ -5,6 +5,7 @@ import pytest
 import torch
 from mediatoolkit.core.color import (
     GRAY_PRESET,
+    detect_gray_patches,
     extract_neutral_mean,
     histogram_match,
     linear_correct,
@@ -13,12 +14,12 @@ from mediatoolkit.core.color import (
 )
 
 
-def test_histogram_identity_preserves_pixel_positions():
+def test_histogram_identity_preserves_pixel_positions():  # D-C01
     image = np.repeat(np.array([[200, 10], [100, 50]], dtype=np.uint8)[..., None], 3, axis=2)
     np.testing.assert_array_equal(histogram_match(image, image, 1.0), image)
 
 
-def test_small_neutral_image_uses_available_pixels():
+def test_small_neutral_image_uses_available_pixels():  # D-C02
     mean, count = extract_neutral_mean(np.full((8, 8, 3), 0.5), 12.0)
     np.testing.assert_array_equal(mean, [0.5, 0.5, 0.5])
     assert count == 64
@@ -110,13 +111,20 @@ def test_root_basis_column_order_matches_declared_basis_without_colour():
 
 
 def _chart_with_quad_border():
-    """白底 + 黑边框四边形 + 内部灰块网格；detect_chart_quad 的可控主路径输入。"""
+    """白底 + 黑边框四边形 + 内部彩色块网格；detect_chart_quad 的可控主路径输入。
+
+    色块须含通道差异（纯灰块会使特征矩阵秩 1，被 M4 秩检查正确拒绝）。
+    """
     img = np.full((240, 320, 3), 235, dtype=np.uint8)
     cv2.rectangle(img, (40, 30), (280, 210), (30, 30, 30), thickness=3)
-    for row in range(2):
-        for col in range(3):
-            cx, cy = 80 + col * 80, 70 + row * 70
-            cv2.rectangle(img, (cx - 20, cy - 20), (cx + 20, cy + 20), (128, 128, 128), thickness=-1)
+    patch_colors = [
+        (200, 60, 60), (60, 200, 60), (60, 60, 200),
+        (220, 180, 40), (140, 60, 180), (60, 180, 180),
+    ]
+    for index, (cx, cy) in enumerate(
+        (80 + col * 80, 70 + row * 70) for row in range(2) for col in range(3)
+    ):
+        cv2.rectangle(img, (cx - 20, cy - 20), (cx + 20, cy + 20), patch_colors[index], thickness=-1)
     return img
 
 
@@ -152,7 +160,7 @@ def test_chart_quad_detection_covers_default_enabled_path():
     assert not np.array_equal(np.array(json.loads(out.result[0])["matrix"]), np.array(json.loads(out_fallback.result[0])["matrix"]))
 
 
-def test_dark_uint8_chart_uses_same_normalized_space_as_consumer(monkeypatch):
+def test_dark_uint8_chart_uses_same_normalized_space_as_consumer(monkeypatch):  # D-C04
     import torch
     from mediatoolkit.core import color
     from mediatoolkit.nodes.color.apply_color_correction import ApplyColorCorrection
@@ -167,3 +175,36 @@ def test_dark_uint8_chart_uses_same_normalized_space_as_consumer(monkeypatch):
     actual = corrected.numpy()[0, 15, [15, 45, 75]] * 255
     expected = np.array([[120, 60, 60], [60, 120, 60], [60, 60, 120]])
     np.testing.assert_allclose(actual, expected, rtol=0, atol=1.00001)
+
+
+def test_detect_gray_patches_success_path_finds_all_dividers():
+    """M21（2026-12-11）：梯度检测成功路径零覆盖——唯一白平衡数值基线走的是回退分支。
+
+    构造带水平分割行、六个被亮分隔条隔开的灰块图：断言 ROI 数量、顺序与中心落位。
+    """
+    img = np.full((200, 480, 3), 128, dtype=np.uint8)
+    for y in range(100):
+        img[y, :] = (y * 2, 255 - y, 128)
+    noise = np.random.default_rng(7).integers(-10, 11, img.shape, dtype=np.int16)
+    img = np.clip(img.astype(np.int16) + noise, 0, 255).astype(np.uint8)
+    patch_centers = [40 + i * 80 for i in range(6)]
+    for i, cx in enumerate(patch_centers):
+        cv2.rectangle(img, (cx - 30, 130), (cx + 30, 190), (int(40 + i * 40),) * 3, thickness=-1)
+    for i in range(5):
+        x = 80 + i * 80
+        img[125:195, x - 5 : x + 5] = 255
+
+    rois, strip_top, strip_bottom = detect_gray_patches(img, 6, 0.15)
+    assert strip_top >= 125 and strip_bottom <= 195
+    assert len(rois) == 6
+    detected_centers = [cx for cx, _cy, _half in rois]
+    for detected, expected in zip(detected_centers, patch_centers):
+        assert abs(detected - expected) <= 15
+    assert detected_centers == sorted(detected_centers)
+
+
+def test_detect_gray_patches_rejects_missing_dividers():
+    """M21：锁定分隔条不足 raise 分支（均一图无梯度）。"""
+    uniform = np.full((200, 480, 3), 128, dtype=np.uint8)
+    with pytest.raises(ValueError, match="分隔条不足|垂直分隔条不足"):
+        detect_gray_patches(uniform, 6, 0.15)

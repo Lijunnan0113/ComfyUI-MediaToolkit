@@ -23,7 +23,9 @@ package-dir = {mediatoolkit = "."}
 web = "web"
 
 [tool.setuptools.package-data]
-mediatoolkit = ["resources/*.json", "resources/color_charts/*.npy", "docs/nodes/*.md", "web/*.js"]
+# 审查 L14（2026-12-11）：CC24 为协议默认色卡必入包；SC24/Datacolor24 全仓库零引用，
+# 预置给用户后续自定义色卡用，不进入 wheel 发布包（磁盘与交付清单保留）。
+mediatoolkit = ["resources/*.json", "resources/color_charts/CC24_sRGB_finlayson2015.npy", "docs/nodes/*.md", "web/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,6 +1,7 @@
 import argparse
 import ast
 import json
+import logging
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +9,9 @@ from types import SimpleNamespace
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+LOGGER = logging.getLogger(__name__)
+# 旧源码顶层依赖的宿主模块名；仅这些名称缺失时允许跳过常量（审查 M18）。
+HOST_DEPENDENCIES = ("folder_paths",)
 
 
 def freeze(source):
@@ -42,8 +46,20 @@ def freeze(source):
                         ),
                         env,
                     )
-                except (NameError, AttributeError):
-                    pass
+                except (NameError, AttributeError) as error:
+                    # 审查 M18：仅宿主依赖（folder_paths 等）缺失的属性可跳过并记录；
+                    # 其余 NameError/AttributeError 上抛终止冻结，基线完整性可复核。
+                    missing_host = isinstance(error, NameError) or (
+                        isinstance(error, AttributeError) and isinstance(error.obj, SimpleNamespace)
+                    )
+                    if not missing_host:
+                        raise
+                    LOGGER.warning(
+                        "跳过旧源码常量（宿主名称缺失 %s: %s），该常量不进入冻结契约：%s",
+                        error.__class__.__name__,
+                        error,
+                        path.name,
+                    )
         classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
         mapping = next(
             n.value

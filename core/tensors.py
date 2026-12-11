@@ -49,6 +49,10 @@ def first_image_float32(tensor, *, rgb_only=False):
         array = array[0]
     if array.ndim != 3 or array.size == 0 or array.shape[2] < 1:
         raise ValueError("图像须为非空 [B,H,W,C] 或 [H,W,C]。")
+    # 审查 M9：rgb_only 语义（image_stack/alpha_blend 输出须 RGB）下拒绝 1/2 通道输入，
+    # 避免静默产出违反 Schema 的输出或不透明报错。
+    if rgb_only and array.shape[2] not in (3, 4):
+        raise ValueError(f"图像须为 RGB（3 通道）或 RGBA（4 通道），实际 {array.shape[2]} 通道。")
     if rgb_only:
         array = array[:, :, :3]
     if array.dtype == np.uint8:
@@ -71,3 +75,8 @@ def float32_to_mask(array):
     if array.ndim == 2:
         array = array[np.newaxis, ...]
     return torch.from_numpy(array)
+
+
+def black_rgb_marker():
+    """1×1×1×3 黑色标记图；流程节点缺图时的统一占位输出（审查 L5，避免四节点重复构造）。"""
+    return torch.zeros((1, 1, 1, 3), dtype=torch.float32)

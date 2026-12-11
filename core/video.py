@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import http.client
 import io
 import json
 import logging
@@ -114,6 +115,15 @@ def _data_uri(data, mime):
 
 
 def video_api_item(video, role="base_video"):
+    # 审查 M7：带 trim/crop 窗口的 VideoFromFile 上传原片字节会与 media_version 的
+    # 身份判定不一致（确认门认为已换媒体、实际仍传原片）；显式拒绝，提示先导出窗口。
+    if hasattr(video, "get_active_trim_window"):
+        start_time, duration = video.get_active_trim_window()
+        if start_time or duration:
+            raise ValueError(
+                f"H3 素材角色 {role} 收到带裁剪窗口（start={start_time}, duration={duration}）的视频；"
+                "为保证确认门与上传内容一致，请先导出裁剪后的视频再连接"
+            )
     source = video.get_stream_source()
     if isinstance(source, str):
         if source.startswith(("http://", "https://")):
@@ -280,7 +290,14 @@ class H3Client:
                 status, body = self.request_json(
                     "GET", QUERY_PATH + "/" + urllib.parse.quote(task_id, safe=""), api_key
                 )
-            except (urllib.error.URLError, ssl.SSLError, TimeoutError, OSError) as error:
+            except (
+                urllib.error.URLError,
+                ssl.SSLError,
+                TimeoutError,
+                OSError,
+                json.JSONDecodeError,
+                http.client.IncompleteRead,
+            ) as error:
                 failures += 1
                 logger.warning("H3 查询网络异常（连续第 %s 次）：%s；远端任务可能继续执行。", failures, error)
                 if failures >= MAX_POLL_NET_ERRORS:
@@ -355,8 +372,11 @@ class H3Client:
             finally:
                 temporary.unlink(missing_ok=True)
                 marker_temporary.unlink(missing_ok=True)
+                # 审查 L2：锁条目按目标路径只增不删；并发下载结束后清理，避免长驻进程缓慢泄漏。
+                with self._locks_lock:
+                    self._download_locks.pop(str(destination.resolve()), None)
 
-    def fetch(self, api_key, task_id, interval):
+    def fetch(self, api_key, task_id, interval, output_directory=None):
         import folder_paths
         from comfy_api.latest import InputImpl
 
@@ -366,7 +386,8 @@ class H3Client:
         url = content.get("url") if isinstance(content, dict) else content if isinstance(content, str) else None
         if not isinstance(url, str) or not url.startswith(("https://", "http://")):
             raise RuntimeError("H3 完成响应缺少有效视频 URL。")
-        output = self.download(url, task_id, folder_paths.get_output_directory())
+        destination = Path(output_directory) if output_directory else Path(folder_paths.get_output_directory())
+        output = self.download(url, task_id, destination)
         return InputImpl.VideoFromFile(str(output)), task_id, json.dumps(result, ensure_ascii=False, indent=2)
 
 

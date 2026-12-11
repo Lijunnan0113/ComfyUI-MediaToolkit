@@ -1,7 +1,11 @@
 import logging
+import math
+import zlib
 
 import numpy as np
 import torch
+from numbers import Real
+
 from comfy_api.latest import io
 from PIL import Image, ImageDraw, ImageFont
 
@@ -105,6 +109,20 @@ class DrawBBoxesAndMask(io.ComfyNode):
         if len(bboxes) == 1:
             bboxes = bboxes * B
         bboxes = (bboxes + [[]] * B)[:B]
+        # 审查 M17：检测框字段集中校验——dict、x/y/width/height 为有限实数（布尔除外），
+        # 缺字段或非法类型统一抛出含框索引与字段名的错误；合法框语义不变。
+        for frame_index, frame in enumerate(bboxes):
+            for box_index, box in enumerate(frame):
+                if not isinstance(box, dict):
+                    raise ValueError(f"检测框[{frame_index}][{box_index}]必须是对象，实际 {type(box).__name__}")
+                for field_name in ("x", "y", "width", "height"):
+                    if field_name not in box:
+                        raise ValueError(f"检测框[{frame_index}][{box_index}]缺少字段 {field_name}")
+                    value = box[field_name]
+                    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+                        raise ValueError(
+                            f"检测框[{frame_index}][{box_index}]的 {field_name} 必须是有限数值，实际 {value!r}"
+                        )
         return (B, bboxes)
 
     @classmethod
@@ -130,7 +148,8 @@ class DrawBBoxesAndMask(io.ComfyNode):
             x2, y2 = (int(d["x"] + d["width"]), int(d["y"] + d["height"]))
             label = d.get("label", "")
             score = d.get("score", 0.0)
-            color_idx = hash(str(label)) % len(cls.COCO_COLORS)
+            # 审查 L11：hash(str) 跨进程不确定（PYTHONHASHSEED），crc32 稳定。
+            color_idx = zlib.crc32(str(label).encode("utf-8")) % len(cls.COCO_COLORS)
             c = cls.COCO_COLORS[color_idx]
             draw.rectangle([x1, y1, x2, y2], outline=c, width=3)
             if label:

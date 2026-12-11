@@ -26,6 +26,7 @@ def create_manifest():
         ("openspec", "*.md"),
         ("web", "*.js"),
         ("resources", "*"),
+        ("examples", "*"),  # 审查 L17：示例工作流纳入交付校验（重构方案 §11"交付含示例"）
     ):
         paths.extend(path for path in (ROOT / folder).rglob(pattern) if path.is_file() and path != MANIFEST)
     records = [{"path": path.relative_to(ROOT).as_posix(), "sha256": digest(path)} for path in sorted(set(paths))]

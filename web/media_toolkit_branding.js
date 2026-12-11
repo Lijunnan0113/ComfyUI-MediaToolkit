@@ -16,17 +16,15 @@
     'MediaToolkit/分割': { color: '#FFFFFF', bgcolor: '#8A4F5E' },
     'MediaToolkit/视频': { color: '#FFFFFF', bgcolor: '#34554D' },
   };
-  const DEFAULT_COLOR = { color: '#FFFFFF', bgcolor: '#3F3F47' };
-
-  function colorForCategory(category) {
-    if (typeof category !== 'string') return DEFAULT_COLOR;
-    return CATEGORY_COLORS[category] || DEFAULT_COLOR;
-  }
-
   const extension = {
     name: 'MediaToolkit.Branding',
     beforeRegisterNodeDef(nodeType, nodeData) {
-      const palette = colorForCategory(nodeData && nodeData.category);
+      // 审查 M19：作用域收窄——仅本包分类着色；宿主核心节点与第三方包不写任何颜色
+      // （原实现对所有非配色表分类无条件写默认灰，染色范围超出本包）。
+      const category = nodeData && typeof nodeData.category === 'string' ? nodeData.category : '';
+      if (!category.startsWith('MediaToolkit/')) return;
+      const palette = CATEGORY_COLORS[category];
+      if (!palette) return;
       nodeType.color = palette.color;
       nodeType.bgcolor = palette.bgcolor;
     },
