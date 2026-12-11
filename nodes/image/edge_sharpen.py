@@ -5,6 +5,9 @@ from comfy_api.latest import io
 from ...core.tensors import first_image_uint8_rgb, uint8_rgb_to_image
 from ...core.validation import validate_parameters
 
+# 边缘叠加到原图的增益系数（审查 L3：原 *30 魔法乘数具名化；数值不变）。
+EDGE_GAIN = 30.0
+
 
 class SharpenImageEdges(io.ComfyNode):
     @classmethod
@@ -125,7 +128,7 @@ class SharpenImageEdges(io.ComfyNode):
             edges = (edges / 255.0 * strength).astype(np.float32)
             sharpened = img.astype(np.float32)
             for c in range(3):
-                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * 30, 0, 255)
+                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * EDGE_GAIN, 0, 255)
             sharpened = sharpened.astype(np.uint8)
         elif method == "sobel":
             edges = cls._sobel_edge(img, kernel_size)
@@ -133,7 +136,7 @@ class SharpenImageEdges(io.ComfyNode):
             edges = (edges / 255.0 * strength).astype(np.float32)
             sharpened = img.astype(np.float32)
             for c in range(3):
-                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * 30, 0, 255)
+                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * EDGE_GAIN, 0, 255)
             sharpened = sharpened.astype(np.uint8)
         else:
             edges = cls._laplacian_edge(img, kernel_size)
@@ -141,7 +144,7 @@ class SharpenImageEdges(io.ComfyNode):
             edges = (edges / 255.0 * strength).astype(np.float32)
             sharpened = img.astype(np.float32)
             for c in range(3):
-                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * 30, 0, 255)
+                sharpened[:, :, c] = np.clip(sharpened[:, :, c] + edges[:, :, c] * EDGE_GAIN, 0, 255)
             sharpened = sharpened.astype(np.uint8)
         if mask is not None:
             if hasattr(mask, "cpu"):

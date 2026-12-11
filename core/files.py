@@ -1,8 +1,11 @@
 import hashlib
+import logging
 import re
 from pathlib import Path
 
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tiff", ".tif")
+
+logger = logging.getLogger(__name__)
 
 
 def user_folder(value):
@@ -14,12 +17,19 @@ def natural_key(name):
 
 
 def folder_images(folder):
+    """枚举图片文件；目录不可访问按空结果处理（契约），但记录警告（审查 M13，不静默假报成功）。"""
     if folder is None or not folder.is_dir():
         return []
-    return sorted(
-        (p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS),
-        key=lambda p: natural_key(p.name),
-    )
+    try:
+        candidates = [p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS]
+    except OSError as error:
+        logger.warning("图片文件夹不可访问，按无图处理：%s（%s）", folder, error)
+        return []
+    try:
+        return sorted(candidates, key=lambda p: natural_key(p.name))
+    except OSError as error:
+        logger.warning("图片文件夹排序失败，按无图处理：%s（%s）", folder, error)
+        return []
 
 
 def file_identity(path):

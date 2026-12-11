@@ -63,6 +63,11 @@ class SharpenMaskEdges(io.ComfyNode):
 
     @classmethod
     def _tensor_to_np(cls, tensor):
+        # 审查 M15：空掩码/非法维度显式拒绝，与 mask_contour 守卫一致。
+        if not isinstance(tensor, torch.Tensor) or tensor.layout != torch.strided or not tensor.is_floating_point():
+            raise ValueError("掩码必须是稠密浮点张量")
+        if tensor.dim() not in (2, 3) or tensor.numel() == 0:
+            raise ValueError("掩码须为非空二维 [H,W] 或三维 [B,H,W] 张量")
         if hasattr(tensor, "cpu"):
             tensor = tensor.cpu()
         arr = tensor.numpy()

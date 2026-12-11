@@ -22,6 +22,9 @@ class GetImageMaxDimension(io.ComfyNode):
     @classmethod
     def execute(cls, image):
         validate_parameters(cls, locals())
+        # 审查 M10：无形状校验时非规范输入静默返回错误值或抛裸 IndexError。
+        if image.ndim != 4 or image.shape[0] < 1:
+            raise ValueError("图像须为非空 [B,H,W,C] 张量")
         img = image[0]
         height = img.shape[0]
         width = img.shape[1]

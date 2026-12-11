@@ -5,6 +5,7 @@ from comfy_api.latest import io
 from PIL import Image
 
 from ...core.model_loading import load_birefnet
+from ...core.tensors import first_image_uint8_rgb
 from ...core.validation import validate_parameters
 
 
@@ -61,18 +62,8 @@ class RemoveBackgroundBiRefNet(io.ComfyNode):
             from torchvision import transforms
         except ImportError as error:
             raise RuntimeError("BiRefNet 预处理需要宿主 torchvision，请按模型安装说明补齐配套依赖。") from error
-        image_tensor = image.cpu() if hasattr(image, "cpu") else torch.from_numpy(np.array(image))
-        pixels = image_tensor.numpy()
-        while pixels.ndim > 3:
-            pixels = pixels[0]
-        if pixels.dtype != np.uint8:
-            pixels = (np.clip(pixels, 0.0, 1.0) * 255).astype(np.uint8)
-        if pixels.ndim == 2 or pixels.shape[-1] == 1:
-            pixels = cv2.cvtColor(pixels, cv2.COLOR_GRAY2RGB)
-        elif pixels.shape[-1] == 4:
-            pixels = cv2.cvtColor(pixels, cv2.COLOR_RGBA2RGB)
-        elif pixels.shape[-1] != 3:
-            raise ValueError("BiRefNet 图像须为灰度、RGB 或 RGBA。")
+        # 审查 M11：删除与 core.tensors.first_image_uint8_rgb 逐分支等价的内联转换，统一复用。
+        pixels = first_image_uint8_rgb(image)
         height, width = pixels.shape[:2]
         transform = transforms.Compose(
             [

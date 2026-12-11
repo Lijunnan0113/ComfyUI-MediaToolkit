@@ -323,6 +323,40 @@ def test_audio_encoding_rejects_more_than_two_channels():
         video.audio_api_item({"waveform": torch.zeros(1, 6, 4800), "sample_rate": 48000})
 
 
+def test_fetch_orchestrates_poll_download_and_wraps_video(tmp_path, monkeypatch):
+    """M22（2026-12-11）：fetch 编排层零覆盖——成功路径返回三元组，缺 URL 报错。"""
+    service = client(
+        lambda request, timeout: Response(
+            json.dumps({"task": {"status": "succeeded", "content": {"url": "https://cdn.example.invalid/v.mp4"}}}).encode()
+        )
+    )
+    # 最小 MP4 由 validator 校验；用假 validator 绕过，专注编排逻辑。
+    monkeypatch.setattr(video, "validate_video_file", lambda path: None)
+    output_path = service.fetch("key", "task-1", 5, output_directory=tmp_path)
+    wrapped, task_id, status_json = output_path
+    assert task_id == "task-1"
+    assert wrapped.get_stream_source() == str(tmp_path / "h3_2k_task-1.mp4")
+    assert json.loads(status_json)["status"] == "succeeded"
+
+
+def test_fetch_rejects_missing_or_non_http_url(tmp_path):
+    service = client(
+        lambda request, timeout: Response(json.dumps({"task": {"status": "succeeded", "content": {}}}).encode())
+    )
+    with pytest.raises(RuntimeError, match="URL"):
+        service.fetch("key", "task-1", 5, output_directory=tmp_path)
+
+
+def test_video_api_item_rejects_trimmed_or_cropped_window():
+    """M7（2026-12-11）：带 trim 窗口的 VIDEO 须明确拒绝，不按原片字节上传。"""
+    trimmed = InputImpl.VideoFromFile(io.BytesIO(b"base-video"), start_time=2.0, duration=3.0)
+    with pytest.raises(ValueError, match="裁剪窗口"):
+        video.video_api_item(trimmed)
+    # 无窗口路径不受影响（URL 直传分支）
+    passthrough = video.video_api_item(InputImpl.VideoFromFile("https://example.invalid/v.mp4"))
+    assert passthrough["video_url"]["url"] == "https://example.invalid/v.mp4"
+
+
 def test_whitespace_api_key_falls_back_to_environment(monkeypatch):
     legacy = legacy_h3_baseline()
     monkeypatch.setenv("MINIMAX_API_KEY", " env-key ")

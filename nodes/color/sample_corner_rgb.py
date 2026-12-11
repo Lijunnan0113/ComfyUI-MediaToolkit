@@ -2,6 +2,9 @@ from comfy_api.latest import io
 
 from ...core.validation import validate_parameters
 
+# 角点采样窗口尺寸（像素）；原行内重复魔法数字 30 具名化（审查 L4，数值不变）。
+CORNER_SAMPLE_SIZE = 30
+
 
 class SampleCornerRGB(io.ComfyNode):
     @classmethod
@@ -43,5 +46,5 @@ class SampleCornerRGB(io.ComfyNode):
         if image.ndim != 4 or image.shape[0] < 1 or image.shape[1] < 1 or (image.shape[2] < 1) or (image.shape[3] < 3):
             raise ValueError("采样图像必须包含非空首帧及至少三个RGB通道")
         first = image[0]
-        average = first[: min(30, first.shape[0]), : min(30, first.shape[1])].mean(dim=(0, 1))
+        average = first[: min(CORNER_SAMPLE_SIZE, first.shape[0]), : min(CORNER_SAMPLE_SIZE, first.shape[1])].mean(dim=(0, 1))
         return io.NodeOutput(*(min(255, max(0, round(average[channel].item() * 255))) for channel in range(3)))

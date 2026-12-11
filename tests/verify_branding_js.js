@@ -47,12 +47,15 @@ for (const category of [
 // 七个分类配色互不相同
 assert.strictEqual(seen.size, 7, 'each MediaToolkit category has a distinct palette');
 
-// 未知/缺失 category 用默认色，不抛异常
-const fallbackA = fakeNodeType();
-extension.beforeRegisterNodeDef(fallbackA, { category: 'Other/Vendor' });
-const fallbackB = fakeNodeType();
-extension.beforeRegisterNodeDef(fallbackB, {});
-assert.strictEqual(fallbackA.bgcolor, fallbackB.bgcolor, 'unknown category falls back to default');
+// M19（2026-12-11）：作用域收窄——非本包分类/缺失 category 不写任何颜色（保持宿主原值）
+const foreignA = fakeNodeType();
+extension.beforeRegisterNodeDef(foreignA, { category: 'Other/Vendor' });
+const foreignB = fakeNodeType();
+extension.beforeRegisterNodeDef(foreignB, {});
+assert.strictEqual(foreignA.color, undefined, 'foreign category must not receive color');
+assert.strictEqual(foreignA.bgcolor, undefined, 'foreign category must not receive bgcolor');
+assert.strictEqual(foreignB.color, undefined, 'missing category must not receive color');
+assert.strictEqual(foreignB.bgcolor, undefined, 'missing category must not receive bgcolor');
 
 // 不触碰实例：nodeCreated 等其他钩子不得存在
 assert.ok(!('nodeCreated' in extension), 'must not define nodeCreated (instance colors pollute workflow JSON)');

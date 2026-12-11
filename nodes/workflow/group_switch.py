@@ -1,8 +1,8 @@
 import logging
 
-import torch
 from comfy_api.latest import io
 
+from ...core.tensors import black_rgb_marker
 from ...core.validation import validate_parameters
 
 logger = logging.getLogger(__name__)
@@ -41,5 +41,5 @@ class SwitchLabeledImage(io.ComfyNode):
         return (
             io.NodeOutput(image, 1)
             if enable and image is not None
-            else io.NodeOutput(torch.zeros((1, 1, 1, 3), dtype=torch.float32), 0)
+            else io.NodeOutput(black_rgb_marker(), 0)
         )

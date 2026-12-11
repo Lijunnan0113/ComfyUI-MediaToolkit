@@ -27,7 +27,7 @@ from mediatoolkit.nodes.mask.mask_expand import ExpandMaskDirections
         ("bottom", 2, [7, 8, 9], [7]),
     ],
 )
-def test_directional_expansion_uses_correct_direction_and_exact_distance(direction, extent, expected_y, expected_x):
+def test_directional_expansion_uses_correct_direction_and_exact_distance(direction, extent, expected_y, expected_x):  # mask_direction_distance
     mask = torch.zeros((2, 15, 15), dtype=torch.float64)
     mask[:, 7, 7] = 1
     arguments = {"left": 0, "right": 0, "top": 0, "bottom": 0}
@@ -81,7 +81,7 @@ def test_crop_rejects_mismatched_mask_size_or_batch():
         CropImageByMaskCentroid.execute(torch.ones((2, 64, 64, 3)), torch.ones((1, 64, 64)), "1:1", 1, 1, 0.5)
 
 
-def test_tiny_masked_blend_resize_is_one_pixel():
+def test_tiny_masked_blend_resize_is_one_pixel():  # tiny_blend_resize
     result = BlendImagesWithMask.execute(
         torch.zeros((1, 8, 8, 3)), torch.ones((1, 2, 2, 3)), torch.ones((1, 8, 8)), 0.01
     )[0]
@@ -89,7 +89,7 @@ def test_tiny_masked_blend_resize_is_one_pixel():
     assert float(result.sum()) == 3.0
 
 
-def test_tiny_stack_resize_preserves_one_pixel_height():
+def test_tiny_stack_resize_preserves_one_pixel_height():  # retained_image_stack_range
     output, count = StackImagesVertically.execute(
         2, "min", image_1=torch.zeros((1, 1, 100, 3)), image_2=torch.ones((1, 1, 1, 3))
     ).result
@@ -97,7 +97,7 @@ def test_tiny_stack_resize_preserves_one_pixel_height():
 
 
 @pytest.mark.parametrize("method", ["sobel", "laplacian"])
-def test_uniform_images_have_finite_zero_edges(method):
+def test_uniform_images_have_finite_zero_edges(method):  # _sobel_edge, _laplacian_edge
     image = torch.full((1, 8, 8, 3), 0.5)
     with np.errstate(all="raise"):
         output = SharpenImageEdges.execute(image, method=method)[0]
@@ -105,7 +105,7 @@ def test_uniform_images_have_finite_zero_edges(method):
     assert torch.isfinite(output).all()
 
 
-def test_filtered_feature_points_need_four_points_before_homography():
+def test_filtered_feature_points_need_four_points_before_homography():  # insufficient_homography
     keypoints = [cv2.KeyPoint(float(i % 5), float(i // 5), 1) for i in range(10)]
     detector = types.SimpleNamespace(detectAndCompute=lambda *args: (keypoints, np.ones((10, 32), dtype=np.uint8)))
     matcher = types.SimpleNamespace(match=lambda *args: [cv2.DMatch(i, i, float(i)) for i in range(10)])
@@ -121,7 +121,7 @@ def test_filtered_feature_points_need_four_points_before_homography():
     homography.assert_not_called()
 
 
-def test_alpha_interpolation_remains_bounded_without_color_fringe():
+def test_alpha_interpolation_remains_bounded_without_color_fringe():  # alpha_interpolation_range
     logo = torch.ones((1, 2, 2, 4))
     logo[0, :, :, 3] = torch.tensor([[0.0, 1.0], [0.0, 1.0]])
     composed, preview = BlendImageWithAlpha.execute(torch.zeros((1, 8, 8, 3)), logo).result
@@ -154,7 +154,7 @@ def test_alpha_degenerate_canvas_and_logo_dimensions_have_one_pixel():
 
 @pytest.mark.parametrize("dtype, maximum", [(np.uint8, 255), (np.uint16, 65535)])
 @pytest.mark.parametrize("channels", [1, 3, 4])
-def test_logo_all_channels_normalize_actual_bit_depth(tmp_path, dtype, maximum, channels):
+def test_logo_all_channels_normalize_actual_bit_depth(tmp_path, dtype, maximum, channels):  # logo_16bit_range
     shape = (2, 2) if channels == 1 else (2, 2, channels)
     value = maximum // 2
     raw = np.full(shape, value, dtype=dtype)

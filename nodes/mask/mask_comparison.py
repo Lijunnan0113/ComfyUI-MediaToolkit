@@ -61,6 +61,12 @@ class CompareMaskSimilarity(io.ComfyNode):
             mask1_np = mask1_np[0]
         if len(mask2_np.shape) == 3:
             mask2_np = mask2_np[0]
+        if mask1_np.shape[0] < 1 or mask2_np.shape[0] < 1 or mask1_np.size == 0 or mask2_np.size == 0:
+            raise ValueError("相似度比较需要非空二维或三维 MASK")
+        # 审查 M16：非有限值在二值化前拒绝——NaN/Inf 曾被 >0.5 比较静默映射为背景/前景，
+        # 使两个损坏掩码"完全一致"得到满分。
+        if not np.isfinite(mask1_np).all() or not np.isfinite(mask2_np).all():
+            raise ValueError("相似度比较的 MASK 只能包含有限数值，不能含 NaN 或 Inf")
         h1, w1 = mask1_np.shape
         h2, w2 = mask2_np.shape
         if h1 != h2 or w1 != w2:

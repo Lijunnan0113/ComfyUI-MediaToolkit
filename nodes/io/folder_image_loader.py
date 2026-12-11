@@ -1,3 +1,5 @@
+import logging
+
 import cv2
 import numpy as np
 import torch
@@ -5,6 +7,8 @@ from comfy_api.latest import io
 
 from ...core.files import file_identity, folder_images, user_folder
 from ...core.validation import validate_parameters
+
+logger = logging.getLogger(__name__)
 
 
 class LoadImageByFolderIndex(io.ComfyNode):
@@ -47,7 +51,13 @@ class LoadImageByFolderIndex(io.ComfyNode):
         if not files:
             return io.NodeOutput(None, 0, "")
         path = files[min(index, len(files) - 1)]
-        image = cv2.imdecode(np.frombuffer(path.read_bytes(), dtype=np.uint8), cv2.IMREAD_COLOR)
+        try:
+            payload = path.read_bytes()
+        except OSError as error:
+            # 审查 M13：枚举后文件读取失败保留数量与文件名（契约），不吞掉异常假报成功。
+            logger.warning("图片文件读取失败，按缺图处理：%s（%s）", path, error)
+            return io.NodeOutput(None, len(files), path.name)
+        image = cv2.imdecode(np.frombuffer(payload, dtype=np.uint8), cv2.IMREAD_COLOR)
         if image is None:
             return io.NodeOutput(None, len(files), path.name)
         rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0

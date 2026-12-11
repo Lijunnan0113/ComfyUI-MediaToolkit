@@ -1,6 +1,6 @@
-import torch
 from comfy_api.latest import io
 
+from ...core.tensors import black_rgb_marker
 from ...core.validation import validate_parameters
 
 
@@ -28,5 +28,5 @@ class MarkOptionalImage(io.ComfyNode):
         return (
             io.NodeOutput(image, "True", 1)
             if image is not None
-            else io.NodeOutput(torch.zeros((1, 1, 1, 3), dtype=torch.float32), "False", 0)
+            else io.NodeOutput(black_rgb_marker(), "False", 0)
         )

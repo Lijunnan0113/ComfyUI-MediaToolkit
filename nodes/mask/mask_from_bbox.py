@@ -1,3 +1,6 @@
+import math
+from numbers import Real
+
 import cv2
 import numpy as np
 import torch
@@ -60,6 +63,19 @@ class CreateMaskFromBBoxes(io.ComfyNode):
         if len(bboxes) == 1:
             bboxes = bboxes * B
         bboxes = (bboxes + [[]] * B)[:B]
+        # 审查 M17：拒绝 NaN/Inf 框（不能仅依赖 float() 隐式转换）；复用绘制节点的校验规则。
+        for frame_index, frame in enumerate(bboxes):
+            for box_index, box in enumerate(frame):
+                if not isinstance(box, dict):
+                    raise ValueError(f"检测框[{frame_index}][{box_index}]必须是对象，实际 {type(box).__name__}")
+                for field_name in ("x", "y", "width", "height"):
+                    if field_name not in box:
+                        raise ValueError(f"检测框[{frame_index}][{box_index}]缺少字段 {field_name}")
+                    value = box[field_name]
+                    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+                        raise ValueError(
+                            f"检测框[{frame_index}][{box_index}]的 {field_name} 必须是有限数值，实际 {value!r}"
+                        )
         if class_name and class_name.strip():
             filtered = []
             for frame_bboxes in bboxes:

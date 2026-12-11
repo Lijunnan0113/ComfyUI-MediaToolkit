@@ -116,5 +116,23 @@ def test_architecture_import_uses_relative_package_without_sys_path_mutation(tmp
 
 
 def test_threshold_api_range_is_checked_before_model_resource_access():
+    # M5（2026-12-11）：必填媒体输入 None 也属参数校验，且仍在模型资源访问前报错；
+    # 传合法 None 占位以越过媒体 None 检查，锁定 threshold 范围校验先行。
     with pytest.raises(ValueError, match="允许范围"):
+        RemoveBackgroundBiRefNet.execute(_none_like_image(), threshold=2.0)
+    with pytest.raises(ValueError, match="输入为 None"):
         RemoveBackgroundBiRefNet.execute(None, threshold=2.0)
+
+
+class _NoneLikeImage:
+    """非 None 哨兵：越过 M5 媒体 None 检查，随后触发 threshold 范围校验。"""
+
+    def cpu(self):  # pragma: no cover - 永不应到达模型访问
+        raise AssertionError("不应触及张量转换：threshold 范围校验须先行")
+
+    def __getattr__(self, name):
+        raise AssertionError(f"不应触及媒体处理属性 {name}：threshold 范围校验须先行")
+
+
+def _none_like_image():
+    return _NoneLikeImage()

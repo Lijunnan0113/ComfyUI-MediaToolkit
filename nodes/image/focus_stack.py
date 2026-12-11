@@ -8,6 +8,9 @@ from comfy_api.latest import io
 from ...core.tensors import first_image_uint8_rgb, uint8_rgb_to_image
 from ...core.validation import validate_parameters
 
+# 深度过渡锐度系数（审查 L3：原 *5 魔法乘数具名化；数值不变）。
+DEPTH_TRANSITION_SHARPNESS = 5.0
+
 logger = logging.getLogger(__name__)
 
 
@@ -190,7 +193,7 @@ class StackImageFocus(io.ComfyNode):
         sharp_a_blur = cv2.GaussianBlur(sharp_a, (smooth_radius * 2 + 1, smooth_radius * 2 + 1), 0)
         sharp_b_blur = cv2.GaussianBlur(sharp_b, (smooth_radius * 2 + 1, smooth_radius * 2 + 1), 0)
         weight_a = sharp_a_blur - sharp_b_blur
-        t = np.arctan(weight_a * threshold * 5) / np.pi + 0.5
+        t = np.arctan(weight_a * threshold * DEPTH_TRANSITION_SHARPNESS) / np.pi + 0.5
         t = np.clip(t, 0.0, 1.0)
         mask_single = t.astype(np.float32)
         levels = blend_iterations

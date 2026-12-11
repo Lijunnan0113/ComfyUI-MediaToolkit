@@ -33,6 +33,26 @@ def file_digest(path):
     return digest.hexdigest()
 
 
+# 审查 M8：按 (路径, size, st_mtime_ns) 缓存文件 SHA-256；stat 未变复用上次哈希，
+# stat 变化（含同路径权重替换）重新全量校验。语义与"替换即失效"一致。
+_digest_cache = {}
+_digest_cache_lock = threading.Lock()
+
+
+def file_digest_cached(path):
+    path = Path(path)
+    stat = path.stat()
+    key = (str(path.resolve()), stat.st_size, stat.st_mtime_ns)
+    with _digest_cache_lock:
+        cached = _digest_cache.get(key)
+    if cached is not None:
+        return cached
+    digest = file_digest(path)
+    with _digest_cache_lock:
+        _digest_cache[key] = digest
+    return digest
+
+
 def architecture_identity(directory, weights):
     directory = Path(directory)
     weights = Path(weights)
@@ -54,7 +74,7 @@ def architecture_identity(directory, weights):
         code_path = (directory / relative_name).resolve()
         if not code_path.is_relative_to(directory.resolve()) or not code_path.is_file():
             raise ValueError(f"BiRefNet 架构清单文件不存在或越界：{relative_name}")
-        actual_hash = file_digest(code_path)
+        actual_hash = file_digest_cached(code_path)
         if actual_hash != expected_hash:
             raise ValueError(f"BiRefNet 架构校验不匹配：{relative_name}")
         identities.append((relative_name, actual_hash))
@@ -64,7 +84,7 @@ def architecture_identity(directory, weights):
     code_files = {str(path.relative_to(directory)).replace("\\", "/") for path in directory.rglob("*.py")}
     if code_files != set(declared):
         raise ValueError("BiRefNet 架构所有 Python 文件必须在清单中逐项记录，不能含未审来源的辅助代码。")
-    weight_hash = file_digest(weights)
+    weight_hash = file_digest_cached(weights)
     if weight_hash != manifest["weights_sha256"]:
         raise ValueError("BiRefNet 权重校验不匹配，请检查是否为同一 revision 的配套权重。")
     return (str(directory.resolve()), tuple(identities), weight_hash, manifest["revision"])

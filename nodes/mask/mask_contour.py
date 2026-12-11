@@ -50,6 +50,10 @@ class DrawMaskContour(io.ComfyNode):
 
     @classmethod
     def _mask_to_np(cls, mask):
+        if not isinstance(mask, torch.Tensor) or mask.layout != torch.strided or not mask.is_floating_point():
+            raise ValueError("掩码必须是稠密浮点张量")
+        if mask.dim() not in (2, 3) or mask.numel() == 0:
+            raise ValueError("掩码须为非空二维 [H,W] 或三维 [B,H,W] 张量")
         if hasattr(mask, "cpu"):
             mask = mask.cpu()
         arr = mask.numpy()

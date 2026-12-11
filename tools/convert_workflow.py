@@ -15,21 +15,31 @@ LEGACY = {
 }
 
 
+# 审查 L7：协议模块只加载一次并复用；循环内 _matrix_check 不再重复 exec 整个 core/color.py。
+_PROTOCOL_MODULE_NAME = "mediatoolkit_matrix_protocol"
+
+
+def _load_matrix_protocol():
+    if _PROTOCOL_MODULE_NAME in sys.modules:
+        return sys.modules[_PROTOCOL_MODULE_NAME]
+    spec = importlib.util.spec_from_file_location(
+        _PROTOCOL_MODULE_NAME,
+        ROOT / "core/color.py",
+        # color.py 顶层有包内相对导入（from .tensors …）；先注册模块名，
+        # 相对导入才能解析为 mediatoolkit_matrix_protocol.tensors
+        submodule_search_locations=[str(ROOT / "core")],
+    )
+    protocol = importlib.util.module_from_spec(spec)
+    sys.modules[_PROTOCOL_MODULE_NAME] = protocol
+    spec.loader.exec_module(protocol)
+    return protocol
+
+
 def _matrix_check(values):
     for name, kind in (("correction_matrix", "color_correction"), ("white_balance_matrix", "white_balance")):
         value = values.get(name)
         if value and isinstance(value, str):
-            spec = importlib.util.spec_from_file_location(
-                "mediatoolkit_matrix_protocol",
-                ROOT / "core/color.py",
-                # color.py 顶层有包内相对导入（from .tensors …）；先注册模块名，
-                # 相对导入才能解析为 mediatoolkit_matrix_protocol.tensors
-                submodule_search_locations=[str(ROOT / "core")],
-            )
-            protocol = importlib.util.module_from_spec(spec)
-            sys.modules["mediatoolkit_matrix_protocol"] = protocol
-            spec.loader.exec_module(protocol)
-            protocol.parse_matrix(value, kind)
+            _load_matrix_protocol().parse_matrix(value, kind)
 
 
 def _record_conversion(report, node_id, mapping):
