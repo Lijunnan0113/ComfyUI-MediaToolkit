@@ -9,6 +9,8 @@ import cv2
 import numpy as np
 import torch
 
+from .tensors import first_image_uint8_rgb
+
 logger = logging.getLogger(__name__)
 CHART_RESOURCE = Path(__file__).resolve().parents[1] / "resources" / "color_charts" / "CC24_sRGB_finlayson2015.npy"
 GRAY_PRESET = np.array(
@@ -18,18 +20,8 @@ GRAY_PRESET = np.array(
 
 
 def rgb_u8(tensor):
-    array = tensor.cpu().numpy() if hasattr(tensor, "cpu") else np.asarray(tensor)
-    while array.ndim > 3:
-        array = array[0]
-    if array.dtype != np.uint8:
-        array = (np.clip(array, 0, 1) * 255).astype(np.uint8)
-    if array.ndim == 2 or array.shape[2] == 1:
-        array = cv2.cvtColor(array, cv2.COLOR_GRAY2RGB)
-    elif array.shape[2] == 4:
-        array = cv2.cvtColor(array, cv2.COLOR_RGBA2RGB)
-    if array.ndim != 3 or array.shape[2] != 3 or (not array.shape[0]) or (not array.shape[1]):
-        raise ValueError("图像必须包含非空 RGB、RGBA 或灰度像素")
-    return array
+    """首帧转 uint8 RGB；与 core.tensors.first_image_uint8_rgb 同一算法，转发以避免双实现漂移。"""
+    return first_image_uint8_rgb(tensor)
 
 
 def rgb_tensor(array):

@@ -17,7 +17,7 @@
   },
   {
     "path": "core/color.py",
-    "sha256": "fbe33de9f64c4992c4a70e996b0b68443deab610c0a2605b49dcdcc74bff6509"
+    "sha256": "b947775b8e1d9311399e8e71b917f04798397305871de0060cba26e52148b90b"
   },
   {
     "path": "core/compositing.py",
@@ -517,7 +517,7 @@
   },
   {
     "path": "tools/convert_workflow.py",
-    "sha256": "0052304750c0b399689f73b4b776574e630d6805d3923db9a5e29ce2557787df"
+    "sha256": "b8b261e644175e2df4aa77186a8db08007c25293b7d504e74a99c73d7e5de6dc"
   },
   {
     "path": "tools/export_node_help.py",

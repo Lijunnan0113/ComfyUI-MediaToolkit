@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import logging
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,8 +19,15 @@ def _matrix_check(values):
     for name, kind in (("correction_matrix", "color_correction"), ("white_balance_matrix", "white_balance")):
         value = values.get(name)
         if value and isinstance(value, str):
-            spec = importlib.util.spec_from_file_location("mediatoolkit_matrix_protocol", ROOT / "core/color.py")
+            spec = importlib.util.spec_from_file_location(
+                "mediatoolkit_matrix_protocol",
+                ROOT / "core/color.py",
+                # color.py 顶层有包内相对导入（from .tensors …）；先注册模块名，
+                # 相对导入才能解析为 mediatoolkit_matrix_protocol.tensors
+                submodule_search_locations=[str(ROOT / "core")],
+            )
             protocol = importlib.util.module_from_spec(spec)
+            sys.modules["mediatoolkit_matrix_protocol"] = protocol
             spec.loader.exec_module(protocol)
             protocol.parse_matrix(value, kind)
 
