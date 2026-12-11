@@ -17,7 +17,7 @@
         "io_type": "INT"
       },
       {
-        "display_name": "蓝",
+        "display_name": "第二个整数",
         "optional": false,
         "tooltip": "第二个整数，范围0～999999999。",
         "default": 0,

@@ -469,7 +469,7 @@
   },
   {
     "path": "nodes/workflow/max_int.py",
-    "sha256": "6635180a7bbb8f8a081672571d87b07142454bc1224806e075b16f6c5754f171"
+    "sha256": "03ae8811ef50c000d65e57a9c1da88c612b463f058419c45bf4158b3cfd86b78"
   },
   {
     "path": "nodes/workflow/optional_image.py",
@@ -513,7 +513,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "12c52177ee41710f1667ca3e5229fc287bd12528c8259abc02d5a7ae575b00e4"
+    "sha256": "4b1ee6ae77e5faa2d48057053235e8c3d73f45670b13310d4c7c191295707c6d"
   },
   {
     "path": "tools/convert_workflow.py",
