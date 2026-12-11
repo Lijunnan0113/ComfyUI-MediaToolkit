@@ -124,8 +124,7 @@ class CropImageByMaskCentroid(io.ComfyNode):
         if min(B, H, W) < 1 or mask.ndim != 3 or mask.numel() == 0:
             raise ValueError("裁剪需要非空图像与批量 MASK [B,H,W]。")
         if aspect_ratio == "custom":
-            if custom_w <= 0 or custom_h <= 0:
-                return io.NodeOutput(image, mask)
+            # custom_w/custom_h 由 Schema min=1 与 validate_parameters 保证为正
             ratio = custom_w / custom_h
         else:
             rw, rh = PRESET_RATIOS[aspect_ratio]

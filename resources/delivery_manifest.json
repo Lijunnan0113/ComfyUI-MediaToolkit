@@ -357,7 +357,7 @@
   },
   {
     "path": "nodes/image/smart_crop.py",
-    "sha256": "5c0e466f8c1e6334b858038f865a49cc3bbe84490c16e5074ada12a45ccfa728"
+    "sha256": "039ee85d0c2fe8e8cf69fd236cdbb62e6d6d87ce7a4bbc21e6df63a8a37aa6bf"
   },
   {
     "path": "nodes/io/__init__.py",
