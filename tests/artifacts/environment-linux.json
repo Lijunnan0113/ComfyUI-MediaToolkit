@@ -1,0 +1,20 @@
+{
+  "python": "3.15.2 (3.15.2-1.fc45.x86_64, Oct 26 2026, 00:00:00) [GCC 16.2.1 20260819 (Red Hat 16.2.1-2)]",
+  "platform": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+  "sdk_commit": "08ff3c11b3a85eb07c2c06f21cb378ac2e086840",
+  "user_comfyui_environment": "not accessed; pending user manual verification",
+  "libraries": {
+    "numpy": "2.5.3",
+    "opencv-python-headless": "5.0.0.93",
+    "pillow": "12.3.0",
+    "torch": "2.15.0",
+    "torchvision": "0.29.2",
+    "av": "19.0.2",
+    "safetensors": "0.8.0",
+    "scipy": "1.18.1",
+    "pytest": "9.1.1",
+    "ruff": "0.16.10"
+  },
+  "colour_science": "absent; Python 3.15 has no compatible colour-science 0.4.x wheel; 22 colour-path tests skip by design",
+  "notes": "local Linux re-verification 2026-12-10; replaces Windows record for this machine only"
+}
