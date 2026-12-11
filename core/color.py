@@ -56,16 +56,17 @@ def linear_to_srgb(values):
 
 def parse_rgb_values(text):
     values = []
-    for line in text.strip().splitlines():
+    for line_number, line in enumerate(text.strip().splitlines(), start=1):
         line = line.strip()
         if not line or line.startswith("#"):
             continue
         parts = line.replace(",", " ").replace("\t", " ").split()
-        if len(parts) >= 3:
-            try:
-                values.append([float(value) for value in parts[:3]])
-            except ValueError:
-                continue
+        if len(parts) < 3:
+            raise ValueError(f"标准 RGB 第 {line_number} 行不是三个数值：{line!r}")
+        try:
+            values.append([float(value) for value in parts[:3]])
+        except ValueError as error:
+            raise ValueError(f"标准 RGB 第 {line_number} 行包含非数值：{line!r}") from error
     result = np.asarray(values, dtype=np.float64).reshape(-1, 3)
     if not np.isfinite(result).all() or np.any(result < 0) or np.any(result > 255):
         raise ValueError("标准 RGB 值必须是 0 至 255 内的有限数值")

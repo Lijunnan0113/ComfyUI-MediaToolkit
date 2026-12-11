@@ -59,6 +59,8 @@ def convert(document):
             values = node["inputs"]
             _matrix_check(values)
             if old == "WhiteBalanceNode":
+                if isinstance(values.get("linearize_gamma"), list):
+                    raise ValueError("linearize_gamma有外部连线，需人工移除后转换")
                 values.pop("linearize_gamma", None)
             node["class_type"] = MAPPING[old]["new_id"]
             _record_conversion(report, node_id, MAPPING[old])

@@ -86,6 +86,25 @@ def test_api_prompt_uses_keys_and_preserves_links_output_order():
     assert source["10"]["class_type"] == "WhiteBalanceNode"
 
 
+def test_api_prompt_rejects_linked_linearize_gamma_instead_of_silently_dropping():
+    source = {
+        "10": {
+            "class_type": "WhiteBalanceNode",
+            "inputs": {
+                "source_image": ["2", 0],
+                "num_patches": 6,
+                "sample_shrink": 0.15,
+                "linearize_gamma": ["7", 0],
+                "use_preset": False,
+            },
+        },
+        "12": {"class_type": "WhiteBalanceCorrectorNode", "inputs": {"image": ["2", 0], "white_balance_matrix": ["10", 0]}},
+    }
+    with pytest.raises(ValueError, match="外部连线"):
+        converter.convert(source)
+    assert source["10"]["inputs"]["linearize_gamma"] == ["7", 0]
+
+
 def test_unknown_matrix_is_rejected_without_guessed_fields():
     source = {
         "3": {

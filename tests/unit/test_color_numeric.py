@@ -244,6 +244,18 @@ def test_nonfinite_and_out_of_range_custom_targets_fail(text):
         ComputeWhiteBalance.execute(torch.ones((1, 8, 8, 3)), custom_ref_values=text)
 
 
+@pytest.mark.parametrize("bad_line", ["badline!!!", "1 2", "x y z"])
+def test_malformed_target_line_fails_instead_of_shifting_patches(bad_line):
+    # 缺陷回归：坏行曾被静默跳过，后续色块拿到前一行的目标值造成错位。
+    text = "242 242 242\n{}\n218 218 218".format(bad_line)
+    with pytest.raises(ValueError, match="行"):
+        color.parse_rgb_values(text)
+
+
+def test_extra_columns_and_comments_keep_legacy_semantics():
+    assert len(color.parse_rgb_values("242 242 242\n1, 2, 3, x\n# 注释\n\n218 218 218\n")) == 3
+
+
 def test_protocol_cannot_be_overridden_or_boolean_versioned():
     with pytest.raises(ValueError, match="覆盖协议"):
         color.serialize_matrix(np.eye(3), "color_correction", color_space="linear_srgb")
