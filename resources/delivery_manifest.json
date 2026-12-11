@@ -1,15 +1,15 @@
 [
   {
     "path": "AGENTS.md",
-    "sha256": "420e7ef8f70b170b729847a339e18f0b1ffaa152d92c5192e0d35c40dfe7f760"
+    "sha256": "10f6f84c36be04856639bac79789811b0519ff04fd56aeebc8670abad36642af"
   },
   {
     "path": "README.md",
-    "sha256": "0e2c790ccaadbff61fe49e8af181344287ed847bfa0af0626200b18c8f80fb27"
+    "sha256": "022426cf2869952e1a183c08a9da6b8b2c46468a028599af7221ec38df740d72"
   },
   {
     "path": "__init__.py",
-    "sha256": "a8f47bf735e051f7d879d099588c3af31f4d9b1d03e4c0950e84c2ae724ae726"
+    "sha256": "19f82725e74402c677c88dfd110002ea66d09056096762a267a68cde445d0135"
   },
   {
     "path": "core/__init__.py",
@@ -56,200 +56,200 @@
     "sha256": "86f0de2db771592fcc37ba52cf04eda5bc6862665455dd5a4ce46d0f9b75872e"
   },
   {
-    "path": "docs/MediaToolkit_AlignImagesByFeatures.md",
-    "sha256": "7cf6105539fa7b4dd60c6daee6456889ebd80f45eef6c54bdb1d682ace1466da"
+    "path": "docs/nodes/MediaToolkit_AlignImagesByFeatures.md",
+    "sha256": "33964fd1ac451c41cbfaf923080a1de6b68182c66629a0cae1a3edb456e6fff0"
   },
   {
-    "path": "docs/MediaToolkit_ApplyColorCorrection.md",
-    "sha256": "cf9f1a06d3c60111bf9ed2787ffa4da0af4acf9e4b7a327dbf299a13694a0fe5"
+    "path": "docs/nodes/MediaToolkit_ApplyColorCorrection.md",
+    "sha256": "e33c8cda8f1a84c674ba9bae01b1dcb5ffa38872706459d27b55a2375155ca1d"
   },
   {
-    "path": "docs/MediaToolkit_ApplyWhiteBalance.md",
-    "sha256": "4e83c5b1e3593cf869d8409bf6e6b2eae278283ee20b0833000cf5ec0c844ac2"
+    "path": "docs/nodes/MediaToolkit_ApplyWhiteBalance.md",
+    "sha256": "3d3af3a9c8a3731e90c5f4992595263995a1ffba0872d47f5ff71396be4566c6"
   },
   {
-    "path": "docs/MediaToolkit_BlendImageWithAlpha.md",
-    "sha256": "e5427d5b91b32e181e304d1f8ee1c369663150c7f1787d8d29a934ae849d47ef"
+    "path": "docs/nodes/MediaToolkit_BlendImageWithAlpha.md",
+    "sha256": "f2d3c58c6af8a08e471d8685d1e382390a4bd64a21d94c46594cb31e5a802f63"
   },
   {
-    "path": "docs/MediaToolkit_BlendImagesWithMask.md",
-    "sha256": "a66223f732d77c0e931dd37fde0cfeba671f7e37302bbdb9c079de70528467e9"
+    "path": "docs/nodes/MediaToolkit_BlendImagesWithMask.md",
+    "sha256": "ca7bcff2909ce6f1d5b870b09dd143d784dde979598127884900b37a209f4aad"
   },
   {
-    "path": "docs/MediaToolkit_CalibrateColorsFromReference.md",
-    "sha256": "c16f98c3fae78a08afb89bcb08b8207f7985ab2ab65f16cbf9e602d04a205099"
+    "path": "docs/nodes/MediaToolkit_CalibrateColorsFromReference.md",
+    "sha256": "1acc71c89737330056652d191d3747b3e7b2c59074a60d989dc6807d3a60db0c"
   },
   {
-    "path": "docs/MediaToolkit_CompareMaskSimilarity.md",
-    "sha256": "14b6b11e55c38318ea1d77fa26e6c5b721af400a319910d9d338719bcf9ff337"
+    "path": "docs/nodes/MediaToolkit_CompareMaskSimilarity.md",
+    "sha256": "8a48991c71231efc6d63aefe69af34d3df698bee83a5cf49d0a019957d3411dc"
   },
   {
-    "path": "docs/MediaToolkit_ComputeColorCorrection.md",
-    "sha256": "1fed900767d198a9a3e62f271fd224ca4584697927be5ad7b41eff8cab75b669"
+    "path": "docs/nodes/MediaToolkit_ComputeColorCorrection.md",
+    "sha256": "d9b128ea3e00525a424be9d25ca76b385b703b243e081d743efb71d89c5ef8d8"
   },
   {
-    "path": "docs/MediaToolkit_ComputeWhiteBalance.md",
-    "sha256": "779c9a555fa68c355ad7335a49e617af437b765180e80d6556bd80ce48316df7"
+    "path": "docs/nodes/MediaToolkit_ComputeWhiteBalance.md",
+    "sha256": "02046db6e217dfc46ef219145cf2419a5634bbed01fdf0b929bb231e5735ee60"
   },
   {
-    "path": "docs/MediaToolkit_ConcatenateStrings.md",
-    "sha256": "4730aac3c986ef7eb4289d6fef13a87a317b6dd0c55d6c376623ec1a48d9ec63"
+    "path": "docs/nodes/MediaToolkit_ConcatenateStrings.md",
+    "sha256": "786c012f0fce2261956eed2b41e02629f356bd5196d04e2710207728a3864164"
   },
   {
-    "path": "docs/MediaToolkit_CreateMaskFromBBoxes.md",
-    "sha256": "a3fce02112ce061226a3794d74032cb8467b29be914a2035844589cf57f42575"
+    "path": "docs/nodes/MediaToolkit_CreateMaskFromBBoxes.md",
+    "sha256": "c91062ec5d5ffe74cb61cea8e5da1f4a26951466b114645c5fab1889b7c97a22"
   },
   {
-    "path": "docs/MediaToolkit_CreateRGBAFromMask.md",
-    "sha256": "c80cca2aca6f7bb9b7b247d6d0f1ba776d6fd1fa1ae0eb147d22947b833f6a3d"
+    "path": "docs/nodes/MediaToolkit_CreateRGBAFromMask.md",
+    "sha256": "c843a39d56c3d81dcc7dbfe7bb6af845f92d233e145e29cefbfea2ac9cf725c4"
   },
   {
-    "path": "docs/MediaToolkit_CropImageByMaskCentroid.md",
-    "sha256": "bd953869fca859f2b13629cb03bc2856c70413768f72fa50f4669f8228b0e234"
+    "path": "docs/nodes/MediaToolkit_CropImageByMaskCentroid.md",
+    "sha256": "52a44209834146c24c5b76c0dcd7d415b38924eaff7bfdba340e21f7863a59ca"
   },
   {
-    "path": "docs/MediaToolkit_DelayData.md",
-    "sha256": "edf1970da485907ff39d55391c58458bac72edbdbea507e5f28514f569b35aee"
+    "path": "docs/nodes/MediaToolkit_DelayData.md",
+    "sha256": "6834a2c5022affb76ad3cfcfa4d544acefdd1cba03f20c8d5b818ecd3031a910"
   },
   {
-    "path": "docs/MediaToolkit_DetectWhiteMaskPixel.md",
-    "sha256": "6ba415d1a06de244b90f9f52cf9298cc55763c4efbc1803072d48d0c9709d910"
+    "path": "docs/nodes/MediaToolkit_DetectWhiteMaskPixel.md",
+    "sha256": "818e49195836ea46f7c76daed9ed0189e9cd57546c931372e318f45c622b6af6"
   },
   {
-    "path": "docs/MediaToolkit_DrawBBoxesAndMask.md",
-    "sha256": "bb854769b9a04788e1e3e06e39ecc0b0503a6fffff9bb4e4abc6014e0f377a67"
+    "path": "docs/nodes/MediaToolkit_DrawBBoxesAndMask.md",
+    "sha256": "043350299faab255ea93c30ad204dfba6e91ce6e31882283e661344e9fd90da8"
   },
   {
-    "path": "docs/MediaToolkit_DrawMaskContour.md",
-    "sha256": "e8a634427ddd406069c2109aca3caf29c1dee1d878be0fb90ffcbd67816990ff"
+    "path": "docs/nodes/MediaToolkit_DrawMaskContour.md",
+    "sha256": "a04edb1bc05437f2a922742a989bf312754e1ef43ac5b2248673ab1d8185dd9d"
   },
   {
-    "path": "docs/MediaToolkit_ExpandMaskDirections.md",
-    "sha256": "7228eae558c59e5f2fc333be8fd0e82cf660e0a1b66009e60992867eb1e0882b"
+    "path": "docs/nodes/MediaToolkit_ExpandMaskDirections.md",
+    "sha256": "7c38d55c978d42591e6980c4d1c3369334b632771d3be3f458058c391956f4b9"
   },
   {
-    "path": "docs/MediaToolkit_FetchH3Regeneration.md",
-    "sha256": "cd1caeb8bd8be7d14c581e729f8c7d8f9a18303a2db2d38716867967ff6e0133"
+    "path": "docs/nodes/MediaToolkit_FetchH3Regeneration.md",
+    "sha256": "be06ee629650ccdb628e7da6027aabae2aea0cd9bd9961d701570e8e590069ce"
   },
   {
-    "path": "docs/MediaToolkit_FuseImageDetails.md",
-    "sha256": "5197eb661ce521407f1a96bff029ad0df23bbf4701a0b5d5ea0a24b5c8690cfc"
+    "path": "docs/nodes/MediaToolkit_FuseImageDetails.md",
+    "sha256": "c14754b15cd6426304901c676b7efe84f7fe6bbdac7c83c16fda7353698fa814"
   },
   {
-    "path": "docs/MediaToolkit_GetImageMaxDimension.md",
-    "sha256": "421f9fef3d3a3dc70af1ff8e9af7184f29de610587e199380fc193eda466cff4"
+    "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
+    "sha256": "0f126b48debf623ab7649b919241b5ab41eba5b7b6468816678d8e4a54295cd3"
   },
   {
-    "path": "docs/MediaToolkit_ListSubfolders.md",
-    "sha256": "84b6fe6ea5544b29646a68e2776960065b52707c661466ed904ae841213376ce"
+    "path": "docs/nodes/MediaToolkit_ListSubfolders.md",
+    "sha256": "cd07861f2e225ac36f39eed9d8ea10e8e9f2a1750ad6a08bc11b4988c45801eb"
   },
   {
-    "path": "docs/MediaToolkit_LoadImageByFolderIndex.md",
-    "sha256": "7cd79e46bfd523a098a5ef8912a0003f0f109f2c8749fea8b361958e4375f709"
+    "path": "docs/nodes/MediaToolkit_LoadImageByFolderIndex.md",
+    "sha256": "03fe068f8c1b0e25be0f0fcb2158c8b389a5757abde25feb870ce25b8b737447"
   },
   {
-    "path": "docs/MediaToolkit_LoadRGBAImage.md",
-    "sha256": "4e2ead6ec9267ca4cba0056cc1ea1f1a1bfce6120c9a06679e35c19a1caee057"
+    "path": "docs/nodes/MediaToolkit_LoadRGBAImage.md",
+    "sha256": "7548b2e396fa3cc3e53f2f5640fcb5f1c8ff48af8576d3ddda597c47cf7d378f"
   },
   {
-    "path": "docs/MediaToolkit_MarkOptionalImage.md",
-    "sha256": "141b5b710e38fe7c617d735a22a3915c4298e2537efee78f6cafc671228c713e"
+    "path": "docs/nodes/MediaToolkit_MarkOptionalImage.md",
+    "sha256": "e9f0da66bac9f355a07ccd065bd464434446f1d017801c0d28f44a4d22f65d38"
   },
   {
-    "path": "docs/MediaToolkit_MarkOptionalMask.md",
-    "sha256": "a854f9142fa3604bc8bb7e5028dbd48baf47fb8860232f4a4cd1972a1d72f699"
+    "path": "docs/nodes/MediaToolkit_MarkOptionalMask.md",
+    "sha256": "f8ecdae5b789ed5edbe50aedcc3df707cd53e3426bb7d9985719c8f7e3fbec46"
   },
   {
-    "path": "docs/MediaToolkit_MatchNeutralColors.md",
-    "sha256": "112b9a721fc0e281ceb9b59065e9e3f4c0525fde26d229b548b9b2f5d7de72da"
+    "path": "docs/nodes/MediaToolkit_MatchNeutralColors.md",
+    "sha256": "1b8aac101d3d261d670e0a7da77ea72dd6521eeae157289bbfebc09a1de84495"
   },
   {
-    "path": "docs/MediaToolkit_MaxIntegers.md",
-    "sha256": "a5e2324eb9d0e34e12d2d80872cd6c489070a49a1cbf1b9f3ede55d9d890f73c"
+    "path": "docs/nodes/MediaToolkit_MaxIntegers.md",
+    "sha256": "0a29906618df7920918a4c6bdb4a4a378a3283fe604bd885b790834258243d42"
   },
   {
-    "path": "docs/MediaToolkit_OverlayLogoFromFile.md",
-    "sha256": "343c1157b6a0188d331e1185f5e3ce044dc50a0c700e7fee6f417a903f141957"
+    "path": "docs/nodes/MediaToolkit_OverlayLogoFromFile.md",
+    "sha256": "b29506d80b3fd79bad847e28757bf8ca37b67c473533b427f714109dd3d0f0f8"
   },
   {
-    "path": "docs/MediaToolkit_RGBToHex.md",
-    "sha256": "e1183ae48b087c76f09493db0ad8edaafdc4a9c94abb7bbdb55872868e0a6c53"
+    "path": "docs/nodes/MediaToolkit_RGBToHex.md",
+    "sha256": "db900b3e77fea3628bf7fb15e39dae1186c5c93a2deb865e10c6bcf18b6be8bf"
   },
   {
-    "path": "docs/MediaToolkit_RemoveBackgroundBiRefNet.md",
-    "sha256": "d89632a9bd452145f25929425d95bc2514caf07cf07af91e1315917206227e1f"
+    "path": "docs/nodes/MediaToolkit_RemoveBackgroundBiRefNet.md",
+    "sha256": "48135ae284b020c1977c9eefd785a8982f7683e52f26240a4f097bc2f8afb998"
   },
   {
-    "path": "docs/MediaToolkit_ReturnImageWhenEnabled.md",
-    "sha256": "6bd5cd0402db3c54ad07c99ff9a23ae709cfa0ba7a4a68262944f1d151eda91e"
+    "path": "docs/nodes/MediaToolkit_ReturnImageWhenEnabled.md",
+    "sha256": "b6de881737d24d89b8f1ee01e9307f832ec354a6b874f3382b454399f4b3259e"
   },
   {
-    "path": "docs/MediaToolkit_SampleCornerRGB.md",
-    "sha256": "2f5d9d9593bc967855dbd978bd74562c3b75f16b2efb2789797a7884f0118a5e"
+    "path": "docs/nodes/MediaToolkit_SampleCornerRGB.md",
+    "sha256": "a31f148db17c4302d3f19eae13cfa129428428b9f26762a784aad84c2eb80519"
   },
   {
-    "path": "docs/MediaToolkit_SelectImageByBoolean.md",
-    "sha256": "0408f8dd58ae3fa418345a14ed10e7f1f24a3c2d0452a6e4c8fbfced7a63e2d5"
+    "path": "docs/nodes/MediaToolkit_SelectImageByBoolean.md",
+    "sha256": "80f42ec818b526ab449aaa1b9545df1ae87d9b79a5dadb5bd334463a5b766039"
   },
   {
-    "path": "docs/MediaToolkit_SelectImageByPriority.md",
-    "sha256": "549b2ffccdd9706289c0c42f5bfc17b03cd2d4d090d2c7bb5d13cf9ddd961d39"
+    "path": "docs/nodes/MediaToolkit_SelectImageByPriority.md",
+    "sha256": "a17b0a986aadef72a4e589e153fc8b88297c5eeb02b0180bad3c48224ede9c3c"
   },
   {
-    "path": "docs/MediaToolkit_SelectImageWithPresence.md",
-    "sha256": "b862fe2e7970287ded6b9234a6c110e8716ff94e44d9a27a40754edd246c38a3"
+    "path": "docs/nodes/MediaToolkit_SelectImageWithPresence.md",
+    "sha256": "9d73c17bd40bd8302bc4d77d19fb1db64fc83dde4c2b9df27c0e39c13f2cba6b"
   },
   {
-    "path": "docs/MediaToolkit_SelectNonemptyText.md",
-    "sha256": "08fa0ca7eafb584c0d788d199b75221bc338934dc251ac6768a9bdffbba52989"
+    "path": "docs/nodes/MediaToolkit_SelectNonemptyText.md",
+    "sha256": "3fee66d2ca76a33a387730ff07fa8bb96736f02f83a0b540dd59a57e6e31a7f4"
   },
   {
-    "path": "docs/MediaToolkit_SelectPresentImage.md",
-    "sha256": "318f01d08fe8a61f88af1a2adb7b9ba3deb838504b087c7d6f23f006b10bfca1"
+    "path": "docs/nodes/MediaToolkit_SelectPresentImage.md",
+    "sha256": "9c0a650a1e0665148c9472919c6accb6dadcd0ca90807328f31aad2e1f1be578"
   },
   {
-    "path": "docs/MediaToolkit_SelectVideoWithConfirmation.md",
-    "sha256": "c9ef9564ed2cc8b356f8e3e3d1a635437ff74569e0d3e5ed46afa3c1f976b4ad"
+    "path": "docs/nodes/MediaToolkit_SelectVideoWithConfirmation.md",
+    "sha256": "0c7bc9c9a9ab5202e7b4b6799ccac2f77f2d25b121be21add51de63e8a49e9e4"
   },
   {
-    "path": "docs/MediaToolkit_SharpenImageEdges.md",
-    "sha256": "06ec34c54a7e184a32d187a9bfacec31b7aa018d784acdcaae699b6e62ec5e88"
+    "path": "docs/nodes/MediaToolkit_SharpenImageEdges.md",
+    "sha256": "0309400bd95c2be3fedf2d8a226613e8102d8ffc7102a07c74c86dd6822c2ba1"
   },
   {
-    "path": "docs/MediaToolkit_SharpenMaskEdges.md",
-    "sha256": "59c85f8afdfc6e6b791ff504c1f38687c8ef8a424deb12a3b87b580bb7f77372"
+    "path": "docs/nodes/MediaToolkit_SharpenMaskEdges.md",
+    "sha256": "18e5cd263bcb3f550c79af64df9808461fbe653739f72fe8aeb8dcbb457a3515"
   },
   {
-    "path": "docs/MediaToolkit_StackImageFocus.md",
-    "sha256": "8d485c644d490bb7fa0278999b6dd1feda96130e26801e7891d68d77d612aa50"
+    "path": "docs/nodes/MediaToolkit_StackImageFocus.md",
+    "sha256": "f6f382a843e22d480a99c47e78c99158732f86253770e23f805fb82408b9c838"
   },
   {
-    "path": "docs/MediaToolkit_StackImagesVertically.md",
-    "sha256": "cea8742fd2682bdf312c6449f3eca020639aa3b4ec2694f2963f6c753188dbd2"
+    "path": "docs/nodes/MediaToolkit_StackImagesVertically.md",
+    "sha256": "e14771373b73f12122c0fda2dad5b3dbd8cf825143ad44d2a90037daa2be592a"
   },
   {
-    "path": "docs/MediaToolkit_SubmitH3FirstFrameRegeneration.md",
-    "sha256": "407c1ba50d8e0417786ba4fcb24d2b31c4319410d30e1cfadf29682f12fecde1"
+    "path": "docs/nodes/MediaToolkit_SubmitH3FirstFrameRegeneration.md",
+    "sha256": "32adc11ed57ae1b528b53a9fb03fa0a8b07a9cf8f1e81ea2ea26a0aba454ec82"
   },
   {
-    "path": "docs/MediaToolkit_SubmitH3ReferenceRegeneration.md",
-    "sha256": "0150bfef6ffc3afdf821c7ae098c53a380b84bb820741f5f68fdf9df4ec816b6"
+    "path": "docs/nodes/MediaToolkit_SubmitH3ReferenceRegeneration.md",
+    "sha256": "5fdf1c7bbd6e9a76056dc6170952e304fc293656773b8aecca49d2a2c7251444"
   },
   {
-    "path": "docs/MediaToolkit_SubmitH3TextRegeneration.md",
-    "sha256": "12cf0fe4284af85f0fa1c93e47cb532bb21aee3a66e56e9d25e7b91cc4a1505f"
+    "path": "docs/nodes/MediaToolkit_SubmitH3TextRegeneration.md",
+    "sha256": "88e802a3e3d797d8638fc664a7b53389d1eeec257a036013c97b186019bcad51"
   },
   {
-    "path": "docs/MediaToolkit_SwitchImageWithState.md",
-    "sha256": "207deccb0ffcbaa5fa431b9705a6812af12d7e8c9ad2ffdc732ef6065fb00844"
+    "path": "docs/nodes/MediaToolkit_SwitchImageWithState.md",
+    "sha256": "0fe6b07a1ef28f2b7e3c5c1600952c1df28f3f49495415e402028dd8b88ea76f"
   },
   {
-    "path": "docs/MediaToolkit_SwitchLabeledImage.md",
-    "sha256": "54dd748c452d315c1e782b5c240bbafd32d01a1a5efb36f3b358237e394d830d"
+    "path": "docs/nodes/MediaToolkit_SwitchLabeledImage.md",
+    "sha256": "617aeac040381c944c4cb5461d8494db9a7370bf2d96101e00267de5b571bd40"
   },
   {
-    "path": "docs/MediaToolkit_UseImageOrSolidColor.md",
-    "sha256": "ae433c9b1dc493da87b30183f39fbbb016cec0350e708b71f19f7eb4cd147b4c"
+    "path": "docs/nodes/MediaToolkit_UseImageOrSolidColor.md",
+    "sha256": "4f2e8b62b6d741bb8f590106dd3ca585c85f6f3e54dfcab0df7486f7b859cd41"
   },
   {
     "path": "docs/手动验收清单.md",
@@ -257,7 +257,7 @@
   },
   {
     "path": "docs/节点迁移映射.md",
-    "sha256": "a62b21fd9f91890ee5584ac167bb20b4ff86138190ed430673d2c6f4bbaf65da"
+    "sha256": "770f7d5d579c2cd62c5d71c2698b27b3bdbd7d542188010da9757346b6ac00a7"
   },
   {
     "path": "docs/视频验证说明.md",
@@ -265,7 +265,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "75c1fee28c4bf9f92e58a8cc06414f7dbb76add70d3470e0bf4ec0e8245c3772"
+    "sha256": "9f04ee2e5fcd7eb5ce092d7b9447de1706c025c5b7d5d9e52693906bd1640211"
   },
   {
     "path": "extension.py",
@@ -489,7 +489,7 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "64b79f128e6d40462d0c703413ab98aa839f1d739e6d507e7f9eced9db77b5f2"
+    "sha256": "e783a71bb54411a269bdea7a3e60483e5b526fb8a242ed61ed72ddca28f35c9b"
   },
   {
     "path": "requirements.txt",
@@ -513,7 +513,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "5649707e0b6f10183a31a00fec66bbc2059c35088c5adf3b63f4aca851b1adac"
+    "sha256": "442718269b3384767680e6402722c00450de5fa652fcc813a6fb2dbf2f2a9482"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -521,7 +521,7 @@
   },
   {
     "path": "tools/export_node_help.py",
-    "sha256": "936ed52a6461f2af49fc39449945f8b6fb4b211a22a50758f75168ddcdfa1f1a"
+    "sha256": "fb7e0f6ebb1ca3083a3059fca03b8158e1cca700b875175ee7e352cdb1c13350"
   },
   {
     "path": "tools/freeze_legacy_contracts.py",
@@ -529,10 +529,14 @@
   },
   {
     "path": "tools/verify_delivery.py",
-    "sha256": "8b3f79a87560f8d9c427dcd906b38da661463c8ce55198704006604a7fc4e942"
+    "sha256": "a88d0c6501431f49180dd905b5cfe9b8a8eb5d8254c2c77f758a4a23ca0e8e39"
+  },
+  {
+    "path": "web/media_toolkit_branding.js",
+    "sha256": "ea2d707e06a6f8717e4406773b9ce6bd6916457f31dda944de844470b6a4025b"
   },
   {
     "path": "重构方案.md",
-    "sha256": "2c55f4adf0f6e9559e7cfca67d7e0fdacbd134986ba49f11a411b97ab3cf5390"
+    "sha256": "056b1ddd6cbb4e6efa600da9293cb0ee1094cb2f53a2822b1f79f396ee449983"
   }
 ]

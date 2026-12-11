@@ -1,0 +1,40 @@
+// MediaToolkit 画布品牌化（E-08）。
+// 仅在 beforeRegisterNodeDef 设置节点类默认 color/bgcolor；不写实例颜色，
+// 不修改工作流 JSON，不新增控件。配色按 category 分组，与
+// resources/schema_manifest.json 的 category 一一对应（tests/unit/test_web_branding.py 锁定）。
+(function () {
+  'use strict';
+
+  // category -> { color: 标题描边色, bgcolor: 标题背景色 }
+  // 色值取自各功能分组的主题色，深浅对比满足可读性；统一 6 位十六进制便于校验。
+  const CATEGORY_COLORS = {
+    'MediaToolkit/色彩': { color: '#FFFFFF', bgcolor: '#7A3F9D' },
+    'MediaToolkit/图像': { color: '#FFFFFF', bgcolor: '#2A6F97' },
+    'MediaToolkit/掩码': { color: '#FFFFFF', bgcolor: '#5F7A3F' },
+    'MediaToolkit/流程': { color: '#FFFFFF', bgcolor: '#9D6B3F' },
+    'MediaToolkit/输入输出': { color: '#FFFFFF', bgcolor: '#436B72' },
+    'MediaToolkit/分割': { color: '#FFFFFF', bgcolor: '#8A4F5E' },
+    'MediaToolkit/视频': { color: '#FFFFFF', bgcolor: '#34554D' },
+  };
+  const DEFAULT_COLOR = { color: '#FFFFFF', bgcolor: '#3F3F47' };
+
+  function colorForCategory(category) {
+    if (typeof category !== 'string') return DEFAULT_COLOR;
+    return CATEGORY_COLORS[category] || DEFAULT_COLOR;
+  }
+
+  const extension = {
+    name: 'MediaToolkit.Branding',
+    beforeRegisterNodeDef(nodeType, nodeData) {
+      const palette = colorForCategory(nodeData && nodeData.category);
+      nodeType.color = palette.color;
+      nodeType.bgcolor = palette.bgcolor;
+    },
+  };
+
+  const app = (typeof window !== 'undefined' && window.app) || globalThis.app;
+  if (!app || typeof app.registerExtension !== 'function') {
+    throw new Error('MediaToolkit branding: ComfyUI app.registerExtension unavailable');
+  }
+  app.registerExtension(extension);
+})();

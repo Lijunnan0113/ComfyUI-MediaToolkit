@@ -47,7 +47,7 @@ def export(nodes):
         lines += ["", "## 输出", "", "| 槽位 | 端口 | 类型 | 说明 |", "|---|---|---|---|"]
         for index, field in enumerate(outputs):
             lines.append(f"| {index} | {field['id']} | {field['io_type']} | {field['tooltip'].replace('|', '/')} |")
-        (ROOT / "docs" / (schema.node_id + ".md")).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (ROOT / "docs/nodes" / (schema.node_id + ".md")).write_text("\n".join(lines) + "\n", encoding="utf-8")
     (ROOT / "resources/schema_manifest.json").write_text(
         json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )

@@ -32,6 +32,7 @@ def create_manifest():
         ("core", "*.py"),
         ("tools", "*.py"),
         ("docs", "*.md"),
+        ("web", "*.js"),
         ("resources", "*"),
     ):
         paths.extend(path for path in (ROOT / folder).rglob(pattern) if path.is_file() and path != MANIFEST)

@@ -19,8 +19,11 @@ dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1,<2"]
 packages = ["mediatoolkit", "mediatoolkit.core", "mediatoolkit.nodes", "mediatoolkit.nodes.color", "mediatoolkit.nodes.image", "mediatoolkit.nodes.mask", "mediatoolkit.nodes.workflow", "mediatoolkit.nodes.io", "mediatoolkit.nodes.segmentation", "mediatoolkit.nodes.video"]
 package-dir = {mediatoolkit = "."}
 
+[tool.comfy]
+web = "web"
+
 [tool.setuptools.package-data]
-mediatoolkit = ["resources/*.json", "resources/color_charts/*.npy", "docs/*.md"]
+mediatoolkit = ["resources/*.json", "resources/color_charts/*.npy", "docs/nodes/*.md", "web/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
