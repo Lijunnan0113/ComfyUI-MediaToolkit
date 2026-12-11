@@ -1,9 +1,13 @@
+import logging
+
 import numpy as np
 import torch
 from comfy_api.latest import io
 from PIL import Image, ImageDraw, ImageFont
 
 from ...core.validation import validate_parameters
+
+logger = logging.getLogger(__name__)
 
 
 class DrawBBoxesAndMask(io.ComfyNode):
@@ -117,7 +121,8 @@ class DrawBBoxesAndMask(io.ComfyNode):
         draw = ImageDraw.Draw(img)
         try:
             font = ImageFont.truetype("arial.ttf", 16)
-        except Exception:
+        except OSError:
+            logger.debug("arial.ttf 不可用，使用 Pillow 默认字体。")
             font = ImageFont.load_default()
         for d in detections:
             x1, y1 = (int(d["x"]), int(d["y"]))

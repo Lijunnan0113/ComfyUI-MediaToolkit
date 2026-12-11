@@ -274,7 +274,7 @@ class H3Client:
                 )
             except (urllib.error.URLError, ssl.SSLError, TimeoutError, OSError) as error:
                 failures += 1
-                logger.warning("H3 查询网络异常：连续第 %s 次；远端任务可能继续执行。", failures)
+                logger.warning("H3 查询网络异常（连续第 %s 次）：%s；远端任务可能继续执行。", failures, error)
                 if failures >= MAX_POLL_NET_ERRORS:
                     raise RuntimeError(f"H3 查询连续 {failures} 次网络失败；可用已有 task_id 稍后续查。") from error
                 self.wait(min(3, max(0, deadline - self.clock())))
@@ -378,7 +378,8 @@ def _complete_download(destination, marker, task_id):
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(chunk)
         return digest.hexdigest() == record["sha256"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        logger.debug("H3 缓存标记读取或校验失败，按未命中重新下载：%s（%s）", marker, error)
         return False
 
 

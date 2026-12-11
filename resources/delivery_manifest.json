@@ -41,7 +41,7 @@
   },
   {
     "path": "core/video.py",
-    "sha256": "03622ac1e9d5b5943ee1d5f8bbb6f341f4b156e54f36e7a1ab66b3a8b86feb6a"
+    "sha256": "3756a42cec9e255d0dfa96517d576d398ee5da3eae0c8e5590f66cba9694caff"
   },
   {
     "path": "core/workflow.py",
@@ -385,7 +385,7 @@
   },
   {
     "path": "nodes/mask/draw_bboxes_mask.py",
-    "sha256": "7d819975c3e7a39b915656eff9fdf5ea262c4aa81eaed68942309a92302c2016"
+    "sha256": "338707315ec0b03828bf1ec72e83b8aaa1ccb63a686d989f8100da037d8be4c1"
   },
   {
     "path": "nodes/mask/mask_comparison.py",
