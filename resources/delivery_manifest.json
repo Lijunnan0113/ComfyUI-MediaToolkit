@@ -525,19 +525,19 @@
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
-    "sha256": "b5c46ad405d960e09e2a309e8a8a4671616bba525f60b242326d973c6fb7eb4d"
+    "sha256": "19f4f300a90baa6f4794e54bfff25ffd89396056d3702aa6db44399241108e21"
   },
   {
     "path": "openspec/specs/delivery-verification/spec.md",
-    "sha256": "5b5ff706cd8cb99a88c0f139e4fb8e9f5a0fbacc32c1312d73dd08221facde36"
+    "sha256": "6e3dc153568741dbe9a70582e00c61ee947ea607519eadc129cff9c9b67d7dfb"
   },
   {
     "path": "openspec/specs/h3-video/spec.md",
-    "sha256": "080b49677ecb33eadf57e8a5f9840f2233562a86e5590f2602f6b711d146090a"
+    "sha256": "7a47ea71fa5e41dd6def11ca0dcd8aed8fa4559955955377507c6d8c9341dcfa"
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "35b45a3851dc902e079342fabc777a55bc72ac711db2bc7cb5a891ce3986cfce"
+    "sha256": "189f8b0ef01c116d1079b5b8664e7fab4c0ec8112d395305e9ab9ea7d8ef19a9"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",
