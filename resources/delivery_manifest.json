@@ -5,11 +5,11 @@
   },
   {
     "path": "README.md",
-    "sha256": "df787b4cac1087e497f3cd1a45a852d1419a295a40ad8b0517afb306fdca4701"
+    "sha256": "bb511ec557a5be5f3af032349236509a07adb5bc66945e42ba87233a914d23c0"
   },
   {
     "path": "__init__.py",
-    "sha256": "19f82725e74402c677c88dfd110002ea66d09056096762a267a68cde445d0135"
+    "sha256": "4c5e7702a4cef7a29f5548166755d1888b6daa2067dd596204df587b40ab37d0"
   },
   {
     "path": "core/__init__.py",
@@ -17,15 +17,15 @@
   },
   {
     "path": "core/color.py",
-    "sha256": "f2d705cab00299155561a5ad4299d0a452cf702b7cf92e111198569880c738c3"
+    "sha256": "ab130521a7d7906fce36611ae9d1c8d6f657ebf283f442364dbd61e85c9d90b5"
   },
   {
     "path": "core/compositing.py",
-    "sha256": "e9afabef23e59e650006a0b46c694d689ef40b33033bfe571815d5007cc336b3"
+    "sha256": "0f6edd8c12b93eb30884f2c929974460daf342434c9fa439d0c2e7de4fbe3ba0"
   },
   {
     "path": "core/files.py",
-    "sha256": "8b53dd2f2834f8708d907066ac780dbb41455ef64b0b187263fb28e083824838"
+    "sha256": "68b47a26252c809068f0dc7abb237ec4ba32180928066edc9a59b1dc92c16edb"
   },
   {
     "path": "core/model_loading.py",
@@ -33,15 +33,15 @@
   },
   {
     "path": "core/tensors.py",
-    "sha256": "e16a1cf1c9af7dff445c08c11bc523be327378ffea6a6f3aeb369dc34dac7d8b"
+    "sha256": "12e6455291b5c66caee2d8902a284c238346e017eab1c44a5386232d5f970197"
   },
   {
     "path": "core/validation.py",
-    "sha256": "e4be9f47ccf4a6f61081007b9665bbd97123742aa38c11f805d097cb2f88596a"
+    "sha256": "636771d0c07560923f368ea5c84dd8fc93186426e7dc7b3d0e44cca61283a132"
   },
   {
     "path": "core/video.py",
-    "sha256": "38f59a87f2f67444cdb274c2c04108fb2a138541d4b20ba1c5ef657fc1cb89d9"
+    "sha256": "03622ac1e9d5b5943ee1d5f8bbb6f341f4b156e54f36e7a1ab66b3a8b86feb6a"
   },
   {
     "path": "core/workflow.py",
@@ -49,7 +49,7 @@
   },
   {
     "path": "docs/BiRefNet模型安装.md",
-    "sha256": "3a3876aae7e12574bb040b19993d760ffddd92806392798af77ec4b76f556cd6"
+    "sha256": "49c87120fa4698e101e5a13077d8ca40e0a282f6a07e7487bfb7629c432914f3"
   },
   {
     "path": "docs/H3视频节点重设计.md",
@@ -253,7 +253,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "978ff7bed309feb8e178c6f781b2ae76b45dd3bcdc17230764b68d47c1b94f33"
+    "sha256": "2db7d1da84e82e69aebd476e80ecb3c5a5ed2f5b82b5e6eb4b1cfaaaf7c22164"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -261,15 +261,15 @@
   },
   {
     "path": "docs/视频验证说明.md",
-    "sha256": "01549a8e2b73c3027068e2da3980c9501defd6fa4d009c9eee7b6da219dff7f6"
+    "sha256": "cbc198020d821ea2a01ec62b97a31851547a67cfa9f6efa69ea2ada28f74c773"
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "3be0d6ec921b5c02904d1c595c83441537b00a17587430786445334432b9dae5"
+    "sha256": "24197aaaa6071c609280efe8ba2204716b973fc9d8101926b7d36bce0332dd89"
   },
   {
     "path": "extension.py",
-    "sha256": "b43121a6d755cade1d837f8f2ba97490fd9a158f931404b3cf9497dc4ab8033d"
+    "sha256": "13f1f192323eb6c94d431d5f95e98e03d1de8006c7bbcd4e026b729b5df4a91f"
   },
   {
     "path": "nodes/__init__.py",
@@ -281,35 +281,35 @@
   },
   {
     "path": "nodes/color/apply_color_correction.py",
-    "sha256": "3a29ee616e3e2237eb87c3926a010f51c773690fb2c94143671a70b7d905f0bd"
+    "sha256": "af7d2ee81276c0551613e2a40e39aa685a93999c7530376a127966ae1cd53a6c"
   },
   {
     "path": "nodes/color/apply_white_balance.py",
-    "sha256": "fc7fb10d0c5cabf5d8ceb34ce4e68b41eed67ab6636ec755c2824745313eb786"
+    "sha256": "17437e03a6f405cb10a1b8ea7140bf1ed28fe959fc0787f5e96ddad53ea931e6"
   },
   {
     "path": "nodes/color/calibrate_colors.py",
-    "sha256": "f2b6492775661a3067e2d1034e7da6e2a8396f19bc75af7f4622419d0b3770cb"
+    "sha256": "2e5d87f72a809d4a9a49e8c3278df51abbd33c13b3281af6fcb4b4cd66f8d817"
   },
   {
     "path": "nodes/color/compute_color_correction.py",
-    "sha256": "bc5ca65d5aadee01d2563aa4bef5983e3ca5c9ce6910b8992c3013e7608a9dd0"
+    "sha256": "6f958720de725e46dd1432743d69e3c90e71f374f7b8bac135c4ae540efec872"
   },
   {
     "path": "nodes/color/compute_white_balance.py",
-    "sha256": "c419a5c569f2ef6cf9cdc8169197bb3d58fb3b6fb6310aff74bb6e162d1c4f69"
+    "sha256": "59a1a289a9e711962d3bf0b48e77372c6363f914a35f3c902536229e7cf7667e"
   },
   {
     "path": "nodes/color/match_neutral_colors.py",
-    "sha256": "dac3fc230d7797bd50bc4f2874341e88faa7a22c85522400b93d940a246b7a6b"
+    "sha256": "4839aef706d1ee14d4d4c8da43e3ceb340156ce06d92f3e4b025f2c03dc9c990"
   },
   {
     "path": "nodes/color/rgb_to_hex.py",
-    "sha256": "ea50dd19227eaa61119c7ea3e16d8ff11d68c7b3d3fbdfcf15ba9c6bc037b88b"
+    "sha256": "0c3008486fa85cc46fec415f1dc7bd812f7b30d222a8e4d39efd64325ac3a6cc"
   },
   {
     "path": "nodes/color/sample_corner_rgb.py",
-    "sha256": "8559b4adc36b4734dbf0b659986f4ce4de4fd238d54eeb46111f623cd07ab897"
+    "sha256": "02b674dc0f217e2d447ef833126122d9e1e8d55391299f600202aa7efc25fef2"
   },
   {
     "path": "nodes/image/__init__.py",
@@ -317,47 +317,47 @@
   },
   {
     "path": "nodes/image/alpha_blend.py",
-    "sha256": "50e44902358d27e2b18cbd4f2543c0cecfed913b0b198ea8e341a2f51de82eff"
+    "sha256": "35e20bf10363ad57ff1f1584e9300e46fee699764c11756ca13501490a02823d"
   },
   {
     "path": "nodes/image/create_rgba_from_mask.py",
-    "sha256": "4eb4bef09b4873ce3f4b66edaee8b170409555cd101e406eb240fd946f58c0cb"
+    "sha256": "5f74093341836d5aaba760ca1240982552d39a5c5bce571c3433e694c7995912"
   },
   {
     "path": "nodes/image/detail_fusion.py",
-    "sha256": "25f729eaa164d66c01d9cc5cfa93d4f5739efe8f124f6892f070cad96e2cfbc0"
+    "sha256": "4b258ad183e11c3126694896a72326688d46a1c9fb73a7f5f342acb1cc911dd6"
   },
   {
     "path": "nodes/image/edge_sharpen.py",
-    "sha256": "1dd54b1d844f882351e0b38570b566e2ee7a16d84906f42ac1a9ce54e81ec59e"
+    "sha256": "24a7dfbc11dd7d0b79e331241d22d3b63ea5980029f95d5a040a97267e30bd40"
   },
   {
     "path": "nodes/image/feature_alignment.py",
-    "sha256": "4764beae44839c538eec41c7c91e1b02bb0e49c1a6771745e99202358fabeb3e"
+    "sha256": "96f5a406540458da3e8207b286b578d422ae0754f3f43f44b9428823b4a7fbf4"
   },
   {
     "path": "nodes/image/focus_stack.py",
-    "sha256": "3e97264352257dacdef227497b96e2e80576c2ca337b2628026841260ff14561"
+    "sha256": "91fdd42f6659d531457d3f274e239d3e3ce31e6ab0f97251bbb37acb5c14a448"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
-    "sha256": "5052f29d0503613103ace0a5268e4e64cef7fa5abe97f3d8850d4dda270c0b62"
+    "sha256": "9a0d76b4d0d344a34d48c7beebe993f9a4111b529897a4eab67f1556324075d4"
   },
   {
     "path": "nodes/image/image_stack.py",
-    "sha256": "b276e42a262cd00b2dfd41896b5eb72ba08efe1bed6e1635eea295fa442d7d3d"
+    "sha256": "1230984a9d8f2757910680744761eab2114799dedb479718d7d328d343f6e58c"
   },
   {
     "path": "nodes/image/logo_overlay.py",
-    "sha256": "8c888a91f05d285719467d0360ecac2f94c681005be7b171335c5fe5d933f73e"
+    "sha256": "43ad2cf73c120cf754ee905b16c6f15353e94a9198f3df1a0c540e227ba7eff2"
   },
   {
     "path": "nodes/image/masked_blend.py",
-    "sha256": "c16f940c1066af8d3f925c94fa211e129e33dba0a5219e764c3d6962c3b4b5ab"
+    "sha256": "82dc5dd0c374a6ba0a7eba06b70366c2e4d38ce967d75b341676840b6b81ae9c"
   },
   {
     "path": "nodes/image/smart_crop.py",
-    "sha256": "cf52f423fd3b81d1b5131f6ce3b9dd8a5e2691441c701c77daec9d527bed9f6e"
+    "sha256": "5c0e466f8c1e6334b858038f865a49cc3bbe84490c16e5074ada12a45ccfa728"
   },
   {
     "path": "nodes/io/__init__.py",
@@ -381,31 +381,31 @@
   },
   {
     "path": "nodes/mask/detect_white_mask_pixel.py",
-    "sha256": "44716e9f66aa89dc050bba63f7b1c2042f23c8bc786ae7c774380dc3c593ac3b"
+    "sha256": "29c5f8dc948aa2ac4d30ec6a43a8f27eca2bb137057507463846336025b2cac7"
   },
   {
     "path": "nodes/mask/draw_bboxes_mask.py",
-    "sha256": "a3efbf934c9cf123dcef1da3681cfe138b27f9c3d15ab101c1da591f9e0e692f"
+    "sha256": "7d819975c3e7a39b915656eff9fdf5ea262c4aa81eaed68942309a92302c2016"
   },
   {
     "path": "nodes/mask/mask_comparison.py",
-    "sha256": "9a8d292c6b3a616d7a0f12e0234f8e5d2004d6c46ed8b972b10fa4c0ebd60862"
+    "sha256": "face3c6f17111fdaa159a36ed030870a2ed7046e351a55c09253a062634d26ff"
   },
   {
     "path": "nodes/mask/mask_contour.py",
-    "sha256": "8e4663f79e5ee3472353982d8322968caf809f1187336d51a4688f55f999e115"
+    "sha256": "f62131149ad09046d55147b4496113f3caf7b310e82c8b31ff2253aec0fa0778"
   },
   {
     "path": "nodes/mask/mask_edge_sharpen.py",
-    "sha256": "24979d687712e4400ca404af07c0db22522d8051f3bcb4399b98ac2b6756549f"
+    "sha256": "45955feec1c749c40601bb16c8a1aa6885790879d2c669d7cd6882d9037cf79c"
   },
   {
     "path": "nodes/mask/mask_expand.py",
-    "sha256": "1c1700bb116004f0cd9aa5e950d98d9404b8743ecab0cf362f8d96170af468e4"
+    "sha256": "2fd40005266b3092f7fceee4a8c1913d5c1309f1734374b623e4aa66c08da10d"
   },
   {
     "path": "nodes/mask/mask_from_bbox.py",
-    "sha256": "3c7f67f2399e78652d89bd717d24036352055e044dda013543ef92b9cc399277"
+    "sha256": "5b0afbe2f1aefb4ce0fbe5ad86a96b188ce2f18996d16147feb9fade613e2323"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -445,11 +445,11 @@
   },
   {
     "path": "nodes/workflow/concatenate_strings.py",
-    "sha256": "fed2d2314f49c5cd62ad5a8423e292d6af8ea7dc0cfb68509738b3d535aac851"
+    "sha256": "30598bee35d372b84b45ac664ed2d6b1906a30370fb465bab4a2159cdf62c84b"
   },
   {
     "path": "nodes/workflow/delay_data.py",
-    "sha256": "4626d4fecd4759f44279b0bfcae0bf34a0b2c97d9fd2b56eb5994489e7771477"
+    "sha256": "4637b74df114e9d2568e8d6447abb4d953cbc0aef8dc24d9d206ae50d53ef313"
   },
   {
     "path": "nodes/workflow/group_switch.py",
@@ -489,11 +489,11 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "e783a71bb54411a269bdea7a3e60483e5b526fb8a242ed61ed72ddca28f35c9b"
+    "sha256": "20ba079bc36759f71e798a43a764da90bd1054522c67a68ca3a763807913f022"
   },
   {
     "path": "requirements.txt",
-    "sha256": "f7a30e672df5b2b57964cc1721b61779762e9d90a95e11f60b87f4e8968da7bb"
+    "sha256": "c8d0fbe50e26c78f4bb5b6520f2c0305b045fd9638838c103367e3bef1a363ce"
   },
   {
     "path": "resources/color_charts/CC24_sRGB_finlayson2015.npy",
@@ -509,7 +509,7 @@
   },
   {
     "path": "resources/node_manifest.json",
-    "sha256": "7e74c3e5ab3100548809dc2491f81ff8bd674c09dc5be80fa42d4cad09becc62"
+    "sha256": "55044b9dfc70245980a538775f56bb59392d5a2a3038e0b07e32d2973e6d196d"
   },
   {
     "path": "resources/schema_manifest.json",
@@ -517,19 +517,19 @@
   },
   {
     "path": "tools/convert_workflow.py",
-    "sha256": "b2324433b6f81121770fb5093a97574d9e13ba77862f80ca9c6ac19a4afc47d6"
+    "sha256": "9974582a9c464a25eb143d7a684e637dd6f1bf4710a91a5072e36f7686cb84de"
   },
   {
     "path": "tools/export_node_help.py",
-    "sha256": "fb7e0f6ebb1ca3083a3059fca03b8158e1cca700b875175ee7e352cdb1c13350"
+    "sha256": "f72c2aa29c9fa9847c876856bd49b4adc35100532d7b1b0eedc3b51d4909f4f7"
   },
   {
     "path": "tools/freeze_legacy_contracts.py",
-    "sha256": "69630f714720a2d76005bec78b0ab3c984a2fb1886c4cc9dc0a0945c6425886a"
+    "sha256": "35f36079e5723661824ca826782b788612b7c7419fee9136f18689f1997caf6d"
   },
   {
     "path": "tools/verify_delivery.py",
-    "sha256": "a88d0c6501431f49180dd905b5cfe9b8a8eb5d8254c2c77f758a4a23ca0e8e39"
+    "sha256": "47dc481270a12a01ba0e150cf1b0ac0f9171f50c60890bbeda3a4c7a5ed1ea42"
   },
   {
     "path": "web/media_toolkit_branding.js",
@@ -537,6 +537,6 @@
   },
   {
     "path": "重构方案.md",
-    "sha256": "056b1ddd6cbb4e6efa600da9293cb0ee1094cb2f53a2822b1f79f396ee449983"
+    "sha256": "ef060a7e399bd91918f23df2d5117bc92b8787cab87563d97388be765f62f882"
   }
 ]
