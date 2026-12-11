@@ -17,7 +17,7 @@
   },
   {
     "path": "core/color.py",
-    "sha256": "40caad49a9c13041fc18deef19191e7bfc311ae348cb04d8177cc76530af5c0f"
+    "sha256": "49263d152114f592070e5d7ac81622575ec735967a10d4b7dfa39bf72fbbfbb9"
   },
   {
     "path": "core/compositing.py",
@@ -41,7 +41,7 @@
   },
   {
     "path": "core/video.py",
-    "sha256": "3756a42cec9e255d0dfa96517d576d398ee5da3eae0c8e5590f66cba9694caff"
+    "sha256": "e77dfa6941bb08ad9501536226308668d327ed09d8462178bff666082e3ab6be"
   },
   {
     "path": "core/workflow.py",
@@ -252,6 +252,10 @@
     "sha256": "4f2e8b62b6d741bb8f590106dd3ca585c85f6f3e54dfcab0df7486f7b859cd41"
   },
   {
+    "path": "docs/代码审查报告-2026-12-11.md",
+    "sha256": "af6843d81b945b55d1911955b0bcb355dd10a3bd023962d7e644648d32368e07"
+  },
+  {
     "path": "docs/手动验收清单.md",
     "sha256": "2db7d1da84e82e69aebd476e80ecb3c5a5ed2f5b82b5e6eb4b1cfaaaf7c22164"
   },
@@ -269,7 +273,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "e4eb5a4b623087f5fdb94a7fc58b7e8eb77e2dabac558bc1a50ee4397f6659f0"
+    "sha256": "9a88f8502e2d813e1001206770a15fd8d86d49d1b3c818b669683b2ff518f21f"
   },
   {
     "path": "extension.py",
@@ -361,7 +365,7 @@
   },
   {
     "path": "nodes/image/smart_crop.py",
-    "sha256": "039ee85d0c2fe8e8cf69fd236cdbb62e6d6d87ce7a4bbc21e6df63a8a37aa6bf"
+    "sha256": "e4e2e76e41f75fa16cb43fedc64ec6c8071052bdc998292bf0690bc80363b368"
   },
   {
     "path": "nodes/io/__init__.py",
@@ -490,6 +494,18 @@
   {
     "path": "nodes/workflow/text_switch.py",
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
+  },
+  {
+    "path": "openspec/changes/2026-12-11-ecc-review-blockers/proposal.md",
+    "sha256": "de426f228d69b3b4f0bf5ac66d6ef5150c6498ae3c97fa67c44e2f1dc6c3c510"
+  },
+  {
+    "path": "openspec/changes/2026-12-11-ecc-review-blockers/specs/node-package/spec.md",
+    "sha256": "0ef86914210ae394ce2fcd0e0011f1a78d174b809bcdac8b1b1bf3b3929b6f26"
+  },
+  {
+    "path": "openspec/changes/2026-12-11-ecc-review-blockers/tasks.md",
+    "sha256": "ae95b56663adfc169808a871d3a40d00fc2fe1aa0984439632fdd0ef91d38aad"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",

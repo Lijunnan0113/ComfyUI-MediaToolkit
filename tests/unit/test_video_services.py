@@ -311,6 +311,18 @@ def test_audio_encoding_keeps_mp3_192k_and_first_batch():
     assert item["role"] == "reference_audio"
 
 
+def test_audio_encoding_rejects_more_than_two_channels():
+    """B3 回归（2026-12-11）：≥3 声道须 ValueError，不得按 stereo 错编码后发外部 API。
+
+    ComfyUI AUDIO 约定 waveform 为 (B, C, N)，声道在 dim 1。
+    """
+    audio = {"waveform": torch.zeros(1, 3, 4800), "sample_rate": 48000}
+    with pytest.raises(ValueError, match="声道"):
+        video.audio_api_item(audio)
+    with pytest.raises(ValueError, match="声道"):
+        video.audio_api_item({"waveform": torch.zeros(1, 6, 4800), "sample_rate": 48000})
+
+
 def test_whitespace_api_key_falls_back_to_environment(monkeypatch):
     legacy = legacy_h3_baseline()
     monkeypatch.setenv("MINIMAX_API_KEY", " env-key ")

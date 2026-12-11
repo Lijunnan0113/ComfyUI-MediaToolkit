@@ -17,6 +17,8 @@ GRAY_PRESET = np.array(
     [[242, 242, 242], [218, 218, 218], [192, 192, 192], [166, 166, 166], [138, 138, 138], [112, 112, 112]],
     dtype=np.float64,
 )
+# 源采样有效下限（线性空间）：低于它的通道视为近黑/遮挡，直接除会产出天文数字增益（审查 B1/B2）。
+MIN_SOURCE_LINEAR = 1.0 / 255.0
 
 
 def rgb_u8(tensor):
@@ -348,15 +350,26 @@ def sample_rgb_roi(img, cx, cy, half):
 
 
 def solve_white_balance(src, tgt):
-    eps = 1e-10
-    gains_per_patch = tgt / (src + eps)
-    luminance = np.max(tgt, axis=1)
-    weights = luminance**2
-    weights /= weights.sum() + eps
+    # 任一 patch 出现近零通道（<1/255 线性值）时该块不可信：直接除会得到 ~1e10 增益并
+    # 在亮度归一化后主导全部通道（审查 B1）。显式排除并告警；全部无效或权重全零时明确报错。
+    valid = np.all(src > MIN_SOURCE_LINEAR, axis=1)
+    dropped = int((~valid).sum())
+    if dropped:
+        logger.warning("白平衡采样含 %s 个近黑/无效块（任一通道 < 1/255 线性值），已排除", dropped)
+    if not valid.any():
+        raise ValueError("白平衡源采样全部为近黑块（任一通道 < 1/255 线性值），无法估计增益；请检查灰阶条曝光或遮挡")
+    src = src[valid]
+    tgt = tgt[valid]
+    weights = np.max(tgt, axis=1) ** 2
+    total_weight = weights.sum()
+    if total_weight <= 0:
+        raise ValueError("白平衡目标标准值全为 0，无法估计增益；请提供有效的目标灰阶值")
+    weights = weights / total_weight
+    gains_per_patch = tgt / src
     gains_raw = gains_per_patch.T @ weights
     lum_coeffs = np.array([0.2126, 0.7152, 0.0722])
     lum_gain = np.dot(gains_raw, lum_coeffs)
-    gains = gains_raw / max(lum_gain, eps)
+    gains = gains_raw / lum_gain
     return np.diag(gains)
 
 
@@ -436,17 +449,11 @@ def linear_correct(target_rgb, ref_rgb, strength):
     h, w, c = target_rgb.shape
     pixels_t = target_rgb.reshape(-1, c)
     pixels_r = ref_rgb.reshape(-1, c)
-    t_mean = np.mean(pixels_t, axis=0)
-    r_mean = np.mean(pixels_r, axis=0)
-    r_centered = pixels_r - r_mean
-    cov = r_centered.T @ r_centered
-    U, S, Vt = np.linalg.svd(cov)
-    S_inv = np.zeros_like(S)
-    S_inv[S > 1e-06] = 1.0 / S[S > 1e-06]
-    cov_inv = Vt.T @ np.diag(S_inv) @ U.T
-    A = pixels_t.T @ r_centered @ cov_inv
-    b = r_mean - A @ t_mean
-    result_flat = (A @ pixels_t.T).T + b
+    # t→r 回归：以目标协方差为分母（等价 np.linalg.lstsq(pixels_t, pixels_r)）。
+    # 旧实现以参考协方差为分母解出 r→t 回归再反向施加，方向错误（审查 B0，2026-12-11 修复）。
+    A, _residuals, _rank, _sv = np.linalg.lstsq(pixels_t, pixels_r, rcond=None)
+    b = np.mean(pixels_r - pixels_t @ A, axis=0)
+    result_flat = pixels_t @ A + b
     result = result_flat.reshape(h, w, c)
     result = np.clip(result, 0, 255).astype(np.uint8)
     if strength < 1.0:
@@ -574,13 +581,18 @@ def match_neutral_colors(source_image, reference_image, neutral_threshold=12.0, 
     ref_lin = srgb_to_linear(ref_f)
     src_neutral, src_n = extract_neutral_mean(src_lin, neutral_threshold)
     ref_neutral, ref_n = extract_neutral_mean(ref_lin, neutral_threshold)
+    # 源中性区近黑时直接除会产出 ~1e9 量级增益并饱和整图（审查 B2）；显式拒绝。
+    if np.any(src_neutral < MIN_SOURCE_LINEAR):
+        raise ValueError(
+            "源图中性区过暗（均值 < 1/255 线性值），无法估计白平衡增益；"
+            f"实测 src_neutral_linear={src_neutral.tolist()}，请检查源图曝光"
+        )
     logger.debug(f"[RefMatch] 中性像素: src={src_n}, ref={ref_n}")
     logger.debug(f"[RefMatch] 源中性区 linear: R={src_neutral[0]:.4f}, G={src_neutral[1]:.4f}, B={src_neutral[2]:.4f}")
     logger.debug(
         f"[RefMatch] 参考中性区 linear: R={ref_neutral[0]:.4f}, G={ref_neutral[1]:.4f}, B={ref_neutral[2]:.4f}"
     )
-    eps = 1e-10
-    gains = ref_neutral / (src_neutral + eps)
+    gains = ref_neutral / src_neutral
     M = np.diag(gains)
     lum_coeffs = np.array([0.2126, 0.7152, 0.0722])
     lum_gain = np.dot(gains, lum_coeffs)

@@ -61,11 +61,24 @@ def test_zero_expansion_preserves_all_batches_and_values():
 @pytest.mark.parametrize("height,width", [(1, 1), (1, 3), (3, 5)])
 def test_tiny_crop_has_nonempty_output(height, width):
     image = torch.ones((2, height, width, 3), dtype=torch.float64)
-    mask = torch.ones((1, height, width), dtype=torch.float64)
+    mask = torch.ones((2, height, width), dtype=torch.float64)
     out_image, out_mask = CropImageByMaskCentroid.execute(image, mask, "1:1", 1, 1, 0.05).result
     assert min(out_image.shape[1:3]) >= 1
-    assert out_image.shape[0] == 2 and out_mask.shape[0] == 1
+    assert out_image.shape[0] == 2 and out_mask.shape[0] == 2
     assert out_image.dtype == image.dtype and out_mask.dtype == mask.dtype
+
+
+def test_crop_rejects_mismatched_mask_size_or_batch():
+    """B4 回归（2026-12-11）：MASK 与 IMAGE 尺寸/批量不一致须 ValueError，不静默错位裁剪。"""
+    from pytest import raises
+
+    image = torch.ones((1, 64, 64, 3))
+    # 尺寸不一致（旧实现: 质心坐标系混用，裁剪框落错位置且无告警）
+    with raises(ValueError, match="尺寸不一致"):
+        CropImageByMaskCentroid.execute(image, torch.ones((1, 16, 16)), "1:1", 1, 1, 0.5)
+    # 批量不一致（旧实现: 输出 image 与 mask 批量数不同，静默通过）
+    with raises(ValueError, match="尺寸不一致"):
+        CropImageByMaskCentroid.execute(torch.ones((2, 64, 64, 3)), torch.ones((1, 64, 64)), "1:1", 1, 1, 0.5)
 
 
 def test_tiny_masked_blend_resize_is_one_pixel():

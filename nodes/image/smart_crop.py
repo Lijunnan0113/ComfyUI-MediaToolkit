@@ -123,6 +123,13 @@ class CropImageByMaskCentroid(io.ComfyNode):
         B, H, W, C = image.shape
         if min(B, H, W) < 1 or mask.ndim != 3 or mask.numel() == 0:
             raise ValueError("裁剪需要非空图像与批量 MASK [B,H,W]。")
+        # 尺寸/批量一致性守卫（审查 B4）：质心在掩码坐标系求解却按图像坐标裁剪，
+        # 掩码与图像尺寸或批量不一致时会静默错位裁剪甚至切出空张量。
+        if tuple(mask.shape[1:]) != (H, W) or mask.shape[0] != B:
+            raise ValueError(
+                f"图像与掩码尺寸不一致：image={W}×{H}×{B}，mask={mask.shape[2]}×{mask.shape[1]}×{mask.shape[0]}；"
+                "请在上游将 MASK 缩放到与 IMAGE 对齐"
+            )
         if aspect_ratio == "custom":
             # custom_w/custom_h 由 Schema min=1 与 validate_parameters 保证为正
             ratio = custom_w / custom_h
