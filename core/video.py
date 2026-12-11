@@ -170,7 +170,15 @@ def audio_api_item(audio):
     if waveform.dim() == 3:
         waveform = waveform[0]
     waveform = waveform.cpu()
-    layout = "mono" if waveform.shape[0] == 1 else "stereo"
+    channels = waveform.shape[0]
+    # 声道数守卫（审查 B3）：≥3 声道按 stereo 编码会把交织字节错位重组为损坏音频并
+    # 静默发给付费 API；mono/stereo 之外明确拒绝。
+    if channels == 1:
+        layout = "mono"
+    elif channels == 2:
+        layout = "stereo"
+    else:
+        raise ValueError(f"H3 参考音频仅支持 1（mono）或 2（stereo）声道，收到 {channels} 声道；请在上游转换后重试")
     output = io.BytesIO()
     with av.open(output, mode="w", format="mp3") as container:
         stream = container.add_stream("libmp3lame", rate=sample_rate, layout=layout)
