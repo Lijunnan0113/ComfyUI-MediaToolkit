@@ -1,5 +1,7 @@
 from comfy_api.latest import io
 
+from ...core.validation import validate_parameters
+
 
 class SampleCornerRGB(io.ComfyNode):
     @classmethod
@@ -37,6 +39,7 @@ class SampleCornerRGB(io.ComfyNode):
 
     @classmethod
     def execute(cls, image):
+        validate_parameters(cls, locals())
         if image.ndim != 4 or image.shape[0] < 1 or image.shape[1] < 1 or (image.shape[2] < 1) or (image.shape[3] < 3):
             raise ValueError("采样图像必须包含非空首帧及至少三个RGB通道")
         first = image[0]

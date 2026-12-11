@@ -6,6 +6,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "第一个整数",
         "optional": false,
         "tooltip": "第一个整数，范围0～999999999。",
         "default": 0,
@@ -16,6 +17,7 @@
         "io_type": "INT"
       },
       {
+        "display_name": "蓝",
         "optional": false,
         "tooltip": "第二个整数，范围0～999999999。",
         "default": 0,
@@ -28,7 +30,7 @@
     ],
     "outputs": [
       {
-        "display_name": "INT",
+        "display_name": "较大值",
         "tooltip": "两个整数的较大值。",
         "is_output_list": false,
         "id": "INT",
@@ -1401,6 +1403,7 @@
     "category": "MediaToolkit/输入输出",
     "inputs": [
       {
+        "display_name": "图像",
         "optional": false,
         "tooltip": "input目录中的PNG/WebP/TIFF文件，使用原生图片上传控件；文件选项来自当前目录。",
         "multiselect": false,
@@ -1446,12 +1449,14 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "图像B",
         "optional": false,
         "tooltip": "备用图像B，A不存在时透传。",
         "id": "image_b",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "图像A",
         "optional": true,
         "tooltip": "可选优先图像A；未连接时使用B。",
         "id": "image_a",
@@ -1619,6 +1624,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "宽度",
         "optional": false,
         "tooltip": "无图生成宽度，像素，1～8192。",
         "default": 512,
@@ -1629,6 +1635,7 @@
         "io_type": "INT"
       },
       {
+        "display_name": "高度",
         "optional": false,
         "tooltip": "无图生成高度，像素，1～8192。",
         "default": 512,
@@ -1639,6 +1646,7 @@
         "io_type": "INT"
       },
       {
+        "display_name": "红",
         "optional": false,
         "tooltip": "红色分量，整数0～255。",
         "default": 255,
@@ -1649,6 +1657,7 @@
         "io_type": "INT"
       },
       {
+        "display_name": "绿",
         "optional": false,
         "tooltip": "绿色分量，整数0～255。",
         "default": 255,
@@ -1659,6 +1668,7 @@
         "io_type": "INT"
       },
       {
+        "display_name": "蓝",
         "optional": false,
         "tooltip": "蓝色分量，整数0～255。",
         "default": 255,
@@ -1669,6 +1679,7 @@
         "io_type": "INT"
       },
       {
+        "display_name": "图像",
         "optional": true,
         "tooltip": "可选图像；存在时忽略纯色生成参数并透传。",
         "id": "image",
@@ -1696,12 +1707,14 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "图像B",
         "optional": false,
         "tooltip": "A不存在时使用的备用图像B。",
         "id": "image_b",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "图像A",
         "optional": true,
         "tooltip": "可选优先图像A。",
         "id": "image_a",
@@ -1736,6 +1749,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "图像",
         "optional": true,
         "tooltip": "可选图像；有输入原样透传，无输入生成黑色标记。",
         "id": "image",
@@ -1777,6 +1791,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "掩码",
         "optional": true,
         "tooltip": "可选掩码；有输入原样透传，无输入为零标记。",
         "id": "mask",
@@ -1818,6 +1833,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "启用",
         "optional": false,
         "tooltip": "True启用；False输出黑色标记与关闭状态。",
         "default": true,
@@ -1825,6 +1841,7 @@
         "io_type": "BOOLEAN"
       },
       {
+        "display_name": "图像",
         "optional": true,
         "tooltip": "可选图像；缺图时即使启用也输出关闭状态。",
         "id": "image",
@@ -1866,6 +1883,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "启用",
         "optional": false,
         "tooltip": "True允许有图透传，False生成黑色标记。",
         "default": true,
@@ -1873,6 +1891,7 @@
         "io_type": "BOOLEAN"
       },
       {
+        "display_name": "组标题",
         "optional": false,
         "tooltip": "日志中的组标识文本；不会静音同名组。",
         "default": "Group",
@@ -1882,6 +1901,7 @@
         "io_type": "STRING"
       },
       {
+        "display_name": "图像",
         "optional": true,
         "tooltip": "可选整批图像，原样透传。",
         "id": "image",
@@ -1916,14 +1936,16 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "第1路图像",
         "optional": true,
         "tooltip": "第1路可选图像，整批透传。",
         "id": "image_1",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第1路优先级",
         "optional": true,
-        "tooltip": "第1路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第1路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 10,
         "min": 0,
         "max": 9999,
@@ -1932,14 +1954,16 @@
         "io_type": "INT"
       },
       {
+        "display_name": "第2路图像",
         "optional": true,
         "tooltip": "第2路可选图像，整批透传。",
         "id": "image_2",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第2路优先级",
         "optional": true,
-        "tooltip": "第2路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第2路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 20,
         "min": 0,
         "max": 9999,
@@ -1948,14 +1972,16 @@
         "io_type": "INT"
       },
       {
+        "display_name": "第3路图像",
         "optional": true,
         "tooltip": "第3路可选图像，整批透传。",
         "id": "image_3",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第3路优先级",
         "optional": true,
-        "tooltip": "第3路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第3路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 30,
         "min": 0,
         "max": 9999,
@@ -1964,14 +1990,16 @@
         "io_type": "INT"
       },
       {
+        "display_name": "第4路图像",
         "optional": true,
         "tooltip": "第4路可选图像，整批透传。",
         "id": "image_4",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第4路优先级",
         "optional": true,
-        "tooltip": "第4路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第4路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 40,
         "min": 0,
         "max": 9999,
@@ -1980,14 +2008,16 @@
         "io_type": "INT"
       },
       {
+        "display_name": "第5路图像",
         "optional": true,
         "tooltip": "第5路可选图像，整批透传。",
         "id": "image_5",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第5路优先级",
         "optional": true,
-        "tooltip": "第5路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第5路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 50,
         "min": 0,
         "max": 9999,
@@ -1996,14 +2026,16 @@
         "io_type": "INT"
       },
       {
+        "display_name": "第6路图像",
         "optional": true,
         "tooltip": "第6路可选图像，整批透传。",
         "id": "image_6",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第6路优先级",
         "optional": true,
-        "tooltip": "第6路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第6路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 60,
         "min": 0,
         "max": 9999,
@@ -2012,14 +2044,16 @@
         "io_type": "INT"
       },
       {
+        "display_name": "第7路图像",
         "optional": true,
         "tooltip": "第7路可选图像，整批透传。",
         "id": "image_7",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第7路优先级",
         "optional": true,
-        "tooltip": "第7路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第7路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 70,
         "min": 0,
         "max": 9999,
@@ -2028,14 +2062,16 @@
         "io_type": "INT"
       },
       {
+        "display_name": "第8路图像",
         "optional": true,
         "tooltip": "第8路可选图像，整批透传。",
         "id": "image_8",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "第8路优先级",
         "optional": true,
-        "tooltip": "第8路优先级，越小越优先；相同优先级选择较小路号。",
+        "tooltip": "第8路优先级，整数0～9999，越小越优先；相同优先级选择较小路号。",
         "default": 80,
         "min": 0,
         "max": 9999,
@@ -2079,18 +2115,21 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "图像A",
         "optional": false,
         "tooltip": "switch=True时选择的图像A。",
         "id": "image_a",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "图像B",
         "optional": false,
         "tooltip": "switch=False时选择的图像B。",
         "id": "image_b",
         "io_type": "IMAGE"
       },
       {
+        "display_name": "开关",
         "optional": false,
         "tooltip": "True选A；False选B。",
         "default": true,
@@ -2242,6 +2281,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "启用",
         "optional": false,
         "tooltip": "True允许透传，False输出None。",
         "default": true,
@@ -2249,6 +2289,7 @@
         "io_type": "BOOLEAN"
       },
       {
+        "display_name": "图像",
         "optional": true,
         "tooltip": "可选整批图像；缺输入时输出None。",
         "id": "image",
@@ -2276,6 +2317,7 @@
     "category": "MediaToolkit/输入输出",
     "inputs": [
       {
+        "display_name": "文件夹路径",
         "optional": false,
         "tooltip": "任意用户图片文件夹，留空不加载；支持PNG/JPG/JPEG/BMP/WEBP/TIFF。",
         "default": "",
@@ -2284,8 +2326,9 @@
         "io_type": "STRING"
       },
       {
+        "display_name": "索引",
         "optional": false,
-        "tooltip": "自然排序索引，从0开始；超过数量选择末张。",
+        "tooltip": "自然排序索引，整数0～9999，从0开始；超过数量选择末张。",
         "default": 0,
         "min": 0,
         "max": 9999,
@@ -2371,6 +2414,7 @@
     "category": "MediaToolkit/输入输出",
     "inputs": [
       {
+        "display_name": "文件夹路径",
         "optional": false,
         "tooltip": "任意用户父文件夹路径；留空或不存在时四个端口均为空字符串。",
         "default": "",
@@ -2493,6 +2537,7 @@
     "category": "MediaToolkit/流程",
     "inputs": [
       {
+        "display_name": "文本B",
         "optional": false,
         "tooltip": "A无有效内容时输出的备用文本。",
         "default": "",
@@ -2502,6 +2547,7 @@
         "io_type": "STRING"
       },
       {
+        "display_name": "文本A",
         "optional": true,
         "tooltip": "优先文本A；空字符串或全空白时回退B。",
         "default": "",

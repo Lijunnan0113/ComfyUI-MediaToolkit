@@ -16,8 +16,8 @@ class SelectPresentImage(io.ComfyNode):
             category="MediaToolkit/流程",
             description="A存在时透传A，否则透传B，保留原对象、批量、通道和设备。上游仍按eager规则求值。",
             inputs=[
-                io.Image.Input("image_b", tooltip="备用图像B，A不存在时透传。"),
-                io.Image.Input("image_a", tooltip="可选优先图像A；未连接时使用B。", optional=True),
+                io.Image.Input("image_b", display_name="图像B", tooltip="备用图像B，A不存在时透传。"),
+                io.Image.Input("image_a", display_name="图像A", tooltip="可选优先图像A；未连接时使用B。", optional=True),
             ],
             outputs=[io.Image.Output("output", tooltip="选择后的原始图像。")],
         )

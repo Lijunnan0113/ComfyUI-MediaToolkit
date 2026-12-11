@@ -18,12 +18,19 @@ class LoadImageByFolderIndex(io.ComfyNode):
             inputs=[
                 io.String.Input(
                     "folder_path",
+                    display_name="文件夹路径",
                     default="",
                     multiline=False,
                     tooltip="任意用户图片文件夹，留空不加载；支持PNG/JPG/JPEG/BMP/WEBP/TIFF。",
                 ),
                 io.Int.Input(
-                    "index", default=0, min=0, max=9999, step=1, tooltip="自然排序索引，从0开始；超过数量选择末张。"
+                    "index",
+                    display_name="索引",
+                    default=0,
+                    min=0,
+                    max=9999,
+                    step=1,
+                    tooltip="自然排序索引，整数0～9999，从0开始；超过数量选择末张。",
                 ),
             ],
             outputs=[

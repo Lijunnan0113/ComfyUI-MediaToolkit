@@ -17,8 +17,8 @@ class SwitchImageWithState(io.ComfyNode):
             category="MediaToolkit/流程",
             description="启用且有图时透传整批图像并输出ON、1；否则输出CPU float32的1×1 RGB黑色标记及OFF、0。不能静音上游节点。",
             inputs=[
-                io.Boolean.Input("enable", tooltip="True启用；False输出黑色标记与关闭状态。", default=True),
-                io.Image.Input("image", tooltip="可选图像；缺图时即使启用也输出关闭状态。", optional=True),
+                io.Boolean.Input("enable", display_name="启用", tooltip="True启用；False输出黑色标记与关闭状态。", default=True),
+                io.Image.Input("image", display_name="图像", tooltip="可选图像；缺图时即使启用也输出关闭状态。", optional=True),
             ],
             outputs=[
                 io.Image.Output("output", tooltip="原图或黑色标记。"),

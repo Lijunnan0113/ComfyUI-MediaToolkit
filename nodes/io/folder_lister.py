@@ -15,6 +15,7 @@ class ListSubfolders(io.ComfyNode):
             inputs=[
                 io.String.Input(
                     "folder_path",
+                    display_name="文件夹路径",
                     default="",
                     multiline=False,
                     tooltip="任意用户父文件夹路径；留空或不存在时四个端口均为空字符串。",

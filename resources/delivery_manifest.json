@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "022426cf2869952e1a183c08a9da6b8b2c46468a028599af7221ec38df740d72"
+    "sha256": "df787b4cac1087e497f3cd1a45a852d1419a295a40ad8b0517afb306fdca4701"
   },
   {
     "path": "__init__.py",
@@ -145,7 +145,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadImageByFolderIndex.md",
-    "sha256": "03fe068f8c1b0e25be0f0fcb2158c8b389a5757abde25feb870ce25b8b737447"
+    "sha256": "7031e2086a78f29711415cb94343461964693aa1056935334900f78b9eb450c3"
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadRGBAImage.md",
@@ -193,7 +193,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_SelectImageByPriority.md",
-    "sha256": "a17b0a986aadef72a4e589e153fc8b88297c5eeb02b0180bad3c48224ede9c3c"
+    "sha256": "e8e1bf749956ed412ddd9f92f9041489b1f1ad963985e854c2560342484bc493"
   },
   {
     "path": "docs/nodes/MediaToolkit_SelectImageWithPresence.md",
@@ -309,7 +309,7 @@
   },
   {
     "path": "nodes/color/sample_corner_rgb.py",
-    "sha256": "e97f5438f7c6c4be08dbfa2d63c8a1562b918ea4fbe2bcf92956141700d31162"
+    "sha256": "8559b4adc36b4734dbf0b659986f4ce4de4fd238d54eeb46111f623cd07ab897"
   },
   {
     "path": "nodes/image/__init__.py",
@@ -365,15 +365,15 @@
   },
   {
     "path": "nodes/io/folder_image_loader.py",
-    "sha256": "cfcb60f0157691717a1d53040adb0db8e70aeb88a67c443eb489b36dbc448f00"
+    "sha256": "b9e66d814c138688238c1ef308e024684e7cc0ba8cf52f834c2c74c7699395de"
   },
   {
     "path": "nodes/io/folder_lister.py",
-    "sha256": "de539739de2708fa77ff4b174a7e66a269aafba27b1292afac8a7867fe77c8a7"
+    "sha256": "3f2eb9d82758be45928cc4921c0d14ad74d8000d6aef9cd8c1e77c607d523b63"
   },
   {
     "path": "nodes/io/load_rgba.py",
-    "sha256": "a3a2bdd6ed346215918cdd34163903804dbc0e147e1ace7479595608a582dc90"
+    "sha256": "cf2357f41f8aeb44105f65d3348db10b9d23db17b7be4090b30bfbc1e2c1dd15"
   },
   {
     "path": "nodes/mask/__init__.py",
@@ -433,15 +433,15 @@
   },
   {
     "path": "nodes/workflow/bool_gate.py",
-    "sha256": "c25ce733d578010c13b852092e0734df964ba05cbd079a3505e06cb36ec46dc3"
+    "sha256": "6d5c400b398af212f6279791b7e31b1eb11c055ad198593088b4afbd58409365"
   },
   {
     "path": "nodes/workflow/bool_image_switch.py",
-    "sha256": "521eea9c7314d6c513687b9a51fa77492503684587fc805ae40db8397224f103"
+    "sha256": "88ae4fcf9d1af8e8e448180a9d7e0fa51ff53d6df58beda8680ce3d5d20fb473"
   },
   {
     "path": "nodes/workflow/bool_switch.py",
-    "sha256": "b7efd8bde1e4bebdabdf14fcc62c4475a29594e0dd389c9c3875bba6466c746e"
+    "sha256": "49ce132bfb4423a4bcc6e9f71cd14f0e0d4d3b0d9dde8f8904cb6e1937522961"
   },
   {
     "path": "nodes/workflow/concatenate_strings.py",
@@ -453,39 +453,39 @@
   },
   {
     "path": "nodes/workflow/group_switch.py",
-    "sha256": "6284a461d6ea339d52f111f8756e60d2b872a290a743cd944c768d46f284b05c"
+    "sha256": "23a63f2e30ecc0cd4258e858ec9c048e2b7bdf1c306d32fab54cc237dee3d7b9"
   },
   {
     "path": "nodes/workflow/image_detector.py",
-    "sha256": "f1640a8891e6142bf88de1f5fe172c02b9ffacf17aaa4072e9df95a3e0cc7e0c"
+    "sha256": "59c7814fd0f16bb557932d9a73bef980e64cad24569a5e6de702346a8921f249"
   },
   {
     "path": "nodes/workflow/image_or_solid.py",
-    "sha256": "72bde18ec043db5cdc75c2609495f949913d130e904bbbee8af1c6446fbd2e52"
+    "sha256": "3e9601bf6cf1340b1ff348f41a3b8f364146e17ad79b7b631d0f1972fa1c58e1"
   },
   {
     "path": "nodes/workflow/image_switch.py",
-    "sha256": "c1ba66ad97f8f9063f59a81f5ed70f2331f7b3892b276a778a3f2c7c30d9813c"
+    "sha256": "5e21138ad6069d8c7fb9378dbb5a3041a999d707eda31f1b1e7d8c16e83f0b4d"
   },
   {
     "path": "nodes/workflow/max_int.py",
-    "sha256": "c07f7e4c2cb4ce3f8192aeccf8a6fd5baab1e9788686e4fd9473c8167ae4a2ad"
+    "sha256": "6635180a7bbb8f8a081672571d87b07142454bc1224806e075b16f6c5754f171"
   },
   {
     "path": "nodes/workflow/optional_image.py",
-    "sha256": "c624e59b936072b95047e9ace0f36fd32c23a830ee794133037e68191606626a"
+    "sha256": "0930bb8e3770a8745cb255cd4ef8128442c1568c0c69251d4255e0498faef534"
   },
   {
     "path": "nodes/workflow/optional_mask.py",
-    "sha256": "1d107a27ed6c402a9d52b45bc0eda6412b525c767e3e60d047023c72364bfb37"
+    "sha256": "0a4caf11e25440f9572afe93a21d73d2442b5ce8b98af6010563701562a5ca9a"
   },
   {
     "path": "nodes/workflow/priority_selection.py",
-    "sha256": "7cb5dc34dabe6f3d6e22a5765e972907ed0e15243cb16a28d833f7c4b9f751cf"
+    "sha256": "88d6a3d7801112d0618cf469c823a59a06695ae265ef71b65c3d73994bc6b916"
   },
   {
     "path": "nodes/workflow/text_switch.py",
-    "sha256": "0f55c9529ca21a956d6a6dbba5d9adfc70f22018b4cd43d7c8fa3c7c065e2cbf"
+    "sha256": "f129cd43afd5fde976fed75d38e958dd8693b65c196e1d677525b3f0cb2c9919"
   },
   {
     "path": "pyproject.toml",
@@ -513,7 +513,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "442718269b3384767680e6402722c00450de5fa652fcc813a6fb2dbf2f2a9482"
+    "sha256": "12c52177ee41710f1667ca3e5229fc287bd12528c8259abc02d5a7ae575b00e4"
   },
   {
     "path": "tools/convert_workflow.py",

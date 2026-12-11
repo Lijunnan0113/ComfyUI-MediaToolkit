@@ -17,15 +17,16 @@ class SwitchLabeledImage(io.ComfyNode):
             category="MediaToolkit/流程",
             description="组标题仅用于日志标识。启用且有图时透传原对象及1，否则输出1×1 RGB黑色标记及0；不改变其他节点组运行状态，保留eager求值。",
             inputs=[
-                io.Boolean.Input("enable", tooltip="True允许有图透传，False生成黑色标记。", default=True),
+                io.Boolean.Input("enable", display_name="启用", tooltip="True允许有图透传，False生成黑色标记。", default=True),
                 io.String.Input(
                     "group_title",
+                    display_name="组标题",
                     tooltip="日志中的组标识文本；不会静音同名组。",
                     default="Group",
                     multiline=False,
                     placeholder="输入用于日志标识的组标题",
                 ),
-                io.Image.Input("image", tooltip="可选整批图像，原样透传。", optional=True),
+                io.Image.Input("image", display_name="图像", tooltip="可选整批图像，原样透传。", optional=True),
             ],
             outputs=[
                 io.Image.Output("output", tooltip="原图或黑色标记。"),

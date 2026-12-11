@@ -18,6 +18,7 @@ class SelectNonemptyText(io.ComfyNode):
             inputs=[
                 io.String.Input(
                     "text_b",
+                    display_name="文本B",
                     tooltip="A无有效内容时输出的备用文本。",
                     default="",
                     multiline=True,
@@ -25,6 +26,7 @@ class SelectNonemptyText(io.ComfyNode):
                 ),
                 io.String.Input(
                     "text_a",
+                    display_name="文本A",
                     tooltip="优先文本A；空字符串或全空白时回退B。",
                     optional=True,
                     default="",

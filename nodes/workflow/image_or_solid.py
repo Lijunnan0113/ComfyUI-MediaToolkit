@@ -17,12 +17,12 @@ class UseImageOrSolidColor(io.ComfyNode):
             category="MediaToolkit/流程",
             description="有图时透传原图及完整批量；无图时生成指定尺寸的单张CPU float32 RGB纯色图，范围[0,1]。输出只有一个IMAGE，上游eager求值。",
             inputs=[
-                io.Int.Input("width", tooltip="无图生成宽度，像素，1～8192。", default=512, min=1, max=8192, step=1),
-                io.Int.Input("height", tooltip="无图生成高度，像素，1～8192。", default=512, min=1, max=8192, step=1),
-                io.Int.Input("r", tooltip="红色分量，整数0～255。", default=255, min=0, max=255, step=1),
-                io.Int.Input("g", tooltip="绿色分量，整数0～255。", default=255, min=0, max=255, step=1),
-                io.Int.Input("b", tooltip="蓝色分量，整数0～255。", default=255, min=0, max=255, step=1),
-                io.Image.Input("image", tooltip="可选图像；存在时忽略纯色生成参数并透传。", optional=True),
+                io.Int.Input("width", display_name="宽度", tooltip="无图生成宽度，像素，1～8192。", default=512, min=1, max=8192, step=1),
+                io.Int.Input("height", display_name="高度", tooltip="无图生成高度，像素，1～8192。", default=512, min=1, max=8192, step=1),
+                io.Int.Input("r", display_name="红", tooltip="红色分量，整数0～255。", default=255, min=0, max=255, step=1),
+                io.Int.Input("g", display_name="绿", tooltip="绿色分量，整数0～255。", default=255, min=0, max=255, step=1),
+                io.Int.Input("b", display_name="蓝", tooltip="蓝色分量，整数0～255。", default=255, min=0, max=255, step=1),
+                io.Image.Input("image", display_name="图像", tooltip="可选图像；存在时忽略纯色生成参数并透传。", optional=True),
             ],
             outputs=[io.Image.Output("output", tooltip="原图或单张RGB纯色背景。")],
         )

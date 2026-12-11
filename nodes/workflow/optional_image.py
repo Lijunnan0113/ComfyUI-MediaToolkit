@@ -17,7 +17,7 @@ class MarkOptionalImage(io.ComfyNode):
             category="MediaToolkit/流程",
             description="有输入时透传整个图像批量；缺输入时输出CPU float32的1×1 RGB黑色标记和False、0。标记不含透明通道，不阻断上游。",
             inputs=[
-                io.Image.Input("image", tooltip="可选图像；有输入原样透传，无输入生成黑色标记。", optional=True),
+                io.Image.Input("image", display_name="图像", tooltip="可选图像；有输入原样透传，无输入生成黑色标记。", optional=True),
             ],
             outputs=[
                 io.Image.Output("image_out", tooltip="原图或1×1 RGB黑色标记。"),

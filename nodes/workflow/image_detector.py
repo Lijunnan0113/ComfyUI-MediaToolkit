@@ -16,8 +16,8 @@ class SelectImageWithPresence(io.ComfyNode):
             category="MediaToolkit/流程",
             description="A存在时输出A与True，否则输出B与False。保留原对象与批量，上游eager求值。",
             inputs=[
-                io.Image.Input("image_b", tooltip="A不存在时使用的备用图像B。"),
-                io.Image.Input("image_a", tooltip="可选优先图像A。", optional=True),
+                io.Image.Input("image_b", display_name="图像B", tooltip="A不存在时使用的备用图像B。"),
+                io.Image.Input("image_a", display_name="图像A", tooltip="可选优先图像A。", optional=True),
             ],
             outputs=[
                 io.Image.Output("output", tooltip="选择后的原始图像。"),

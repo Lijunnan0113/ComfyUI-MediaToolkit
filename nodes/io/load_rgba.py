@@ -35,6 +35,7 @@ class LoadRGBAImage(io.ComfyNode):
             inputs=[
                 io.Combo.Input(
                     "image",
+                    display_name="图像",
                     options=files or ["(请将图片放入 input 文件夹)"],
                     upload=io.UploadType.image,
                     image_folder=io.FolderType.input,

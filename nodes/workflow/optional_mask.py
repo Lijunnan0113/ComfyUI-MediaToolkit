@@ -17,7 +17,7 @@ class MarkOptionalMask(io.ComfyNode):
             category="MediaToolkit/流程",
             description="有输入时透传原掩码与批量；缺输入时输出CPU float32的1×1零掩码和False、0。上游eager求值。",
             inputs=[
-                io.Mask.Input("mask", tooltip="可选掩码；有输入原样透传，无输入为零标记。", optional=True),
+                io.Mask.Input("mask", display_name="掩码", tooltip="可选掩码；有输入原样透传，无输入为零标记。", optional=True),
             ],
             outputs=[
                 io.Mask.Output("mask_out", tooltip="原掩码或1×1零掩码。"),
