@@ -433,15 +433,15 @@
   },
   {
     "path": "nodes/workflow/bool_gate.py",
-    "sha256": "6d5c400b398af212f6279791b7e31b1eb11c055ad198593088b4afbd58409365"
+    "sha256": "d0311e77e618ed63ccdeb717fea1b3a854a277a41ba21e9d13c546b0985739f9"
   },
   {
     "path": "nodes/workflow/bool_image_switch.py",
-    "sha256": "88ae4fcf9d1af8e8e448180a9d7e0fa51ff53d6df58beda8680ce3d5d20fb473"
+    "sha256": "1f6adf6156cb00b475d064a2cbd493aa313d71665a7de78f0f86eb963b6460e3"
   },
   {
     "path": "nodes/workflow/bool_switch.py",
-    "sha256": "49ce132bfb4423a4bcc6e9f71cd14f0e0d4d3b0d9dde8f8904cb6e1937522961"
+    "sha256": "8164e3bd4ce5d79cfaa9d0f28e825febd6432fa2aa156ec924fa512dc6cb70fc"
   },
   {
     "path": "nodes/workflow/concatenate_strings.py",
@@ -457,27 +457,27 @@
   },
   {
     "path": "nodes/workflow/image_detector.py",
-    "sha256": "59c7814fd0f16bb557932d9a73bef980e64cad24569a5e6de702346a8921f249"
+    "sha256": "e2dfb79fd4fa8f343eaa82bb056b7528840a85b929d3020d901b5a2ff9bf7a54"
   },
   {
     "path": "nodes/workflow/image_or_solid.py",
-    "sha256": "3e9601bf6cf1340b1ff348f41a3b8f364146e17ad79b7b631d0f1972fa1c58e1"
+    "sha256": "2bca2aaacb52119a3961eda5b5c2f2508772e97b7aee69db576f4c66c3e5dc9f"
   },
   {
     "path": "nodes/workflow/image_switch.py",
-    "sha256": "5e21138ad6069d8c7fb9378dbb5a3041a999d707eda31f1b1e7d8c16e83f0b4d"
+    "sha256": "1026f157bfaa1d831ef1abdfb540c0fc7d96414e4eb1145e5369390b275a430a"
   },
   {
     "path": "nodes/workflow/max_int.py",
-    "sha256": "03ae8811ef50c000d65e57a9c1da88c612b463f058419c45bf4158b3cfd86b78"
+    "sha256": "5147db01abfa2c66878a02e4ddf2d396bdc5b9dcef8ca9300bcb84998cf36607"
   },
   {
     "path": "nodes/workflow/optional_image.py",
-    "sha256": "0930bb8e3770a8745cb255cd4ef8128442c1568c0c69251d4255e0498faef534"
+    "sha256": "48d171b3ff41d4e846e52a2d3040d94844295912c1c8f2c7fe289115d48a113b"
   },
   {
     "path": "nodes/workflow/optional_mask.py",
-    "sha256": "0a4caf11e25440f9572afe93a21d73d2442b5ce8b98af6010563701562a5ca9a"
+    "sha256": "135f3760a8b3fb6d4eaec7750463f06147452eca221b172ddc50d872d3ff14b0"
   },
   {
     "path": "nodes/workflow/priority_selection.py",
@@ -485,7 +485,7 @@
   },
   {
     "path": "nodes/workflow/text_switch.py",
-    "sha256": "f129cd43afd5fde976fed75d38e958dd8693b65c196e1d677525b3f0cb2c9919"
+    "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
     "path": "pyproject.toml",

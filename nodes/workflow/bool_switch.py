@@ -1,11 +1,7 @@
-import logging
-
 import torch
 from comfy_api.latest import io
 
 from ...core.validation import validate_parameters
-
-logger = logging.getLogger(__name__)
 
 
 class SwitchImageWithState(io.ComfyNode):
