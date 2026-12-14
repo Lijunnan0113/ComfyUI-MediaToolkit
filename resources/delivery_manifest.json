@@ -741,7 +741,7 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "4d8354cd44cf5b93c7d12277602365377287f4bda868d1347bec8e79e2cfe7f5"
+    "sha256": "c70cfe573d0206f7a575750ac1928f461d3c6da6ffa4a80392369bb768dff508"
   },
   {
     "path": "requirements.txt",
