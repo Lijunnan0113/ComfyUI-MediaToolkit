@@ -1,6 +1,6 @@
 # ComfyUI-MediaToolkit
 
-49 个原生 ComfyUI V3 节点，覆盖色彩、图像、掩码、流程、输入输出、分割与视频。基于 `io.ComfyNode` + `define_schema`，无旧 ID 别名、无 V1 注册层、无运行时依赖第三方节点包。画布上节点按功能分组着色（自包前端扩展，`comfy extension` 可关闭）。
+58 个原生 ComfyUI V3 节点，覆盖色彩、图像、掩码、流程、输入输出、分割、视频与 PSD（HAIGC-PSD 迁入）。基于 `io.ComfyNode` + `define_schema`，无旧 ID 别名、无 V1 注册层、无运行时依赖第三方节点包。画布上节点按功能分组着色（自包前端扩展，`comfy extension` 可关闭）。
 
 节点参数说明维护于原生 Schema（中文），并生成到 [docs/nodes/](docs/nodes/)。界面实际渲染、GPU/模型效果等需在真实 ComfyUI 宿主验收的项目见[手动验收清单](docs/手动验收清单.md)。
 
@@ -12,6 +12,7 @@
    - `color`（colour-science）：色卡校正求解路径；有/无此库的路径并非透明等价，见[验证报告](docs/验证报告.md)。
    - `model`（safetensors）：BiRefNet 抠图；仅有权重不能推理，须先读[模型安装说明](docs/BiRefNet模型安装.md)取得配套架构。
    - `video`（PyAV）：H3 提交/查询节点的视频下载。
+   - `psd`（psd-tools、pytoshop）：PSD 读取与保存节点；缺失时 9 个相关节点注册但执行明确报错。
    - `dev`（pytest、ruff）：离线测试。
 4. 可运行 `python tools/verify_delivery.py` 校验交付文件与校验清单一致。
 
@@ -62,7 +63,7 @@
 | ExpandMaskDirections | 定向扩展掩码 |
 | DetectWhiteMaskPixel | 检测掩码白色像素 |
 
-### 流程（14）
+### 流程（15）
 
 | ID | 显示名 |
 |---|---|
@@ -80,6 +81,20 @@
 | ConcatenateStrings | 拼接文本 |
 | MaxIntegers | 取较大整数 |
 | DelayData | 延迟数据透传 |
+| PromptBatchQueue | 提示词批量队列 |
+
+### PSD（8）
+
+| ID | 显示名 |
+|---|---|
+| LoadPSD | 加载PSD文件 |
+| BuildPSDLayers | 构建PSD图层数据 |
+| FilterPSDLayers | 过滤PSD图层 |
+| IteratePSDLayers | 迭代PSD图层 |
+| ConnectPSDImages | 多图串联输入 |
+| PSDBackground | 配置PSD背景 |
+| CombinePSDUnits | 合并PSD单元 |
+| SavePSD | 保存PSD文件 |
 
 ### 输入输出（3）
 

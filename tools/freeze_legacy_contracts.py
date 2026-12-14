@@ -14,9 +14,9 @@ LOGGER = logging.getLogger(__name__)
 HOST_DEPENDENCIES = ("folder_paths",)
 
 
-def freeze(source):
+def freeze(source, manifest_path=None):
     source = source.resolve()
-    declarations = json.loads((ROOT / "resources/node_manifest.json").read_text(encoding="utf-8"))
+    declarations = json.loads((manifest_path or ROOT / "resources/node_manifest.json").read_text(encoding="utf-8"))
     identifiers = [row["old_id"] for row in declarations]
     if len(set(identifiers)) != len(identifiers):
         raise ValueError("迁移清单包含重复旧节点ID")
@@ -122,8 +122,12 @@ def freeze(source):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="只读冻结可信旧源码的接口契约")
     parser.add_argument("source", type=Path)
+    # 2026-12-13-migrate-haigc-psd：第二冻结源支持。--manifest 指定其他清单（默认主清单），
+    # --output 指定输出 fixture（默认 legacy_contracts.json）；默认行为不变。
+    parser.add_argument("--manifest", type=Path, default=ROOT / "resources/node_manifest.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "tests/fixtures/legacy_contracts.json")
     args = parser.parse_args()
-    destination = ROOT / "tests/fixtures/legacy_contracts.json"
+    destination = args.output
     if destination.exists():
         raise FileExistsError("冻结契约已存在；不覆盖基线")
-    destination.write_text(json.dumps(freeze(args.source), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    destination.write_text(json.dumps(freeze(args.source, args.manifest), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
