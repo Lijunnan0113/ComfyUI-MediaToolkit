@@ -15,6 +15,7 @@ EXPECTED_CATEGORIES = {
     "MediaToolkit/输入输出",
     "MediaToolkit/分割",
     "MediaToolkit/视频",
+    "MediaToolkit/PSD",
 }
 
 BRANDING = ROOT / "web/media_toolkit_branding.js"

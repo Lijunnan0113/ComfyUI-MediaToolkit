@@ -8,7 +8,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-
 logger = logging.getLogger(__name__)
 
 CHART_RESOURCE = Path(__file__).resolve().parents[1] / "resources" / "color_charts" / "CC24_sRGB_finlayson2015.npy"

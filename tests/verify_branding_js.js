@@ -34,6 +34,7 @@ const seen = new Map();
 for (const category of [
   'MediaToolkit/色彩', 'MediaToolkit/图像', 'MediaToolkit/掩码',
   'MediaToolkit/流程', 'MediaToolkit/输入输出', 'MediaToolkit/分割', 'MediaToolkit/视频',
+  'MediaToolkit/PSD',
 ]) {
   const nodeType = fakeNodeType();
   extension.beforeRegisterNodeDef(nodeType, { category });
@@ -45,7 +46,7 @@ for (const category of [
 }
 
 // 七个分类配色互不相同
-assert.strictEqual(seen.size, 7, 'each MediaToolkit category has a distinct palette');
+assert.strictEqual(seen.size, 8, 'each MediaToolkit category has a distinct palette');
 
 // M19（2026-12-11）：作用域收窄——非本包分类/缺失 category 不写任何颜色（保持宿主原值）
 const foreignA = fakeNodeType();

@@ -13,10 +13,11 @@ dependencies = ["numpy>=2.0,<3", "opencv-python-headless>=4.10,<6", "Pillow>=10,
 color = ["colour-science>=0.4.6,<0.5"]
 model = ["safetensors>=0.4,<1"]
 video = ["av>=14,<20"]
+psd = ["psd-tools>=1.9,<2", "pytoshop>=1.2,<2"]
 dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1,<2"]
 
 [tool.setuptools]
-packages = ["mediatoolkit", "mediatoolkit.core", "mediatoolkit.nodes", "mediatoolkit.nodes.color", "mediatoolkit.nodes.image", "mediatoolkit.nodes.mask", "mediatoolkit.nodes.workflow", "mediatoolkit.nodes.io", "mediatoolkit.nodes.segmentation", "mediatoolkit.nodes.video"]
+packages = ["mediatoolkit", "mediatoolkit.core", "mediatoolkit.nodes", "mediatoolkit.nodes.color", "mediatoolkit.nodes.image", "mediatoolkit.nodes.mask", "mediatoolkit.nodes.workflow", "mediatoolkit.nodes.io", "mediatoolkit.nodes.psd", "mediatoolkit.nodes.segmentation", "mediatoolkit.nodes.video"]
 package-dir = {mediatoolkit = "."}
 
 [tool.comfy]

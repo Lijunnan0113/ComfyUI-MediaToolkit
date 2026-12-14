@@ -13,18 +13,32 @@ ROOT = Path(__file__).resolve().parents[2]
 LEGACY = {
     r["old_id"]: r for r in json.loads((ROOT / "tests/fixtures/legacy_contracts.json").read_text(encoding="utf-8"))
 }
+# HAIGC 第二冻结源（2026-12-13-migrate-haigc-psd）：fixture 由 tools/freeze_legacy_contracts.py --manifest 生成。
+HAIGC_FIXTURE = ROOT / "tests/fixtures/haigc_contracts.json"
+_haigc_rows = json.loads(HAIGC_FIXTURE.read_text(encoding="utf-8")) if HAIGC_FIXTURE.is_file() else []
+HAIGC = {r["old_id"]: r for r in _haigc_rows}
 MANIFEST = json.loads((ROOT / "resources/node_manifest.json").read_text(encoding="utf-8"))
+EXPECTED_TOTAL = 49 + len(HAIGC)
+
+
+def _frozen_for(row):
+    """返回 (冻结契约, input_id_map)：CHW 行无映射；HAIGC 行经 manifest input_id_map 对齐旧中文名→新英文 id。"""
+    if row["old_id"] in LEGACY:
+        return LEGACY[row["old_id"]], None
+    if row["old_id"] in HAIGC:
+        return HAIGC[row["old_id"]], row.get("input_id_map") or {}
+    raise KeyError(row["old_id"])
 
 
 def test_native_v3_schemas_match_frozen_contracts():
     extension = asyncio.run(comfy_entrypoint())
     assert asyncio.run(extension.get_node_list()) == list(NODE_CLASSES)
-    assert len(NODE_CLASSES) == len(MANIFEST) == 49
+    assert len(NODE_CLASSES) == len(MANIFEST) == EXPECTED_TOTAL
     actual = {c.define_schema().node_id: c for c in NODE_CLASSES}
-    assert len(actual) == 49
+    assert len(actual) == EXPECTED_TOTAL
     for row in MANIFEST:
         cls = actual[row["new_id"]]
-        old = LEGACY[row["old_id"]]
+        old, input_id_map = _frozen_for(row)
         schema = cls.define_schema()
         assert issubclass(cls, io.ComfyNode)
         assert isinstance(cls.__dict__["execute"], classmethod)
@@ -40,12 +54,16 @@ def test_native_v3_schemas_match_frozen_contracts():
         }.intersection(cls.__dict__)
         assert schema.description and schema.display_name and "CHW" not in schema.display_name
         assert schema.category in {
-            "MediaToolkit/" + x for x in ("色彩", "图像", "掩码", "流程", "输入输出", "分割", "视频")
+            "MediaToolkit/" + x for x in ("色彩", "图像", "掩码", "流程", "输入输出", "分割", "视频", "PSD")
         }
         assert schema.is_output_node == old["output_root"]
         assert schema.is_input_list == old["input_list"]
         assert [x.io_type for x in schema.outputs] == old["outputs"]
-        assert [x.id for x in schema.outputs] == old["output_names"]
+        # CHW 行：V3 输出 id = 旧输出名（中文）；HAIGC 行：输出 id 英文化，仅断言数量与顺序。
+        if input_id_map:
+            assert len(schema.outputs) == len(old["output_names"])
+        else:
+            assert [x.id for x in schema.outputs] == old["output_names"]
         assert all(x.tooltip for x in schema.inputs + schema.outputs)
         assert not any(x.lazy for x in schema.inputs)
         signature = inspect.signature(cls.execute)
@@ -60,7 +78,9 @@ def test_native_v3_schemas_match_frozen_contracts():
             for k, v in old["inputs"].get(g, {}).items()
             if not (row["old_id"] == "WhiteBalanceNode" and k == "linearize_gamma")
         ]
-        assert [x.id for x in schema.inputs] == [k for k, _, _ in old_inputs]
+        # HAIGC 行：旧输入名为中文，V3 id 经 input_id_map 映射；顺序保持冻结契约顺序。
+        expected_ids = [input_id_map.get(k, k) if input_id_map else k for k, _, _ in old_inputs]
+        assert [x.id for x in schema.inputs] == expected_ids, (row["new_id"], "input id order")
         for field, (name, legacy, group) in zip(schema.inputs, old_inputs):
             assert field.optional == (group == "optional")
             assert field.io_type == ("COMBO" if isinstance(legacy[0], list) else legacy[0])
@@ -74,12 +94,23 @@ def test_native_v3_schemas_match_frozen_contracts():
         # 审计 C2（F8）：冻结 fixture 的其余字段须被消费，改动冻结值时测试失败。
         declared_ids = [x.id for x in schema.inputs]
         for widget_id in old.get("old_widget_ids", []):
+            # control_after_generate 的伴随 widget 在 V3 是 Int/Combo 的 control_after_generate 参数，
+            # 不是独立输入；基名映射存在即通过。
+            base_widget = widget_id.split(":control_after_generate")[0]
+            mapped = input_id_map.get(base_widget, base_widget) if input_id_map else base_widget
             skip = row["old_id"] == "WhiteBalanceNode" and widget_id == "linearize_gamma"
-            assert skip or widget_id in declared_ids, (row["new_id"], "old_widget_ids", widget_id)
+            assert skip or mapped in declared_ids, (row["new_id"], "old_widget_ids", widget_id)
         for output_index, flags in enumerate(old.get("output_list", [])):
             assert schema.outputs[output_index].is_output_list == bool(flags), (row["new_id"], "output_list")
         for method_name in old.get("special_methods", []):
-            assert method_name in cls.__dict__ or hasattr(cls, method_name), (row["new_id"], "special_methods", method_name)
+            # V3 等价物：IS_CHANGED → fingerprint_inputs（2026-12-13-migrate-haigc-psd）。
+            v3_equivalents = {"IS_CHANGED": {"fingerprint_inputs"}}
+            accepted = {method_name, *v3_equivalents.get(method_name, set())}
+            assert any(name in cls.__dict__ or hasattr(cls, name) for name in accepted), (
+                row["new_id"],
+                "special_methods",
+                method_name,
+            )
         info = cls.GET_NODE_INFO_V1()
         assert info["name"] == schema.node_id
 

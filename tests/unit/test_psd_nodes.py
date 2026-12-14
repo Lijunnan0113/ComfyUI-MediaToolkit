@@ -1,0 +1,243 @@
+"""PSD 图层协议与共享 helper 的单元测试（2026-12-13-migrate-haigc-psd）。"""
+
+import pytest
+import torch
+from mediatoolkit.core.psd_layers import (
+    LAYER_BATCHES_KEY,
+    extract_units,
+    hex_to_rgb,
+    make_spacer_layer,
+    normalize_layer_copy,
+    slice_mask_for_index,
+    unwrap_image_dual_mode,
+    unwrap_link_input,
+)
+
+
+def _layer(name="图层1", batch_index=None, **overrides):
+    base = {
+        "__haigc_layer_uid": "u" + name,
+        "image": torch.zeros((4, 3, 3)),
+        "mask": None,
+        "name": name,
+        "opacity": 255,
+        "blend_mode": "normal",
+        "x": 0,
+        "y": 0,
+        "width": 3,
+        "height": 4,
+    }
+    if batch_index is not None:
+        base["batch_index"] = batch_index
+    base.update(overrides)
+    return base
+
+
+def test_extract_units_from_sentinel_dict():
+    data = {LAYER_BATCHES_KEY: [[_layer("a")], [_layer("b"), _layer("c")]]}
+    units = extract_units(data)
+    assert len(units) == 2
+    assert len(units[0]) == 1 and len(units[1]) == 2
+
+
+def test_extract_units_from_flat_list_splits_by_batch_index():
+    data = [_layer("a", batch_index=1), _layer("b", batch_index=0), _layer("c", batch_index=1)]
+    units = extract_units(data)
+    assert len(units) == 2
+    assert [layer["name"] for layer in units[0]] == ["b"]
+    assert [layer["name"] for layer in units[1]] == ["a", "c"]
+
+
+def test_extract_units_flat_without_batch_index_is_single_unit():
+    data = [_layer("a"), _layer("b")]
+    units = extract_units(data)
+    assert len(units) == 1 and len(units[0]) == 2
+
+
+def test_extract_units_empty_and_invalid_inputs():
+    assert extract_units(None) == []
+    assert extract_units([]) == []
+    assert extract_units("not-a-list") == []
+
+
+def test_unwrap_link_input_takes_first_and_empty_returns_none():
+    assert unwrap_link_input(["x"]) == "x"
+    assert unwrap_link_input(["x", "y"]) == "x"  # 冻结缺陷：多来源取首项
+    assert unwrap_link_input([]) is None
+    assert unwrap_link_input("raw") == "raw"
+
+
+def test_unwrap_image_dual_mode_tensor_vs_list():
+    batch = torch.zeros((3, 8, 6, 3))
+    images, size, is_list = unwrap_image_dual_mode([batch])
+    assert size == 3 and not is_list
+
+    items = [torch.zeros((1, 8, 6, 3)), torch.zeros((1, 5, 5, 3))]
+    images, size, is_list = unwrap_image_dual_mode(items)
+    assert size == 2 and is_list
+
+
+def test_slice_mask_for_index_broadcast_and_fallback():
+    mask = torch.zeros((3, 10, 10))
+    assert slice_mask_for_index(mask, 2).shape == (10, 10)
+    # 冻结缺陷：批次不足回退第 0 项
+    fallback = slice_mask_for_index(mask, 9)
+    assert fallback.shape == (10, 10) and torch.equal(fallback, mask[0])
+    assert slice_mask_for_index(None, 0) is None
+
+
+def test_normalize_layer_copy_fills_missing_size():
+    layer = _layer()
+    layer["image"] = torch.zeros((7, 5, 3))
+    del layer["width"], layer["height"]
+    normalized = normalize_layer_copy(layer)
+    assert normalized["width"] == 5 and normalized["height"] == 7
+    assert layer.get("width") is None  # 不修改原 dict
+
+
+def test_make_spacer_layer_shape_and_keys():
+    spacer = make_spacer_layer("Spacing 1", 0, 8, 10, 2, (255, 0, 0))
+    assert spacer["image"].shape == (2, 10, 3)
+    assert spacer["opacity"] == 255 and spacer["blend_mode"] == "normal"
+    assert "batch_index" not in spacer  # 间隔层无 batch_index（冻结协议）
+
+
+def test_hex_to_rgb_variants():
+    assert hex_to_rgb("#FF0000") == (255, 0, 0)
+    assert hex_to_rgb("00FF00") == (0, 255, 0)
+    assert hex_to_rgb("#FFF") is None
+    assert hex_to_rgb("#ZZZZZZ") is None
+    assert hex_to_rgb("") is None
+
+
+def test_psd_layers_custom_type_io_string():
+    from mediatoolkit.core.psd_layers import PSD_BG_CONFIG, PSD_IMAGE_STACK, PSD_LAYERS
+
+    for custom, expected in ((PSD_LAYERS, "PSD_LAYERS"), (PSD_BG_CONFIG, "HAIGC_BG_CONFIG"), (PSD_IMAGE_STACK, "HAIGC_IMAGE_STACK")):
+        assert custom.Input("x").get_io_type() == expected
+        assert custom.Output("x").get_io_type() == expected
+
+
+@pytest.mark.parametrize("mode,kind", [("所有单元合成", "all"), ("单个单元合成", "each"), ("批次展开为图层", "other")])
+def test_build_psd_layers_mode_normalization_contract(mode, kind):
+    from mediatoolkit.nodes.psd.build_psd_layers import MODE_ALL_ALIASES, MODE_EACH_ALIASES
+
+    if kind == "all":
+        assert mode in MODE_ALL_ALIASES
+    elif kind == "each":
+        assert mode in MODE_EACH_ALIASES
+    else:
+        assert mode not in MODE_ALL_ALIASES and mode not in MODE_EACH_ALIASES
+
+
+def test_build_psd_layers_plain_list_flat_output():
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+
+    image = [torch.zeros((1, 4, 3, 3)), torch.zeros((1, 2, 5, 3))]
+    output = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True)
+    layers = output.result[0]
+    assert len(layers) == 2
+    assert all("__haigc_layer_uid" in layer and layer["opacity"] == 255 for layer in layers)
+
+
+def test_build_psd_layers_each_mode_returns_sentinel():
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+
+    image = torch.zeros((2, 4, 3, 3))
+    output = BuildPSDLayers.execute(image, "单个单元合成", 100, "正常", "向下", 0, "#FFFFFF", True)
+    sentinel = output.result[0]
+    assert isinstance(sentinel, dict) and LAYER_BATCHES_KEY in sentinel
+    assert len(sentinel[LAYER_BATCHES_KEY]) == 2
+
+
+def test_build_psd_layers_spacing_inserts_spacers():
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+
+    image = [torch.zeros((1, 4, 3, 3)), torch.zeros((1, 4, 3, 3))]
+    output = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 10, "#FF0000", True)
+    layers = output.result[0]
+    names = [layer["name"] for layer in layers]
+    assert sum(1 for n in names if n.startswith("Spacing")) == 1
+    assert layers[-1]["y"] == 14  # 首层高4 + 间距10
+
+
+def test_combine_psd_units_freezes_intra_unit_offset_zeroing():
+    from mediatoolkit.nodes.psd.combine_psd_units import CombinePSDUnits
+
+    data = [
+        _layer("a", batch_index=0, x=5, y=7),
+        _layer("b", batch_index=1, x=0, y=0),
+    ]
+    output = CombinePSDUnits.execute([data], "向下", 0, "#FFFFFF")
+    merged = output.result[0]
+    # 冻结缺陷：单元内 x/y 归零
+    assert merged[0]["x"] == 0 and merged[0]["y"] == 0
+
+
+def test_iterate_psd_layers_frozen_info_parse_defect():
+    from mediatoolkit.nodes.psd.iterate_psd_layers import IteratePSDLayers
+
+    # is_input_list 节点：图层信息经 list 包装（旧缺陷：解析恒失败，不裁剪）
+    image = [torch.zeros((1, 10, 10, 3))]
+    layer_info = ['{"width": 3, "height": 4}']
+    output = IteratePSDLayers.execute(image, layer_info)
+    result = output.result[0]
+    # 冻结缺陷：meta 未解包解析失败 → 张量保持 10x10 不裁剪
+    assert result[0].shape == (1, 10, 10, 3)
+
+
+def test_filter_psd_layers_select_and_empty_result():
+    from mediatoolkit.nodes.psd.filter_psd_layers import FilterPSDLayers
+
+    images = [torch.zeros((1, 4, 4, 3)), torch.zeros((1, 8, 8, 3)), torch.zeros((1, 2, 2, 3))]
+    output = FilterPSDLayers.execute(images, "1, 3", 0, 0, 0, 0, False)
+    filtered = output.result[0]
+    assert len(filtered) == 2
+    assert filtered[0].shape == (1, 4, 4, 3)
+
+    empty = FilterPSDLayers.execute(images, "2", 100, 100, 0, 0, False)
+    assert empty.result[0][0].shape == (1, 1, 1, 3)
+    assert empty.result[1] == "[]"
+
+
+def test_psd_background_outputs_config_dict():
+    from mediatoolkit.nodes.psd.psd_background import PSDBackground
+
+    output = PSDBackground.execute("#FFFFFF", 100, True, "背景适应图层(居中)", None)
+    config = output.result[0]
+    assert config == {"image": None, "color": "#FFFFFF", "opacity": 100, "locked": True, "adapt_mode": "背景适应图层(居中)"}
+
+
+def test_connect_psd_images_chain_accumulates():
+    from mediatoolkit.nodes.psd.psd_image_sequence import ConnectPSDImages as Node
+    from mediatoolkit.nodes.psd.psd_image_sequence import ImageBatchList, NamedImageList
+
+    first = Node.execute([torch.zeros((1, 4, 3, 3))], ["首层"], None)
+    sequence, chain = first.result
+    assert isinstance(sequence, NamedImageList) and sequence.names == ["首层"]
+    assert isinstance(chain, ImageBatchList)
+
+    second = Node.execute([torch.zeros((1, 2, 3, 3))], ["次层"], [chain])
+    sequence2, _ = second.result
+    assert len(sequence2) == 2
+    assert sequence2.names == ["首层", "次层"]
+
+
+def test_prompt_batch_queue_split_filter_and_frozen_hash():
+    from mediatoolkit.nodes.workflow.prompt_batch_queue import PromptBatchQueue
+
+    output = PromptBatchQueue.execute("a\n\nb\nc", "按段落分割", "---", True, True, False, 0, "", "", 0)
+    prompts, total, _ = output.result
+    # 按段落（双换行）分割：a | b\nc；跳过空白与去空格不影响；两项保留
+    assert prompts == ["a", "b\nc"] and total == 2
+
+    frozen = PromptBatchQueue.fingerprint_inputs("x", "按行分割", "---", True, True, False, 5, "p", "s", 3)
+    # 冻结缺陷：哈希只含文本_种子_最少字符数
+    assert frozen == PromptBatchQueue.fingerprint_inputs("x", "按分隔符分割", "??", False, False, True, 5, "other", "other", 3)
+
+
+def test_prompt_batch_queue_empty_sentinel():
+    from mediatoolkit.nodes.workflow.prompt_batch_queue import PromptBatchQueue
+
+    output = PromptBatchQueue.execute("  \n  ", "按行分割", "---", True, True, False, 0, "", "", 0)
+    assert output.result[0] == ["无有效提示词"] and output.result[1] == 0

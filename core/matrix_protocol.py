@@ -9,7 +9,6 @@ import logging
 import cv2
 import numpy as np
 
-
 logger = logging.getLogger(__name__)
 
 _ROOT_TERMS = (

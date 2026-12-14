@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "65601955b45796ba787e5ca9a67d8acb768d35142d083835243f40f7c4a4e4af"
+    "sha256": "2a65f2e888dc8695465791f3521dfc7de3c22025c54d6c79e1299bec408ac8a1"
   },
   {
     "path": "__init__.py",
@@ -21,7 +21,7 @@
   },
   {
     "path": "core/color_chart.py",
-    "sha256": "87840e1185b763f5542a10689976815ed939fa2c52386013e5c47b2556a0c8e5"
+    "sha256": "aa5a1b4f71ba97f07b091d23e4eea6425526d6089bd6e5cc637a8de2f19d1d81"
   },
   {
     "path": "core/color_transfer.py",
@@ -37,11 +37,27 @@
   },
   {
     "path": "core/matrix_protocol.py",
-    "sha256": "858f96a6ad01c7ae9f03d8e645e3e95900168141c8501509f5dbc0d36ab65480"
+    "sha256": "adb8fed0716a6056359bad28cf8eb6574c1b3abab05b2ee179021fdb60741c84"
   },
   {
     "path": "core/model_loading.py",
     "sha256": "870dcfffc5ab6f8dcd5c1b4c95dd01f6d8d43b06b16c0d7a8d3cb9bc7d1b5897"
+  },
+  {
+    "path": "core/psd_layers.py",
+    "sha256": "3ce3ee74c51730cc9ebf0c0e88226cda6923bf9490c17a4266f317a9663d4493"
+  },
+  {
+    "path": "core/psd_read.py",
+    "sha256": "5758f820f151ae45f8cfcb16a15ab07b4c131fc19d6f96a2869e6bfcb68f97cf"
+  },
+  {
+    "path": "core/psd_upload.py",
+    "sha256": "e15653d834ca4e6a0179e9a02a73675d7797249aa1ec7eb023093f3a7e9adf3e"
+  },
+  {
+    "path": "core/psd_write.py",
+    "sha256": "d4bf1975795a4b39c285cd957bced7392d939455a408c8af4f987d90447b68ce"
   },
   {
     "path": "core/tensors.py",
@@ -88,8 +104,16 @@
     "sha256": "ca7bcff2909ce6f1d5b870b09dd143d784dde979598127884900b37a209f4aad"
   },
   {
+    "path": "docs/nodes/MediaToolkit_BuildPSDLayers.md",
+    "sha256": "6e4f6ad0555be6e6822bb5e56d31cbb9fa0562bdfe5eed58efb60b419b76d311"
+  },
+  {
     "path": "docs/nodes/MediaToolkit_CalibrateColorsFromReference.md",
     "sha256": "1acc71c89737330056652d191d3747b3e7b2c59074a60d989dc6807d3a60db0c"
+  },
+  {
+    "path": "docs/nodes/MediaToolkit_CombinePSDUnits.md",
+    "sha256": "e31b75ef66b2f81991a6d219d66dd6ef1e6b0cedad8cae0236768391b795029b"
   },
   {
     "path": "docs/nodes/MediaToolkit_CompareMaskSimilarity.md",
@@ -106,6 +130,10 @@
   {
     "path": "docs/nodes/MediaToolkit_ConcatenateStrings.md",
     "sha256": "786c012f0fce2261956eed2b41e02629f356bd5196d04e2710207728a3864164"
+  },
+  {
+    "path": "docs/nodes/MediaToolkit_ConnectPSDImages.md",
+    "sha256": "b30632f4a9933c4d6e40cd3e54b65c5df70e26a407297b9685e96baf0ec3d3a4"
   },
   {
     "path": "docs/nodes/MediaToolkit_CreateMaskFromBBoxes.md",
@@ -144,6 +172,10 @@
     "sha256": "be06ee629650ccdb628e7da6027aabae2aea0cd9bd9961d701570e8e590069ce"
   },
   {
+    "path": "docs/nodes/MediaToolkit_FilterPSDLayers.md",
+    "sha256": "b3de8417f313865b885a297c536776d5b6fcc1d022fc5b898953a383050ae426"
+  },
+  {
     "path": "docs/nodes/MediaToolkit_FuseImageDetails.md",
     "sha256": "c14754b15cd6426304901c676b7efe84f7fe6bbdac7c83c16fda7353698fa814"
   },
@@ -152,12 +184,20 @@
     "sha256": "0f126b48debf623ab7649b919241b5ab41eba5b7b6468816678d8e4a54295cd3"
   },
   {
+    "path": "docs/nodes/MediaToolkit_IteratePSDLayers.md",
+    "sha256": "fd909ec02a8f4955d32a739d4034ac1cec5ecc95cbb7976c999ea608099d3656"
+  },
+  {
     "path": "docs/nodes/MediaToolkit_ListSubfolders.md",
     "sha256": "cd07861f2e225ac36f39eed9d8ea10e8e9f2a1750ad6a08bc11b4988c45801eb"
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadImageByFolderIndex.md",
     "sha256": "7031e2086a78f29711415cb94343461964693aa1056935334900f78b9eb450c3"
+  },
+  {
+    "path": "docs/nodes/MediaToolkit_LoadPSD.md",
+    "sha256": "b0ef77f0bd11da406c0d85cc627a74f533fd7a5368330f54524bde582bd3816b"
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadRGBAImage.md",
@@ -184,6 +224,14 @@
     "sha256": "b29506d80b3fd79bad847e28757bf8ca37b67c473533b427f714109dd3d0f0f8"
   },
   {
+    "path": "docs/nodes/MediaToolkit_PSDBackground.md",
+    "sha256": "39d38e8344b9bd87b406439fc9b7e4b394595c8d50025c4264af681a1821142f"
+  },
+  {
+    "path": "docs/nodes/MediaToolkit_PromptBatchQueue.md",
+    "sha256": "2cf420790362d5db19f3cf7feda423077da0ae5cf873558b042662bc37175763"
+  },
+  {
     "path": "docs/nodes/MediaToolkit_RGBToHex.md",
     "sha256": "db900b3e77fea3628bf7fb15e39dae1186c5c93a2deb865e10c6bcf18b6be8bf"
   },
@@ -198,6 +246,10 @@
   {
     "path": "docs/nodes/MediaToolkit_SampleCornerRGB.md",
     "sha256": "a31f148db17c4302d3f19eae13cfa129428428b9f26762a784aad84c2eb80519"
+  },
+  {
+    "path": "docs/nodes/MediaToolkit_SavePSD.md",
+    "sha256": "8d8f56b748a4f2ec0fd5459e761359288d2aa71a059336338ea5bd51262cc0e3"
   },
   {
     "path": "docs/nodes/MediaToolkit_SelectImageByBoolean.md",
@@ -273,7 +325,7 @@
   },
   {
     "path": "docs/节点迁移映射.md",
-    "sha256": "770f7d5d579c2cd62c5d71c2698b27b3bdbd7d542188010da9757346b6ac00a7"
+    "sha256": "1de5a8f6f9e0a1aea9003c9a179fb4c39044361b85df0b9dc0e5bd67a168feb6"
   },
   {
     "path": "docs/视频验证说明.md",
@@ -281,11 +333,11 @@
   },
   {
     "path": "docs/重构方案.md",
-    "sha256": "22325c4032def36d7efccff12207bfa8dcd0a5e69098891da74203e51c6dbee2"
+    "sha256": "0e2abc9a9337b863a352899d3d68222f80756c318c2601c6618df1c0efe36ade"
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "8d1ba7bf0c2107e54352b29bea36f3997f0d43e8304c2f98a58e07701c18b3ea"
+    "sha256": "5f57ade51f1f176bdd2bd6bacb6e7cce34a09bf5cbc8ea9d176263f1735ad031"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -293,7 +345,7 @@
   },
   {
     "path": "extension.py",
-    "sha256": "13f1f192323eb6c94d431d5f95e98e03d1de8006c7bbcd4e026b729b5df4a91f"
+    "sha256": "f14cb4d6c2900a96ef5bbeeac12b1f3fa907053df2c2cad51fd702a2b239889d"
   },
   {
     "path": "nodes/__init__.py",
@@ -409,7 +461,7 @@
   },
   {
     "path": "nodes/mask/draw_bboxes_mask.py",
-    "sha256": "2ce83cf307054e16a0f3749155cb6e0fd78d1b89c45aac62ffe28b32fb3da1b1"
+    "sha256": "6b96dcf17d8f946353062052fee02459ca6eca79225c7dc6050c9e304beb08d7"
   },
   {
     "path": "nodes/mask/mask_comparison.py",
@@ -430,6 +482,42 @@
   {
     "path": "nodes/mask/mask_from_bbox.py",
     "sha256": "7c04ce9281758ac33fdc074007b2b0dc7808368ad2954a480d4777a0884c9956"
+  },
+  {
+    "path": "nodes/psd/__init__.py",
+    "sha256": "3127adee08c11b5046b3fa1c400e1c68080aabf51131d393bbc844a55bd3d9ef"
+  },
+  {
+    "path": "nodes/psd/build_psd_layers.py",
+    "sha256": "53b73a2ef95b0b6aba620ae66ce5f83f74dd4b15cfc198ea18b287aeaa40ce5b"
+  },
+  {
+    "path": "nodes/psd/combine_psd_units.py",
+    "sha256": "2a9b8e721399008dce0a243c0be115b794a47d61f22e5f483082d77a1f3e2af6"
+  },
+  {
+    "path": "nodes/psd/filter_psd_layers.py",
+    "sha256": "53afe511246be524dc1b79952deb739090f0b4e4ef3b2bdfa35fcdcd05fc4227"
+  },
+  {
+    "path": "nodes/psd/iterate_psd_layers.py",
+    "sha256": "4edf41b56dff417439207e68353192b2d636e0394a4047380e0d7c9fd22a367c"
+  },
+  {
+    "path": "nodes/psd/load_psd.py",
+    "sha256": "332ffe759629835df782ea46e31cef2ef8fb979310d8dd19e90abe118536f3ce"
+  },
+  {
+    "path": "nodes/psd/psd_background.py",
+    "sha256": "02facb68eab29cd1f2f2368245090d1bc37a040d7bbc87e1e2df2dea65633fe0"
+  },
+  {
+    "path": "nodes/psd/psd_image_sequence.py",
+    "sha256": "59c4e820b4204e6d51de647f1a26844d96feb7205278485eef8ee544512f75e4"
+  },
+  {
+    "path": "nodes/psd/save_psd.py",
+    "sha256": "3432fd0deaf5cf01e03da800bda70147431ad7ee225fd030e06c01ea72cb5c31"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -508,8 +596,32 @@
     "sha256": "2771603073b0c74e787a63836d2194dba12dcf467a419c41325df02445b8d333"
   },
   {
+    "path": "nodes/workflow/prompt_batch_queue.py",
+    "sha256": "f7b5438129bffc18c5c903e9129422ac29e7af14bc88a32a7c69e4e78e643f67"
+  },
+  {
     "path": "nodes/workflow/text_switch.py",
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/proposal.md",
+    "sha256": "de18ba95658cbec3d112f36bf167b5a049c26951fd7cf415e29b20e01dd7b7b5"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/specs/canvas-branding/spec.md",
+    "sha256": "61b390c26f8f56f815c8af39cc7062fce65670a824b5f2c4b4285055a9c3b480"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/specs/delivery-verification/spec.md",
+    "sha256": "58d31c380b87fdab3db412228c28952f283b6853c4b1da888f5d60aaf897f744"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/specs/node-package/spec.md",
+    "sha256": "8522d9c4d9ae35f3a7d9a7f45ef77718c9f3c5a22291b75509c8007b0d294a8e"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/tasks.md",
+    "sha256": "4cbd397d1778815c6990d26484598f6e646a06e52b5b66cd1606e2507c80260c"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
@@ -593,7 +705,7 @@
   },
   {
     "path": "openspec/project.md",
-    "sha256": "2832a7bb99ab8587853fb777d897b74635a62953d5f2981ff449a76ff3633fbe"
+    "sha256": "cbbb7894e7c5813ce655108f62c7364828c972b29f72f92643918fcd91430a2c"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -617,7 +729,7 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "9fc231c382bc51cbfcaed51a2eec5114822b93de6fab4eceb55214f2b880ebdd"
+    "sha256": "68fa3b0a828807e3ec53176edd8ec627f2f790d8eccc4ec9efedbc3de83b312f"
   },
   {
     "path": "requirements.txt",
@@ -637,11 +749,11 @@
   },
   {
     "path": "resources/node_manifest.json",
-    "sha256": "55044b9dfc70245980a538775f56bb59392d5a2a3038e0b07e32d2973e6d196d"
+    "sha256": "e37c22320b4724fdc9a3c82e4956db9766fb0b8dd530ad2b62be39ffd908b742"
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "83a0f6dc6b5d06080ddf911a81f54d7cd55aea6a07cd7553b282ea5f8601bef2"
+    "sha256": "2e1505cab1db67c2e4e2e7b8bb48b101f58be9de9af4a427891ecf7bf05a744e"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -653,7 +765,7 @@
   },
   {
     "path": "tools/freeze_legacy_contracts.py",
-    "sha256": "fed9a03f1782fbe862d1cbf4f8ff5f0381244b412319e3ecef067c02da0d34e8"
+    "sha256": "327be4c39101ff17ecb6d1fde1b74a7c7be021727323fda46f0e9e1aa0bb1662"
   },
   {
     "path": "tools/verify_delivery.py",
@@ -661,6 +773,10 @@
   },
   {
     "path": "web/media_toolkit_branding.js",
-    "sha256": "94e99130082ce3ce91b40916c1b9e90f54eb2bdecc623efc1a44b181a3cf58a1"
+    "sha256": "b3119030cad6dabe3bd005cabcf0139b45ea91c92a377d6d8ba330bbe423e2a0"
+  },
+  {
+    "path": "web/psd_upload.js",
+    "sha256": "0d4b3eb0d4dc86d9093b92cbac4de594d41ac3ef6cf2b82f1648f51281a75901"
   }
 ]

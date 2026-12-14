@@ -343,5 +343,136 @@
     "module": "nodes.image.create_rgba_from_mask",
     "legacy_source": "comfyui-chw_nodes/mask_image_extractor.py",
     "migration_warning": "RGBA 节点不再按掩码最大值归一化，保留半透明 alpha，1=不透明、0=透明；RGB/RGBA 输入取前三通道，外接掩码覆盖 alpha，仍仅处理首帧与首张掩码。官方 LoadImage 的 MASK 需先显式取反。"
+  },
+  {
+    "old_id": "HAIGC_LoadPSD",
+    "new_id": "MediaToolkit_LoadPSD",
+    "class": "LoadPSD",
+    "module": "nodes.psd.load_psd",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "input_id_map": {
+      "PSD文件路径": "psd_path",
+      "目录路径": "directory",
+      "图层输出模式": "layer_output_mode",
+      "图层索引": "layer_index"
+    }
+  },
+  {
+    "old_id": "HAIGC_Layer",
+    "new_id": "MediaToolkit_BuildPSDLayers",
+    "class": "BuildPSDLayers",
+    "module": "nodes.psd.build_psd_layers",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "input_id_map": {
+      "图像": "image",
+      "每批合成方式": "batch_mode",
+      "不透明度": "opacity",
+      "混合模式": "blend_mode",
+      "排版方式": "layout_mode",
+      "间距": "spacing",
+      "间距颜色": "spacing_color",
+      "匹配上一层大小": "match_previous_size",
+      "遮罩": "mask"
+    }
+  },
+  {
+    "old_id": "HAIGC_LayerFilter",
+    "new_id": "MediaToolkit_FilterPSDLayers",
+    "class": "FilterPSDLayers",
+    "module": "nodes.psd.filter_psd_layers",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_layer_filter.py",
+    "input_id_map": {
+      "图层图像": "image",
+      "选择索引": "select_indices",
+      "最小宽度": "min_width",
+      "最小高度": "min_height",
+      "最大宽度": "max_width",
+      "最大高度": "max_height",
+      "反选": "invert_selection",
+      "图层信息": "layer_info"
+    }
+  },
+  {
+    "old_id": "HAIGC_LayerIterator",
+    "new_id": "MediaToolkit_IteratePSDLayers",
+    "class": "IteratePSDLayers",
+    "module": "nodes.psd.iterate_psd_layers",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "input_id_map": {
+      "图层图像": "image",
+      "图层信息": "layer_info"
+    }
+  },
+  {
+    "old_id": "HAIGC_ImageSequence",
+    "new_id": "MediaToolkit_ConnectPSDImages",
+    "class": "ConnectPSDImages",
+    "module": "nodes.psd.psd_image_sequence",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "input_id_map": {
+      "图像": "image",
+      "图层名": "layer_name",
+      "上一层": "previous"
+    }
+  },
+  {
+    "old_id": "HAIGC_PSD_Background",
+    "new_id": "MediaToolkit_PSDBackground",
+    "class": "PSDBackground",
+    "module": "nodes.psd.psd_background",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "input_id_map": {
+      "颜色": "color",
+      "不透明度": "opacity",
+      "锁定": "locked",
+      "适应模式": "adapt_mode",
+      "图像": "image"
+    }
+  },
+  {
+    "old_id": "HAIGC_CombineUnits",
+    "new_id": "MediaToolkit_CombinePSDUnits",
+    "class": "CombinePSDUnits",
+    "module": "nodes.psd.combine_psd_units",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "input_id_map": {
+      "图层数据": "layers",
+      "排版方式": "layout_mode",
+      "间距": "spacing",
+      "间距颜色": "spacing_color"
+    }
+  },
+  {
+    "old_id": "HAIGC_SavePSD",
+    "new_id": "MediaToolkit_SavePSD",
+    "class": "SavePSD",
+    "module": "nodes.psd.save_psd",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "input_id_map": {
+      "文件名前缀": "filename_prefix",
+      "图像": "image",
+      "遮罩": "mask",
+      "图层数据": "layers",
+      "背景配置": "bg_config"
+    }
+  },
+  {
+    "old_id": "PromptBatchQueue",
+    "new_id": "MediaToolkit_PromptBatchQueue",
+    "class": "PromptBatchQueue",
+    "module": "nodes.workflow.prompt_batch_queue",
+    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/advanced_features.py",
+    "input_id_map": {
+      "提示词文本": "prompt_text",
+      "分割方式": "split_mode",
+      "自定义分隔符": "custom_separator",
+      "跳过空白": "skip_blank",
+      "去除首尾空格": "strip_whitespace",
+      "随机顺序": "shuffle",
+      "随机种子": "seed",
+      "添加前缀": "prefix",
+      "添加后缀": "suffix",
+      "最少字符数": "min_chars"
+    }
   }
 ]

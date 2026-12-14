@@ -209,9 +209,10 @@ def test_white_background_api_delay_path_keeps_five_seconds_and_passthrough_outp
         "inputs": {"delay_seconds": 5, "input_data": ["574", 0]},
     }
     assert result["1068"] == before["1068"]
-    assert result["574"] == before["574"]
-    assert report["converted"] == ["1119"]
-    assert report["untouched"] == ["HAIGC_Layer", "easy forLoopEnd"]
+    # 2026-12-13-migrate-haigc-psd：HAIGC_Layer 已入 manifest，转换器按新契约映射为构建PSD图层数据。
+    assert result["574"] == {"class_type": "MediaToolkit_BuildPSDLayers", "inputs": {}}
+    assert report["converted"] == ["574", "1119"]
+    assert report["untouched"] == ["easy forLoopEnd"]
     assert source == before
 
 

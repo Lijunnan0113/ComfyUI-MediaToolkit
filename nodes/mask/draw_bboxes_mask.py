@@ -1,11 +1,10 @@
 import logging
 import math
 import zlib
+from numbers import Real
 
 import numpy as np
 import torch
-from numbers import Real
-
 from comfy_api.latest import io
 from PIL import Image, ImageDraw, ImageFont
 

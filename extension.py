@@ -1,5 +1,6 @@
 from comfy_api.latest import ComfyExtension
 
+from .core.psd_upload import register_psd_upload_routes
 from .nodes.color.apply_color_correction import ApplyColorCorrection
 from .nodes.color.apply_white_balance import ApplyWhiteBalance
 from .nodes.color.calibrate_colors import CalibrateColorsFromReference
@@ -29,6 +30,14 @@ from .nodes.mask.mask_contour import DrawMaskContour
 from .nodes.mask.mask_edge_sharpen import SharpenMaskEdges
 from .nodes.mask.mask_expand import ExpandMaskDirections
 from .nodes.mask.mask_from_bbox import CreateMaskFromBBoxes
+from .nodes.psd.build_psd_layers import BuildPSDLayers
+from .nodes.psd.combine_psd_units import CombinePSDUnits
+from .nodes.psd.filter_psd_layers import FilterPSDLayers
+from .nodes.psd.iterate_psd_layers import IteratePSDLayers
+from .nodes.psd.load_psd import LoadPSD
+from .nodes.psd.psd_background import PSDBackground
+from .nodes.psd.psd_image_sequence import ConnectPSDImages
+from .nodes.psd.save_psd import SavePSD
 from .nodes.segmentation.remove_background_birefnet import RemoveBackgroundBiRefNet
 from .nodes.video.h3_regeneration import (
     FetchH3Regeneration,
@@ -50,6 +59,7 @@ from .nodes.workflow.max_int import MaxIntegers
 from .nodes.workflow.optional_image import MarkOptionalImage
 from .nodes.workflow.optional_mask import MarkOptionalMask
 from .nodes.workflow.priority_selection import SelectImageByPriority
+from .nodes.workflow.prompt_batch_queue import PromptBatchQueue
 from .nodes.workflow.text_switch import SelectNonemptyText
 
 NODE_CLASSES = (
@@ -102,9 +112,28 @@ NODE_CLASSES = (
     DelayData,
     DetectWhiteMaskPixel,
     CreateRGBAFromMask,
+    LoadPSD,
+    BuildPSDLayers,
+    FilterPSDLayers,
+    IteratePSDLayers,
+    ConnectPSDImages,
+    PSDBackground,
+    CombinePSDUnits,
+    SavePSD,
+    PromptBatchQueue,
 )
 
 
 class MediaToolkitExtension(ComfyExtension):
     async def get_node_list(self):
         return list(NODE_CLASSES)
+
+    async def on_load(self):
+        # E-09：PSD 上传路由（PromptServer 存在时注册；离线/缺失时安全跳过）。
+        try:
+            from server import PromptServer
+
+            if PromptServer.instance is not None:
+                register_psd_upload_routes(PromptServer.instance.app)
+        except Exception:
+            pass

@@ -3241,5 +3241,726 @@
     "is_input_list": false,
     "not_idempotent": false,
     "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_LoadPSD",
+    "display_name": "加载PSD文件",
+    "description": "读取PSD文件或目录，输出合成图像、逐层图像、图层名称与图层信息JSON。PSD文件路径优先；为空时读取目录内全部PSD（按名称排序）。图层输出模式决定图层按PSD原位置铺满画布或裁剪为原图层内容；图层索引-1输出全部可见叶层，≥0输出单层。文本层带text_content，效果带effects与raw_effects。注意：文件变更不触发重执行（无指纹，旧行为冻结）；可读取任意可读路径。依赖psd-tools（可选依赖组psd）。实际读取效果待用户宿主验证。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "PSD文件路径",
+        "optional": false,
+        "tooltip": "单个PSD文件路径（绝对或宿主可解析路径），优先于目录路径；两端引号会被去除。",
+        "default": "",
+        "multiline": false,
+        "id": "psd_path",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "目录路径",
+        "optional": false,
+        "tooltip": "PSD 目录路径；仅当文件路径为空时使用，读取目录下全部 .psd（非递归，按名称排序）。",
+        "default": "",
+        "multiline": false,
+        "id": "directory",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "图层输出模式",
+        "optional": false,
+        "tooltip": "按PSD原位置=每层输出铺满PSD画布的透明图层；完整原图层=输出裁剪到图层内容大小的图像（默认）。",
+        "default": "完整原图层",
+        "multiselect": false,
+        "options": [
+          "按PSD原位置",
+          "完整原图层"
+        ],
+        "id": "layer_output_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "图层索引",
+        "optional": false,
+        "tooltip": "-1=输出全部可见叶层；≥0=仅输出该索引的单个叶层（0起始，超出范围报错）。",
+        "default": -1,
+        "min": -1,
+        "max": 999999,
+        "step": 1,
+        "id": "layer_index",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "合成图像",
+        "tooltip": "PSD 合成图像批量（多文件零填充拼批；无结果为1×1黑图）。",
+        "is_output_list": false,
+        "id": "composite",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图层图像",
+        "tooltip": "逐层图像列表，每项 [1,H,W,C]，尺寸随图层变化。",
+        "is_output_list": true,
+        "id": "layer_images",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图层名称",
+        "tooltip": "按文件分组的图层名文本，每行「文件名：图层名列表」。",
+        "is_output_list": false,
+        "id": "layer_names",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "图层信息",
+        "tooltip": "图层元数据 JSON 数组（filename/name/opacity/blend_mode/x/y/width/height/type 及可选 text_content/effects/raw_effects）。",
+        "is_output_list": false,
+        "id": "layer_info",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_BuildPSDLayers",
+    "display_name": "构建PSD图层数据",
+    "description": "把图像转换为PSD图层数据，供合并PSD单元与保存PSD文件使用。每批合成方式决定展开方式；排版方式与间距决定多张图的排布（负间距为重叠），间距大于0时插入纯色间隔层；匹配上一层大小按排版方向缩放到前一层尺寸。遮罩按索引对应图层。多来源与单来源多批次的分组键语义按旧行为冻结（存在互换缺陷，见重构方案§5）。待用户宿主验证排版与分组效果。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "输入图像；支持批次张量、图像列表或多图串联输入的图像序列（携带图层名）。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "每批合成方式",
+        "optional": false,
+        "tooltip": "所有单元合成=全部合成到一个PSD（多批次按排版展开并分组）；批次展开为图层=批次逐个展开为图层；单个单元合成=每个批次单独成组，保存时每个批次输出一个PSD。",
+        "default": "所有单元合成",
+        "multiselect": false,
+        "options": [
+          "所有单元合成",
+          "批次展开为图层",
+          "单个单元合成"
+        ],
+        "id": "batch_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "不透明度",
+        "optional": false,
+        "tooltip": "图层不透明度百分比0～100；存储时换算为PSD的0～255（整除截断）。",
+        "default": 100,
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "id": "opacity",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "混合模式",
+        "optional": false,
+        "tooltip": "PSD图层混合模式，16项与Photoshop同名：正常=不混合；正片叠底=相乘变暗；滤色=相加变亮；叠加=亮暗分区混合；变暗=取暗；变亮=取亮；颜色减淡=提亮高光；颜色加深=压暗暗部；强光=强对比；柔光=柔对比；差值=相减取绝对值；排除=低对比差值；色相=取下层明度饱和+上层色相；饱和度=取下层明度色相+上层饱和；颜色=取下层明度+上层色相饱和；明度=取上层明度+下层色相饱和。",
+        "default": "正常",
+        "multiselect": false,
+        "options": [
+          "正常",
+          "正片叠底",
+          "滤色",
+          "叠加",
+          "变暗",
+          "变亮",
+          "颜色减淡",
+          "颜色加深",
+          "强光",
+          "柔光",
+          "差值",
+          "排除",
+          "色相",
+          "饱和度",
+          "颜色",
+          "明度"
+        ],
+        "id": "blend_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "排版方式",
+        "optional": false,
+        "tooltip": "多图层排布方向：叠加=全部位于(0,0)；向右/向左=水平展开；向下/向上=垂直展开。",
+        "default": "向下",
+        "multiselect": false,
+        "options": [
+          "叠加",
+          "向右",
+          "向左",
+          "向下",
+          "向上"
+        ],
+        "id": "layout_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "间距",
+        "optional": false,
+        "tooltip": "相邻图层间距像素，-10000～10000；负值产生重叠；大于0时按间距颜色插入间隔层。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "spacing",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "间距颜色",
+        "optional": false,
+        "tooltip": "间隔层纯色，#RRGGBB；解析失败时不插入间隔层。",
+        "default": "#FFFFFF",
+        "multiline": false,
+        "id": "spacing_color",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "匹配上一层大小",
+        "optional": false,
+        "tooltip": "True=按排版方向缩放到前一层尺寸（向左/向右匹配高、向上/向下匹配宽、叠加精确匹配）；不同输入形态的旧行为差异按冻结保留。",
+        "default": true,
+        "id": "match_previous_size",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "遮罩",
+        "optional": true,
+        "tooltip": "可选 [B,H,W] 遮罩，按索引对应图层；批次不足时回退第0项（旧行为）。",
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "图层数据",
+        "tooltip": "PSD图层数据：扁平列表或批次哨兵字典（单个单元合成），供合并PSD单元/保存PSD文件使用。",
+        "is_output_list": false,
+        "id": "layers",
+        "io_type": "PSD_LAYERS"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_FilterPSDLayers",
+    "display_name": "过滤PSD图层",
+    "description": "按索引与尺寸条件筛选图层图像，输出过滤后的图像列表与JSON信息。选择索引为1起始的序号/区间（如1, 2, 5-7，为空全选）；宽高条件基于图层信息的真实尺寸，无信息时用张量尺寸；最大宽高0表示不限制。反选在显式索引时反转索引选择，无索引时反转尺寸筛选结果。空结果输出1×1黑图与\"[]\"。待用户宿主验证过滤语义。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "图层图像",
+        "optional": false,
+        "tooltip": "加载PSD文件的图层图像输出，或单个 [B,H,W,C] 批次张量。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "选择索引",
+        "optional": false,
+        "tooltip": "1起始的序号，逗号或空格分隔，支持区间5-7（含两端）；中英文逗号均可；留空选择全部。",
+        "default": "",
+        "multiline": false,
+        "id": "select_indices",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "最小宽度",
+        "optional": false,
+        "tooltip": "保留宽度不小于该值的图层；0=不限制。优先用图层信息真实尺寸，无信息用张量宽。",
+        "default": 0,
+        "min": 0,
+        "max": 100000,
+        "step": 1,
+        "id": "min_width",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "最小高度",
+        "optional": false,
+        "tooltip": "保留高度不小于该值的图层；0=不限制。优先用图层信息真实尺寸，无信息用张量高。",
+        "default": 0,
+        "min": 0,
+        "max": 100000,
+        "step": 1,
+        "id": "min_height",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "最大宽度",
+        "optional": false,
+        "tooltip": "保留宽度不超过该值的图层；0=不限制。",
+        "default": 0,
+        "min": 0,
+        "max": 100000,
+        "step": 1,
+        "id": "max_width",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "最大高度",
+        "optional": false,
+        "tooltip": "保留高度不超过该值的图层；0=不限制。",
+        "default": 0,
+        "min": 0,
+        "max": 100000,
+        "step": 1,
+        "id": "max_height",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "反选",
+        "optional": false,
+        "tooltip": "True=反转选择；有显式索引时反转索引集合，索引为空时反转尺寸筛选结果。",
+        "default": false,
+        "id": "invert_selection",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "图层信息",
+        "optional": true,
+        "tooltip": "加载PSD文件的图层信息 JSON 输出，提供真实宽高与裁剪尺寸；损坏JSON按缺失处理。",
+        "multiline": false,
+        "id": "layer_info",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "过滤图像",
+        "tooltip": "过滤后图层图像列表（保留原尺寸）；空结果为单个1×1黑图。",
+        "is_output_list": true,
+        "id": "filtered_images",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "过滤信息",
+        "tooltip": "过滤后图层信息的 JSON 文本；空结果为\"[]\"。",
+        "is_output_list": false,
+        "id": "filtered_info",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_IteratePSDLayers",
+    "display_name": "迭代PSD图层",
+    "description": "把加载PSD文件输出的图层图像按张拆成列表输出，供逐层处理。批次张量或多张列表输入均可；图层信息为可选的JSON元数据。注意：图层信息解析缺陷按旧行为冻结（裁剪分支实际不触发），后续版本按缺陷流程修复。待用户宿主验证迭代顺序。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "图层图像",
+        "optional": false,
+        "tooltip": "加载PSD文件的图层图像输出，或单个 [B,H,W,C] 批次张量。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图层信息",
+        "optional": true,
+        "tooltip": "加载PSD文件的图层信息 JSON 输出；按旧行为冻结，解析失败视为缺失。",
+        "multiline": false,
+        "id": "layer_info",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "图像",
+        "tooltip": "逐张图层图像列表，每项 [1,H,W,C]。",
+        "is_output_list": true,
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_ConnectPSDImages",
+    "display_name": "多图串联输入",
+    "description": "把多张图像串联为携带图层名的图像序列，供构建PSD图层数据按名分层。每次执行把本节点输入的图像追加到上一层序列尾部；图层名应用到本次追加的全部图像。图像序列输出为逐张 [1,H,W,C] 列表；图层连接输出供下一个多图串联输入继续追加。实际连线语义待用户宿主验证。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "本次追加的图像；批量张量按张拆分，3D 张量升为单张。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图层名",
+        "optional": false,
+        "tooltip": "本次追加图像共用的图层名；留空时构建PSD图层数据将使用自动命名。",
+        "default": "",
+        "multiline": false,
+        "id": "layer_name",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "上一层",
+        "optional": true,
+        "tooltip": "上一个多图串联输入的图层连接输出；不连接时从空序列开始。",
+        "id": "previous",
+        "io_type": "HAIGC_IMAGE_STACK"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "图像序列",
+        "tooltip": "累积图像序列（逐张 [1,H,W,C] 列表，携带图层名），供构建PSD图层数据使用。",
+        "is_output_list": false,
+        "id": "sequence",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "图层连接",
+        "tooltip": "链式累积句柄，供下一个多图串联输入的上一层端口继续追加。",
+        "is_output_list": false,
+        "id": "chain",
+        "io_type": "HAIGC_IMAGE_STACK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_PSDBackground",
+    "display_name": "配置PSD背景",
+    "description": "生成保存PSD时使用的背景配置：纯色或图像背景，可设置不透明度、锁定与适应模式。输出供「保存PSD文件」的背景配置端口使用；颜色为#RRGGBB，非法颜色在保存时回退白色。实际PSD合成效果待用户宿主验证。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "颜色",
+        "optional": false,
+        "tooltip": "背景颜色，#RRGGBB 十六进制格式，默认白色#FFFFFF；无图像背景时用于生成纯色背景。",
+        "default": "#FFFFFF",
+        "multiline": false,
+        "id": "color",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "不透明度",
+        "optional": false,
+        "tooltip": "背景不透明度百分比，0～100；保存时换算为PSD图层不透明度。",
+        "default": 100,
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "id": "opacity",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "锁定",
+        "optional": false,
+        "tooltip": "True=保存时锁定Background图层（透明保护+全锁标记）；False=不锁定。",
+        "default": true,
+        "id": "locked",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "适应模式",
+        "optional": false,
+        "tooltip": "背景与图层尺寸关系：背景适应图层(居中)=背景等比放大后中心裁剪到画布；背景适应图层(拉伸)=背景拉伸到画布尺寸；图层适应背景(居中)=图层组整体等比缩放并居中到背景。",
+        "default": "背景适应图层(居中)",
+        "multiselect": false,
+        "options": [
+          "背景适应图层(居中)",
+          "背景适应图层(拉伸)",
+          "图层适应背景(居中)"
+        ],
+        "id": "adapt_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "图像",
+        "optional": true,
+        "tooltip": "可选背景图像；不连接时使用纯色背景。保存端取该图像批量的首张。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "背景配置",
+        "tooltip": "背景配置字典，供保存PSD文件的背景配置端口。",
+        "is_output_list": false,
+        "id": "bg_config",
+        "io_type": "HAIGC_BG_CONFIG"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_CombinePSDUnits",
+    "display_name": "合并PSD单元",
+    "description": "把多个PSD单元（批次图层数据）按方向重新排版合并为一份图层数据。输入支持批次哨兵字典、按batch_index分组的扁平列表或多来源嵌套列表；排版方式决定单元间方向，间距为单元间距（负值重叠），间距大于0时插入纯色间隔层。输出扁平图层数据，可直接供保存PSD文件使用。注意：单元内图层相对偏移按旧行为归零（已登记缺陷冻结）。待用户宿主验证合并排版。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "图层数据",
+        "optional": false,
+        "tooltip": "构建PSD图层数据的输出（批次哨兵或扁平列表），或多个来源的合并输入。",
+        "id": "layers",
+        "io_type": "PSD_LAYERS"
+      },
+      {
+        "display_name": "排版方式",
+        "optional": false,
+        "tooltip": "单元排布方向：向下/向上=垂直排列，向左/向右=水平排列。",
+        "default": "向下",
+        "multiselect": false,
+        "options": [
+          "向下",
+          "向上",
+          "向左",
+          "向右"
+        ],
+        "id": "layout_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "间距",
+        "optional": false,
+        "tooltip": "单元间距像素，-10000～10000；负值产生重叠；大于0时按间距颜色插入间隔层。",
+        "default": 0,
+        "min": -10000,
+        "max": 10000,
+        "step": 1,
+        "id": "spacing",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "间距颜色",
+        "optional": false,
+        "tooltip": "间隔层纯色，#RRGGBB；解析失败时不插入间隔层。",
+        "default": "#FFFFFF",
+        "multiline": false,
+        "id": "spacing_color",
+        "io_type": "STRING"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "图层数据",
+        "tooltip": "合并后的扁平图层数据（batch_index 重写为单元序号），供保存PSD文件使用。",
+        "is_output_list": false,
+        "id": "layers",
+        "io_type": "PSD_LAYERS"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_SavePSD",
+    "display_name": "保存PSD文件",
+    "description": "把图像/遮罩/图层数据组装为PSD并保存到输出目录，同时生成PNG预览；执行完成后可经前端按钮下载。图层数据按uid去重、按batch_index分组为「批次 N」组；背景配置决定背景与画布尺寸。已登记缺陷（多来源输入静默取首项等）按旧行为冻结。实际PSD文件兼容性与下载按钮待用户宿主验证。",
+    "category": "MediaToolkit/PSD",
+    "inputs": [
+      {
+        "display_name": "文件名前缀",
+        "optional": false,
+        "tooltip": "输出文件名前缀；多批次时按前缀_N 编号输出多个PSD。",
+        "default": "ComfyUI_PSD",
+        "multiline": false,
+        "id": "filename_prefix",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "图像",
+        "optional": true,
+        "tooltip": "可选图像；支持普通批次或多图串联输入的图像序列（早期输入位于较上层）。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "遮罩",
+        "optional": true,
+        "tooltip": "可选遮罩 [B,H,W]；与图像按索引对应，多遮罩与图像数量不一致时按旧行为翻转整批。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "图层数据",
+        "optional": true,
+        "tooltip": "构建PSD图层数据/合并PSD单元的输出；扁平列表或批次哨兵字典。",
+        "id": "layers",
+        "io_type": "PSD_LAYERS"
+      },
+      {
+        "display_name": "背景配置",
+        "optional": true,
+        "tooltip": "配置PSD背景的输出；决定背景颜色/图像、不透明度、锁定与适应模式。",
+        "id": "bg_config",
+        "io_type": "HAIGC_BG_CONFIG"
+      }
+    ],
+    "outputs": [],
+    "is_output_node": true,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
+    "node_id": "MediaToolkit_PromptBatchQueue",
+    "display_name": "提示词批量队列",
+    "description": "把多段提示词分割为列表，工作流按列表数量自动运行多次。分割方式支持按行/按段落（双换行）/自定义分隔符；可选跳过空白、去除首尾空格、最少字符数过滤、随机顺序（种子控制）与前后缀拼接。提示词输出为列表驱动逐项运行；总数量与队列信息说明本次运行。注意：缓存指纹仅覆盖文本/种子/最少字符数（旧行为冻结）；空结果输出哨兵文本「无有效提示词」。待用户宿主验证队列运行。",
+    "category": "MediaToolkit/流程",
+    "inputs": [
+      {
+        "display_name": "提示词文本",
+        "optional": false,
+        "tooltip": "多段提示词文本；按分割方式拆成列表，每段驱动一次工作流运行。",
+        "default": "",
+        "multiline": true,
+        "id": "prompt_text",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "分割方式",
+        "optional": false,
+        "tooltip": "按行分割=每一行一段；按段落分割=双换行分段；按分隔符分割=按自定义分隔符拆分。",
+        "default": "按行分割",
+        "multiselect": false,
+        "options": [
+          "按行分割",
+          "按段落分割",
+          "按分隔符分割"
+        ],
+        "id": "split_mode",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "自定义分隔符",
+        "optional": true,
+        "tooltip": "按分隔符分割时使用的分隔字符串；为空时按行分割会报错（Python split 行为）。",
+        "default": "---",
+        "multiline": false,
+        "id": "custom_separator",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "跳过空白",
+        "optional": true,
+        "tooltip": "True=过滤全空白段；False=保留空白段。",
+        "default": true,
+        "id": "skip_blank",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "去除首尾空格",
+        "optional": true,
+        "tooltip": "True=对每段去除首尾空格；False=保留原样。",
+        "default": true,
+        "id": "strip_whitespace",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "随机顺序",
+        "optional": true,
+        "tooltip": "True=按随机种子打乱顺序；False=保持原顺序。",
+        "default": false,
+        "id": "shuffle",
+        "io_type": "BOOLEAN"
+      },
+      {
+        "display_name": "随机种子",
+        "optional": true,
+        "tooltip": "随机顺序使用的种子，0～2^64-1；相同种子打乱结果一致。",
+        "default": 0,
+        "min": 0,
+        "max": 18446744073709551615,
+        "step": 1,
+        "control_after_generate": true,
+        "id": "seed",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "添加前缀",
+        "optional": true,
+        "tooltip": "拼接到每段开头的文本；空字符串不拼接。",
+        "default": "",
+        "multiline": false,
+        "id": "prefix",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "添加后缀",
+        "optional": true,
+        "tooltip": "拼接到每段结尾的文本；空字符串不拼接。",
+        "default": "",
+        "multiline": false,
+        "id": "suffix",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "最少字符数",
+        "optional": true,
+        "tooltip": "过滤字符数少于该值的段落（去除首尾空格后统计）；0=不过滤。",
+        "default": 0,
+        "min": 0,
+        "max": 9999,
+        "step": 1,
+        "id": "min_chars",
+        "io_type": "INT"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "提示词",
+        "tooltip": "提示词列表，每项驱动一次运行；空结果为哨兵文本「无有效提示词」。",
+        "is_output_list": true,
+        "id": "prompt",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "总数量",
+        "tooltip": "有效提示词数量；空结果为0。",
+        "is_output_list": false,
+        "id": "total",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "队列信息",
+        "tooltip": "本次队列的多行说明文本。",
+        "is_output_list": false,
+        "id": "queue_info",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": false,
+    "not_idempotent": false,
+    "hidden": []
   }
 ]

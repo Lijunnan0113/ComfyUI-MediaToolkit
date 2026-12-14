@@ -15,6 +15,7 @@
     'MediaToolkit/输入输出': { color: '#FFFFFF', bgcolor: '#436B72' },
     'MediaToolkit/分割': { color: '#FFFFFF', bgcolor: '#8A4F5E' },
     'MediaToolkit/视频': { color: '#FFFFFF', bgcolor: '#34554D' },
+    'MediaToolkit/PSD': { color: '#FFFFFF', bgcolor: '#6B4F8A' },
   };
   const extension = {
     name: 'MediaToolkit.Branding',
