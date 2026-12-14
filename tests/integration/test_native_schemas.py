@@ -78,10 +78,19 @@ def test_native_v3_schemas_match_frozen_contracts():
             for k, v in old["inputs"].get(g, {}).items()
             if not (row["old_id"] == "WhiteBalanceNode" and k == "linearize_gamma")
         ]
+        # 2026-12-13-savepsd-output-path：SavePSD 新增可选输入（V1 契约无对应字段）。
+        new_inputs_exempt = {"MediaToolkit_SavePSD": {"output_path"}}
+        exempt = new_inputs_exempt.get(row["new_id"], set())
         # HAIGC 行：旧输入名为中文，V3 id 经 input_id_map 映射；顺序保持冻结契约顺序。
         expected_ids = [input_id_map.get(k, k) if input_id_map else k for k, _, _ in old_inputs]
-        assert [x.id for x in schema.inputs] == expected_ids, (row["new_id"], "input id order")
-        for field, (name, legacy, group) in zip(schema.inputs, old_inputs):
+        assert [x.id for x in schema.inputs] == expected_ids + [x for x in declared if x in exempt], (
+            row["new_id"],
+            "input id order",
+        )
+        for field in schema.inputs:
+            if field.id in exempt:
+                assert field.optional and field.default == "", (row["new_id"], field.id, "must be optional empty-string")
+        for field, (name, legacy, group) in zip(schema.inputs[: len(old_inputs)], old_inputs):
             assert field.optional == (group == "optional")
             assert field.io_type == ("COMBO" if isinstance(legacy[0], list) else legacy[0])
             config = legacy[1] if len(legacy) > 1 else {}

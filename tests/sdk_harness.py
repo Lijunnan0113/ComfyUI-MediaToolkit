@@ -29,6 +29,24 @@ def install_sdk():
     paths.models_dir = str(HOST_ROOT / "models")
     paths.get_annotated_filepath = lambda name: str(HOST_ROOT / "input" / name)
     paths.exists_annotated_filepath = lambda name: (HOST_ROOT / "input" / name).is_file()
+    # 与官方 folder_paths.get_save_image_path 同形（2026-12-13-savepsd-output-path：SavePSD 保存路径
+    # 需要该函数存在；官方实现含子目录展开与越界校验，stub 简化为 output 内计数前缀）。
+    def _get_save_image_path(filename_prefix, output_dir, image_width=0, image_height=0):
+        import os
+        import re as _re
+
+        subfolder = os.path.dirname(os.path.normpath(filename_prefix))
+        filename = os.path.basename(os.path.normpath(filename_prefix))
+        full_output_folder = os.path.join(output_dir, subfolder)
+        os.makedirs(full_output_folder, exist_ok=True)
+        counter = 0
+        for name in os.listdir(full_output_folder):
+            match = _re.fullmatch(_re.escape(filename) + r"_(\d{5})_.*", name)
+            if match:
+                counter = max(counter, int(match.group(1)))
+        return full_output_folder, filename, counter + 1, subfolder, filename_prefix
+
+    paths.get_save_image_path = _get_save_image_path
     sys.modules["folder_paths"] = paths
     progress = types.ModuleType("comfy_execution.progress")
     progress.PreviewImageTuple = tuple

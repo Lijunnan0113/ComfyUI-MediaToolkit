@@ -249,7 +249,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_SavePSD.md",
-    "sha256": "8d8f56b748a4f2ec0fd5459e761359288d2aa71a059336338ea5bd51262cc0e3"
+    "sha256": "6eee7670f4cf553d8561cc362fab4adf4145d6b9076d07766b367638f9b4b38c"
   },
   {
     "path": "docs/nodes/MediaToolkit_SelectImageByBoolean.md",
@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "37d15d0a6b08c329d0ecf3d0d4106d9cd4ce8c4ddd15ade111af4c26c380b1b5"
+    "sha256": "398fcd184e2fbdb14bfacb7986d13b07ecf71e8b1b15e8c053633474a58929ec"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -517,7 +517,7 @@
   },
   {
     "path": "nodes/psd/save_psd.py",
-    "sha256": "488c5611934357e5f6bbf0bd57562d80230ff7e3d48a7412086cf8bbb5f8c452"
+    "sha256": "ed6dce3b4fa1bf19f4730a9d54a4166bc30b47f4a410d0bc44faa3949b034d8a"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -622,6 +622,18 @@
   {
     "path": "openspec/changes/2026-12-13-migrate-haigc-psd/tasks.md",
     "sha256": "4cbd397d1778815c6990d26484598f6e646a06e52b5b66cd1606e2507c80260c"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-savepsd-output-path/proposal.md",
+    "sha256": "9e50cf56263d808def66034bd730e9024cd3613cfd395174c555b36f933ced47"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-savepsd-output-path/specs/node-package/spec.md",
+    "sha256": "023977e1f5042c82bc2b31e4a4bf8851144ae1c096434f9f79d2203bdebc1353"
+  },
+  {
+    "path": "openspec/changes/2026-12-13-savepsd-output-path/tasks.md",
+    "sha256": "3ad28131ad9508956561633f92a1b9dc3551c8235f373aca4cb419548b359ae0"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
@@ -753,7 +765,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "2e1505cab1db67c2e4e2e7b8bb48b101f58be9de9af4a427891ecf7bf05a744e"
+    "sha256": "ef3e28b6dbf1b3f267d65b44bb840e7dee225f063f631177eb61495459ec234b"
   },
   {
     "path": "tools/convert_workflow.py",

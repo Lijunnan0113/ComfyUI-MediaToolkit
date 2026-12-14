@@ -241,3 +241,87 @@ def test_prompt_batch_queue_empty_sentinel():
 
     output = PromptBatchQueue.execute("  \n  ", "按行分割", "---", True, True, False, 0, "", "", 0)
     assert output.result[0] == ["无有效提示词"] and output.result[1] == 0
+
+
+def test_save_psd_output_path_custom_directory(tmp_path, monkeypatch):
+    """非空 output_path：绕过 output 目录，目录自动创建，PSD+PNG 落在指定路径。"""
+    import sys
+
+    sys.path.insert(0, "tests")
+
+    import sdk_harness  # noqa: F401
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+    from mediatoolkit.nodes.psd.save_psd import SavePSD
+
+    target = tmp_path / "自定义目录"
+    import folder_paths
+
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(tmp_path / "unused_output"))
+    image = [torch.zeros((1, 8, 6, 3))]
+    layers = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
+    save = SavePSD.execute("路径测试", None, None, [layers], None, str(target))
+    files = sorted(p.name for p in target.iterdir())
+    assert any(f.endswith(".psd") for f in files) and any(f.endswith(".png") for f in files)
+
+
+def test_save_psd_output_path_date_variable(tmp_path, monkeypatch):
+    """%date 变量替换后落盘。"""
+    import sys
+
+    sys.path.insert(0, "tests")
+    import time as _time
+
+    import folder_paths
+    import sdk_harness  # noqa: F401
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+    from mediatoolkit.nodes.psd.save_psd import SavePSD
+
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(tmp_path / "unused_output"))
+    image = [torch.zeros((1, 4, 4, 3))]
+    layers = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
+    dated_root = tmp_path / "dated"
+    SavePSD.execute("日期测试", None, None, [layers], None, str(dated_root / "%date"))
+    expected = dated_root / _time.strftime("%Y-%m-%d")
+    assert expected.is_dir() and any(expected.iterdir())
+
+
+def test_save_psd_output_path_empty_keeps_host_output(tmp_path, monkeypatch):
+    """留空 output_path：写宿主 output 目录（现状不变）。"""
+    import sys
+
+    sys.path.insert(0, "tests")
+    import sdk_harness  # noqa: F401
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+    from mediatoolkit.nodes.psd.save_psd import SavePSD
+
+    host_output = tmp_path / "host_output"
+    host_output.mkdir()
+    import folder_paths
+
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(host_output))
+    monkeypatch.setattr(
+        folder_paths,
+        "get_save_image_path",
+        lambda prefix, output_dir, w=0, h=0: (str(host_output), prefix, 1, "", prefix),
+    )
+    image = [torch.zeros((1, 4, 4, 3))]
+    layers = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
+    SavePSD.execute("宿主输出", None, None, [layers], None, "")
+    assert host_output.is_dir() and any(host_output.iterdir())
+
+
+def test_save_psd_output_path_uncreatable_fails(tmp_path, monkeypatch):
+    """不可创建路径：中文 ValueError，不静默回退。"""
+    import sys
+
+    sys.path.insert(0, "tests")
+    import folder_paths
+    import pytest
+    import sdk_harness  # noqa: F401
+    from mediatoolkit.nodes.psd.save_psd import SavePSD
+
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(tmp_path / "unused_output"))
+    blocker = tmp_path / "blocker_file"
+    blocker.write_text("占位文件，同名目录无法创建", encoding="utf-8")
+    with pytest.raises(ValueError, match="输出路径无法创建"):
+        SavePSD.execute("失败测试", None, None, None, None, str(blocker / "子目录"))

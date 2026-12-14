@@ -8,6 +8,7 @@ pytoshop/psd_write 逻辑在 core/psd_write.py。
 import logging
 import os
 import re
+import time
 
 import numpy as np
 import torch
@@ -69,9 +70,19 @@ def _dedupe_layers(layer_rows):
 
 
 def _merge_layer_sources(layer_data_in):
-    """多来源 PSD_LAYERS 合并（旧 1424-1509 规则，含缺陷冻结）。"""
+    """多来源 PSD_LAYERS 合并（旧 1424-1509 规则，含缺陷冻结）。
+
+    len==1 盲解包与「单图层扁平列表」形状冲突：list 恰含 1 个 layer-dict 时，
+    旧实现把 layer-dict 当整体返回，下游 `_dedupe_layers` 只收 list → 空层
+    → pytoshop "No images found"。此处在解包前按协议探测：首项本身是
+    layer-dict（含 image 键）时不解包——它就是扁平图层列表；其余形状沿用旧盲解包。
+    2026-12-13-savepsd-output-path 实测发现并修正（此前形状不可达，路径功能测试首次触达）。
+    """
     if isinstance(layer_data_in, list) and len(layer_data_in) == 1:
-        layer_data_in = layer_data_in[0]
+        first = layer_data_in[0]
+        first_is_layer_dict = isinstance(first, dict) and "image" in first
+        if not first_is_layer_dict:
+            layer_data_in = first
 
     if isinstance(layer_data_in, list) and len(layer_data_in) > 0:
         is_layers_list = all(isinstance(x, dict) and ("image" in x) for x in layer_data_in)
@@ -473,18 +484,26 @@ class SavePSD(io.ComfyNode):
                     optional=True,
                     tooltip="配置PSD背景的输出；决定背景颜色/图像、不透明度、锁定与适应模式。",
                 ),
+                io.String.Input(
+                    "output_path",
+                    display_name="输出路径",
+                    default="",
+                    optional=True,
+                    tooltip="自定义输出目录：支持 Windows 盘符（如 D:\\PSD输出）、共享盘（如 \\\\NAS\\share\\psd）与挂载点；留空=保存到 ComfyUI output 目录。目录不存在时自动创建；支持 %date（YYYY-MM-DD）与 %time（HH-MM-SS）变量。注意：自定义路径下前端下载按钮不可用，请直接到该目录取文件；路径由使用者自担（与加载PSD文件的任意路径读取对称）。",
+                ),
             ],
             outputs=[],
         )
 
     @classmethod
-    def execute(cls, filename_prefix, image=None, mask=None, layers=None, bg_config=None):
+    def execute(cls, filename_prefix, image=None, mask=None, layers=None, bg_config=None, output_path=""):
         validate_parameters(cls, locals())
         prefix = unwrap_link_input(filename_prefix) or "ComfyUI_PSD"
         image_val = unwrap_link_input(image)
         mask_val = unwrap_link_input(mask)
         layers_val = unwrap_link_input(layers)
         bg_val = unwrap_link_input(bg_config)
+        output_path_val = str(unwrap_link_input(output_path) or "").strip()
 
         if isinstance(image_val, list) and len(image_val) == 1 and isinstance(image_val[0], torch.Tensor):
             image_val = image_val[0]
@@ -493,12 +512,25 @@ class SavePSD(io.ComfyNode):
 
         layers_val = _merge_layer_sources(layers_val)
 
-        import folder_paths
+        if output_path_val:
+            # 方案 1（用户 2026-12-13 确认，参照 SaveImagePlus V2 custom_path）：非空即直接使用，
+            # 绕过 output 目录约束；目录创建失败中文报错，不静默回退。
+            output_path_val = output_path_val.replace("%date", time.strftime("%Y-%m-%d")).replace(
+                "%time", time.strftime("%H-%M-%S")
+            )
+            output_path_val = os.path.normpath(output_path_val)
+            try:
+                os.makedirs(output_path_val, exist_ok=True)
+            except OSError as error:
+                raise ValueError(f"输出路径无法创建: {output_path_val}（{error.strerror or error}）") from error
+            target_dir = output_path_val
+        else:
+            import folder_paths
 
-        output_dir = folder_paths.get_output_directory()
+            target_dir = folder_paths.get_output_directory()
 
         if isinstance(layers_val, dict) and LAYER_BATCHES_KEY in layers_val:
-            ui = _execute_batched(prefix, image_val, mask_val, layers_val, bg_val, output_dir)
+            ui = _execute_batched(prefix, image_val, mask_val, layers_val, bg_val, target_dir)
         else:
             ui = _save_single(
                 {
@@ -507,7 +539,7 @@ class SavePSD(io.ComfyNode):
                     "mask": mask_val,
                     "layer_data": layers_val,
                     "bg_config": bg_val,
-                    "output_dir": output_dir,
+                    "output_dir": target_dir,
                 }
             )
 
