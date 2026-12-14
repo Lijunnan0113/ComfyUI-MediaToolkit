@@ -107,3 +107,45 @@ def test_relay_submit_reposts_after_confirmation_with_ancestor_fingerprint():
 def test_disabling_cache_cannot_guarantee_no_repeated_post():
     assert asyncio.run(simulate_queues("Submit→Fetch→Relay", False)) == [1, 1, 1]
     assert asyncio.run(simulate_queues("Relay→Submit", False)) == [0, 1, 1]
+
+
+def test_not_idempotent_contract_is_bound_to_real_payable_nodes():
+    """审计 T4：付费防重契约须绑定真实节点类与官方缓存桥接，不得停留在假注册表模拟。
+
+    官方 CacheKeySetInputSignature（caching.py:118）在 `class_def.NOT_IDEMPOTENT` 为真时
+    把 node_id 并入签名，防止缓存命中吞掉付费 POST。V3 ComfyNode 的 NOT_IDEMPOTENT
+    classproperty 从 define_schema() 的 not_idempotent 派生（_io.py:2382）。本用例对
+    真实节点断言 schema 与桥接属性一致；从 schema 删除 not_idempotent=True 时本用例失败。
+    """
+    from mediatoolkit.nodes.video.h3_regeneration import (
+        FetchH3Regeneration,
+        SubmitH3FirstFrameRegeneration,
+        SubmitH3ReferenceRegeneration,
+        SubmitH3TextRegeneration,
+    )
+    from mediatoolkit.nodes.video.select_video_with_confirmation import SelectVideoWithConfirmation
+
+    payable = [
+        SubmitH3TextRegeneration,
+        SubmitH3FirstFrameRegeneration,
+        SubmitH3ReferenceRegeneration,
+        FetchH3Regeneration,
+        SelectVideoWithConfirmation,
+    ]
+    for node_class in payable:
+        assert node_class.GET_SCHEMA().not_idempotent, node_class.__name__
+        assert node_class.NOT_IDEMPOTENT, node_class.__name__
+
+    # 官方缓存签名逻辑读取的正是这两个桥接面：把真实类放进官方注册表后，
+    # include_unique_id_in_input 能经 INPUT_TYPES 桥接完成解析（V3 hidden 声明）。
+    key_type, _cache_type = official_cache_types()
+    namespace = key_type.get_immediate_node_signature.__globals__
+    original_mapping = namespace["nodes"].NODE_CLASS_MAPPINGS
+    try:
+        namespace["nodes"].NODE_CLASS_MAPPINGS = {cls.__name__: cls for cls in payable}
+        for node_class in payable:
+            assert node_class.NOT_IDEMPOTENT
+            hidden = node_class.INPUT_TYPES().get("hidden", {})
+            assert isinstance(hidden, dict)
+    finally:
+        namespace["nodes"].NODE_CLASS_MAPPINGS = original_mapping

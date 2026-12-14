@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "bb511ec557a5be5f3af032349236509a07adb5bc66945e42ba87233a914d23c0"
+    "sha256": "65601955b45796ba787e5ca9a67d8acb768d35142d083835243f40f7c4a4e4af"
   },
   {
     "path": "__init__.py",
@@ -285,7 +285,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "639d6bb2e530603e8a6e7fce347e32df94c68624956f6840466c7e3f193ea8f6"
+    "sha256": "8d1ba7bf0c2107e54352b29bea36f3997f0d43e8304c2f98a58e07701c18b3ea"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -512,24 +512,24 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
-    "path": "openspec/changes/2026-12-11-review-advisories/proposal.md",
-    "sha256": "71caa07bbebc1f8f4e7996f280eb62afbf6874de081d8419f37ad5cad905b2b1"
+    "path": "openspec/changes/2026-12-13-test-audit-fixes/proposal.md",
+    "sha256": "b33a40f0daecf1b6acc4ef9c5966caafd95169f13064365696092a984ba777d5"
   },
   {
-    "path": "openspec/changes/2026-12-11-review-advisories/specs/canvas-branding/spec.md",
-    "sha256": "9cd2858eda86d3dca740e469d1578804a9a8cf30d00eb9d5c570c463a0976c4b"
+    "path": "openspec/changes/2026-12-13-test-audit-fixes/specs/delivery-verification/spec.md",
+    "sha256": "8ce4a94ba53eeb26c989a47b542f34f7772c7eb2786cdfd4f120dfc44c4254c4"
   },
   {
-    "path": "openspec/changes/2026-12-11-review-advisories/specs/delivery-verification/spec.md",
-    "sha256": "095c7fb531749566568400dca0bc56001c4686d5caf110d5b0f3c4a02b851f67"
+    "path": "openspec/changes/2026-12-13-test-audit-fixes/specs/h3-video/spec.md",
+    "sha256": "be47f6860eb37476f2b37776c5e8cf17b708487105c0a71302ded5989b0be7f6"
   },
   {
-    "path": "openspec/changes/2026-12-11-review-advisories/specs/node-package/spec.md",
-    "sha256": "2fea4f287e5ff59be41c728459c09af81ce795245d77ea7d7d7e09f2fad5b2f7"
+    "path": "openspec/changes/2026-12-13-test-audit-fixes/specs/node-package/spec.md",
+    "sha256": "20b5440bf3d855d705d7d5381356938c3d2eae00e136d3c2b1ab32ffe5277105"
   },
   {
-    "path": "openspec/changes/2026-12-11-review-advisories/tasks.md",
-    "sha256": "1d22365b01bcff73ec6459a94955d446caff51ddca57ce350db49829e966c118"
+    "path": "openspec/changes/2026-12-13-test-audit-fixes/tasks.md",
+    "sha256": "ce743f81c5b0ddde2e3a2b03f48d592e05aae39387ef725908742f8900011a8d"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
@@ -570,6 +570,26 @@
   {
     "path": "openspec/changes/archive/2026-12-11-ecc-review-blockers/tasks.md",
     "sha256": "ae95b56663adfc169808a871d3a40d00fc2fe1aa0984439632fdd0ef91d38aad"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-11-review-advisories/proposal.md",
+    "sha256": "71caa07bbebc1f8f4e7996f280eb62afbf6874de081d8419f37ad5cad905b2b1"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-11-review-advisories/specs/canvas-branding/spec.md",
+    "sha256": "9cd2858eda86d3dca740e469d1578804a9a8cf30d00eb9d5c570c463a0976c4b"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-11-review-advisories/specs/delivery-verification/spec.md",
+    "sha256": "095c7fb531749566568400dca0bc56001c4686d5caf110d5b0f3c4a02b851f67"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-11-review-advisories/specs/node-package/spec.md",
+    "sha256": "2fea4f287e5ff59be41c728459c09af81ce795245d77ea7d7d7e09f2fad5b2f7"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-11-review-advisories/tasks.md",
+    "sha256": "1d22365b01bcff73ec6459a94955d446caff51ddca57ce350db49829e966c118"
   },
   {
     "path": "openspec/project.md",

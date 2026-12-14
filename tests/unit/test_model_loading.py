@@ -10,7 +10,7 @@ from mediatoolkit.nodes.segmentation.remove_background_birefnet import RemoveBac
 
 
 def test_old_loader_permanently_caches_missing_resource_failure(tmp_path):
-    source = Path(__file__).parents[3] / "CHW" / "birefnet_node.py"
+    source = Path(os.environ.get("MEDIATOOLKIT_LEGACY_SOURCE", str(Path(__file__).resolve().parents[3] / "CHW"))) / "birefnet_node.py"
     if not source.is_file():
         pytest.skip("旧来源目录未提供，当前仅执行修复契约测试。")
     tree = ast.parse(source.read_text(encoding="utf-8-sig"))

@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import os
 import ssl
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
@@ -77,7 +78,7 @@ def test_submit_preserves_endpoint_payload_and_does_not_poll(caplog):
 
 
 def legacy_h3_baseline():
-    source = Path(__file__).parents[3] / "CHW" / "h3_2k_regen_node.py"
+    source = Path(os.environ.get("MEDIATOOLKIT_LEGACY_SOURCE", str(Path(__file__).resolve().parents[3] / "CHW"))) / "h3_2k_regen_node.py"
     if not source.is_file():
         pytest.skip("旧来源目录未提供，当前仅执行冻结契约测试。")
     spec = spec_from_file_location("legacy_h3_baseline", source)
@@ -380,6 +381,82 @@ def test_invalid_json_post_is_reported_unknown_without_retry():
     with pytest.raises(video.SubmissionResultUnknown):
         client(opener).submit("key", {})
     assert len(calls) == 1
+
+
+def test_submit_rejects_non_200_or_missing_task_id_without_retry():
+    """审计 T5：HTTP 失败形态须逐分支覆盖——status≠200 与缺 task_id 不自动重发。"""
+    calls = []
+    service = client(
+        lambda *args, **kwargs: (calls.append(1), Response(json.dumps({"task_id": "task-1"}).encode(), status=500))[1]
+    )
+    with pytest.raises(RuntimeError, match="未返回有效 task_id（HTTP 500）"):
+        service.submit("key", {})
+    assert len(calls) == 1  # 不自动重试
+
+    calls.clear()
+    service = client(lambda *args, **kwargs: (calls.append(1), Response(b'{"base_resp": {"status_code": 1004}}'))[1])
+    with pytest.raises(RuntimeError, match="未返回有效 task_id"):
+        service.submit("key", {})
+    assert len(calls) == 1
+
+
+def test_request_json_wraps_http_error_with_status_code():
+    """审计 T5：HTTPError（4xx/5xx）须转译为带状态码的中文 RuntimeError。"""
+    import urllib.error
+
+    def opener(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests", hdrs=None, fp=None)
+
+    with pytest.raises(RuntimeError, match="H3 HTTP 429"):
+        client(opener).submit("key", {})
+
+
+def test_poll_rejects_invalid_interval_before_any_request():
+    calls = []
+
+    def opener(*args, **kwargs):
+        calls.append(1)
+        return Response()
+
+    service = client(opener)
+    for bad_interval in (0, 61, 2.5, True, "5"):
+        with pytest.raises(ValueError, match="poll_interval"):
+            service.poll("key", "task-1", bad_interval)
+    assert calls == []  # 校验在任何请求前完成
+
+
+def test_poll_reports_protocol_business_and_task_failures():
+    """审计 T5：status≠200、base_resp 业务错误、error 字段、failed/cancelled 任务状态。
+
+    注：非 JSON body 走 JSONDecodeError → 网络重试路径（单列于既有重试测试）；
+    status≠200 协议分支用可解析 JSON 触发。
+    """
+    cases = [
+        (Response(b'{"unexpected": 1}', status=418), "响应不符合协议（HTTP 418）"),
+        (Response(json.dumps({"base_resp": {"status_code": 1004}}).encode()), "业务错误"),
+        (Response(json.dumps({"error": "quota exceeded"}).encode()), "查询返回错误"),
+        (Response(json.dumps({"task": {"status": "failed"}}).encode()), "任务状态为 failed"),
+        (Response(json.dumps({"task": {"status": "cancelled"}}).encode()), "任务状态为 cancelled"),
+    ]
+    for response, expected in cases:
+        with pytest.raises(RuntimeError, match=expected):
+            client(lambda *args, **kwargs: response).poll("key", "task-1", 5)
+
+
+def test_normalize_task_id_rejects_empty():
+    with pytest.raises(ValueError, match="task_id 必填"):
+        video.normalize_task_id("   ")
+    with pytest.raises(ValueError, match="task_id 必填"):
+        video.normalize_task_id("")
+
+
+def test_checked_media_enforces_64mib_limit():
+    """审计 C1（F7）：单媒体 64 MiB 上限拒绝分支零覆盖。"""
+    oversized = b"x" * (video.MAX_MEDIA_BYTES + 1)
+    with pytest.raises(ValueError, match="64 MiB"):
+        video._checked_media(oversized, "基础视频")
+    exact = b"x" * video.MAX_MEDIA_BYTES
+    assert video._checked_media(exact, "基础视频") is exact
 
 
 def test_file_media_projection_identity_detects_same_source_crop_and_trim(tmp_path):

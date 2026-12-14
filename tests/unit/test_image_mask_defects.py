@@ -189,6 +189,17 @@ def test_draw_bboxes_canvas_clamps_negative_extent():
     assert zero[0].shape[1:3] == (1, 1)
 
 
+def test_smart_crop_empty_mask_falls_back_to_image_center():
+    """审计 C1（F7）：空掩码质心回退分支零覆盖——掩码无前景时回退图像中心。"""
+    image = torch.arange(8 * 8 * 3, dtype=torch.float64).reshape(1, 8, 8, 3) / 192
+    empty = torch.zeros((1, 8, 8))
+    out_image, out_mask = CropImageByMaskCentroid.execute(image, empty, "1:1", 1, 1, 0.5).result
+    # 中心回退与 ratio 1:1 + scale 0.5 → 4×4 裁剪框（8*0.5）。
+    assert out_image.shape[1:3] == (4, 4)
+    assert out_mask.shape[1:3] == (4, 4)
+    assert float(out_mask.max()) == 0.0  # 空掩码裁剪区域仍为空
+
+
 def test_logo_fingerprint_changes_when_file_content_changes(tmp_path, monkeypatch):
     import folder_paths
 
@@ -235,27 +246,41 @@ def test_different_small_masks_stay_distinguishable():
 
 
 @pytest.mark.parametrize(
-    "node,kwargs",
+    "node,kwargs,expected_message",
     [
-        (BlendImageWithAlpha, {"background": None, "logo_image": None, "target_size": -1}),
-        (BlendImageWithAlpha, {"background": None, "logo_image": None, "position": "elsewhere"}),
-        (BlendImageWithAlpha, {"background": None, "logo_image": None, "scale_mode": "stretch"}),
-        (BlendImagesWithMask, {"image_a": None, "image_b": None, "mask": None, "scale_factor": float("nan")}),
-        (SharpenImageEdges, {"image": None, "method": "unknown"}),
-        (SharpenImageEdges, {"image": None, "kernel_size": 4}),
-        (StackImageFocus, {"image_a": None, "image_b": None, "kernel_size": 4}),
-        (StackImageFocus, {"image_a": None, "image_b": None, "alignment": "unknown"}),
-        (ExpandMaskDirections, {"mask": None, "left": -1, "right": 0, "top": 0, "bottom": 0}),
-        (ExpandMaskDirections, {"mask": None, "left": 1.5, "right": 0, "top": 0, "bottom": 0}),
-        (CompareMaskSimilarity, {"mask1": None, "mask2": None, "threshold": 101.0}),
-        (StackImagesVertically, {"num_slots": 11, "width_mode": "max"}),
-        (StackImagesVertically, {"num_slots": 2, "width_mode": "unknown"}),
-        (
-            CropImageByMaskCentroid,
-            {"image": None, "mask": None, "aspect_ratio": "custom", "custom_w": 0, "custom_h": 1, "scale": 0.5},
-        ),
+        (BlendImageWithAlpha, {"target_size": -1}, "超出允许范围"),
+        (BlendImageWithAlpha, {"position": "elsewhere"}, "合成位置必须从已声明选项中选择"),
+        (BlendImageWithAlpha, {"scale_mode": "stretch"}, "缩放模式必须从已声明选项中选择"),
+        (BlendImagesWithMask, {"scale_factor": float("nan")}, "缩放比例必须是有限数值"),
+        (SharpenImageEdges, {"method": "unknown"}, "锐化方法必须从已声明选项中选择"),
+        (SharpenImageEdges, {"kernel_size": 4}, "kernel_size 必须为奇数"),
+        (StackImageFocus, {"kernel_size": 4}, "拉普拉斯 kernel_size 必须为奇数"),
+        (StackImageFocus, {"alignment": "unknown"}, "配准方式必须从已声明选项中选择"),
+        (ExpandMaskDirections, {"left": -1, "right": 0, "top": 0, "bottom": 0}, "向左扩展超出允许范围"),
+        (ExpandMaskDirections, {"left": 1.5, "right": 0, "top": 0, "bottom": 0}, "向左扩展必须是整数"),
+        (CompareMaskSimilarity, {"threshold": 101.0}, "阈值超出允许范围"),
+        (StackImagesVertically, {"num_slots": 11, "width_mode": "max"}, "读取输入槽数超出允许范围"),
+        (StackImagesVertically, {"num_slots": 2, "width_mode": "unknown"}, "宽度对齐方式必须从已声明选项中选择"),
+        (CropImageByMaskCentroid, {"aspect_ratio": "custom", "custom_w": 0, "custom_h": 1, "scale": 0.5}, "自定义宽比超出允许范围"),
     ],
 )
-def test_connected_or_api_parameter_values_are_checked_at_execution(node, kwargs):
-    with pytest.raises(ValueError):
-        node.execute(**kwargs)
+def test_connected_or_api_parameter_values_are_checked_at_execution(node, kwargs, expected_message):
+    """审计 T2 修复：守卫测试须用合法媒体 + 非法参数，match= 锁定被测守卫消息。
+
+    原实现 12/14 例传 media=None，实际由 validate_parameters 的 None 守卫先报错，
+    被测参数守卫零覆盖且删除后测试仍通过；现传合法张量直达被测守卫。
+    """
+    media_pool = {
+        "background": torch.ones((1, 8, 8, 3)),
+        "logo_image": torch.ones((1, 8, 8, 4)),
+        "image": torch.ones((1, 8, 8, 3)),
+        "image_a": torch.ones((1, 8, 8, 3)),
+        "image_b": torch.ones((1, 8, 8, 3)),
+        "mask": torch.ones((1, 8, 8)),
+        "mask1": torch.ones((1, 8, 8)),
+        "mask2": torch.ones((1, 8, 8)),
+    }
+    declared = {field.id for field in node.define_schema().inputs}
+    media = {key: value for key, value in media_pool.items() if key in declared and key not in kwargs}
+    with pytest.raises(ValueError, match=expected_message):
+        node.execute(**{**media, **kwargs})

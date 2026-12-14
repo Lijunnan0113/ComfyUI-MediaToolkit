@@ -1,3 +1,4 @@
+import os
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
@@ -12,7 +13,7 @@ class DeterministicInference:
 
 
 def legacy_node():
-    source = Path(__file__).parents[3] / "CHW" / "birefnet_node.py"
+    source = Path(os.environ.get("MEDIATOOLKIT_LEGACY_SOURCE", str(Path(__file__).resolve().parents[3] / "CHW"))) / "birefnet_node.py"
     if not source.is_file():
         pytest.skip("旧来源目录未提供，当前仅执行冻结算法契约测试。")
     spec = spec_from_file_location("legacy_birefnet_numeric_baseline", source)

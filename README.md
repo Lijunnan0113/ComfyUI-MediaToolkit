@@ -1,46 +1,148 @@
 # ComfyUI-MediaToolkit
 
-49 个原生 V3 节点，按色彩、图像、掩码、流程、输入输出、分割、视频分组。节点中文显示名不加 CHW 前缀；运行入口仅使用 ComfyExtension，不注册旧 ID 或依赖 workflow-encrypt。画布上节点按功能分组着色（自包前端扩展，可用 `comfy extension` 关闭）。
+49 个原生 ComfyUI V3 节点，覆盖色彩、图像、掩码、流程、输入输出、分割与视频。基于 `io.ComfyNode` + `define_schema`，无旧 ID 别名、无 V1 注册层、无运行时依赖第三方节点包。画布上节点按功能分组着色（自包前端扩展，`comfy extension` 可关闭）。
 
-本次交付是本地源码与离线验证结果。实际 ComfyUI 加载、界面（含 E-08 画布配色渲染）、工作流保存重载、GPU/模型和线上服务效果均为**待用户手动验证**。BiRefNet 配套架构尚未取得；H3 组合节点及 task_id 持久任务文件已整理为重设计稿，尚未实施。搜索结果面板中的包徽标（logo）来自 ComfyUI Registry 发布元数据，需发布后生效；本仓库 `resources/` 不含图标资源。
+节点参数说明维护于原生 Schema（中文），并生成到 [docs/nodes/](docs/nodes/)。界面实际渲染、GPU/模型效果等需在真实 ComfyUI 宿主验收的项目见[手动验收清单](docs/手动验收清单.md)。
 
 ## 安装
 
-1. 由用户将本目录放入自己的 `ComfyUI/custom_nodes/ComfyUI-MediaToolkit`。请先在仅宿主内置节点与本包的环境手动验收，并将旧 CHW 包移出该验收环境；不需要 workflow-encrypt 提供注册或控件。
-2. 使用该 ComfyUI 的 Python 安装 `requirements.txt` 中核心依赖。宿主负责提供 torch、ComfyUI V3 SDK 和 folder_paths，本包 requirements 不重装 torch。
-3. 色卡 colour-science 路径需要可选 `colour-science`，有/无此库的求解路径并非透明等价。若需要相同基线，请按验证报告记录的版本及路径使用。
-4. 视频编码需要宿主 PyAV 与相应编解码器。BiRefNet 请先阅读 [模型安装说明](docs/BiRefNet模型安装.md)，仅有权重不能推理，不会自动下载架构或模型。
-5. 拷贝后可先运行 `python tools/verify_delivery.py` 校验交付源、资源与说明与本地一致。
-6. 由用户启动自己的 ComfyUI 并完成 [手动验收清单](docs/手动验收清单.md)。本次开发未安装、启动、连接或操作用户的 ComfyUI，也未部署。
+1. 将本目录放入 ComfyUI 的 `custom_nodes/ComfyUI-MediaToolkit`。
+2. 用宿主 Python 安装核心依赖：`pip install -r requirements.txt`（NumPy、OpenCV、Pillow；torch 与 ComfyUI SDK 由宿主提供，不重装）。
+3. 可选功能按需安装（见 `pyproject.toml` `[project.optional-dependencies]`）：
+   - `color`（colour-science）：色卡校正求解路径；有/无此库的路径并非透明等价，见[验证报告](docs/验证报告.md)。
+   - `model`（safetensors）：BiRefNet 抠图；仅有权重不能推理，须先读[模型安装说明](docs/BiRefNet模型安装.md)取得配套架构。
+   - `video`（PyAV）：H3 提交/查询节点的视频下载。
+   - `dev`（pytest、ruff）：离线测试。
+4. 可运行 `python tools/verify_delivery.py` 校验交付文件与校验清单一致。
 
-固定离线 SDK 源码为 [ComfyUI 08ff3c11](https://github.com/Comfy-Org/ComfyUI/tree/08ff3c11b3a85eb07c2c06f21cb378ac2e086840)，并非用户宿主版本证明；使用其他版本须手动确认兼容。原生接口依据 [官方 V3 迁移文档](https://docs.comfy.org/custom-nodes/v3_migration)。
+可选依赖缺失时，对应功能明确报错，其余节点正常注册执行；无自动 pip、不自动下载模型。
+
+## 节点一览
+
+按 `resources/schema_manifest.json` 生成；逐节点输入输出与参数说明见 `docs/nodes/MediaToolkit_<功能>.md`。
+
+### 色彩（8）
+
+| ID | 显示名 |
+|---|---|
+| ComputeColorCorrection | 计算色卡校正矩阵 |
+| ApplyColorCorrection | 应用色彩校正 |
+| ComputeWhiteBalance | 计算白平衡矩阵 |
+| ApplyWhiteBalance | 应用白平衡校正 |
+| CalibrateColorsFromReference | 参考图色彩校准 |
+| MatchNeutralColors | 中性区域色彩匹配 |
+| RGBToHex | RGB 转十六进制 |
+| SampleCornerRGB | 左上角采样 RGB |
+
+### 图像（11）
+
+| ID | 显示名 |
+|---|---|
+| BlendImageWithAlpha | 透明度图像合成 |
+| BlendImagesWithMask | 掩码图像合成 |
+| OverlayLogoFromFile | 文件 Logo 叠加 |
+| CreateRGBAFromMask | 由掩码生成透明图像 |
+| AlignImagesByFeatures | 特征匹配对齐 |
+| FuseImageDetails | 金字塔图像融合 |
+| StackImageFocus | 景深堆栈 |
+| StackImagesVertically | 图像纵向拼接 |
+| SharpenImageEdges | 图像边缘锐化 |
+| CropImageByMaskCentroid | 遮罩质心裁剪 |
+| GetImageMaxDimension | 图像最大尺寸 |
+
+### 掩码（7）
+
+| ID | 显示名 |
+|---|---|
+| CompareMaskSimilarity | 掩码相似度对比 |
+| SharpenMaskEdges | 掩码边缘锐化 |
+| DrawMaskContour | 绘制掩码轮廓 |
+| CreateMaskFromBBoxes | 边界框生成掩码 |
+| DrawBBoxesAndMask | 边界框绘制与掩码 |
+| ExpandMaskDirections | 定向扩展掩码 |
+| DetectWhiteMaskPixel | 检测掩码白色像素 |
+
+### 流程（14）
+
+| ID | 显示名 |
+|---|---|
+| SelectPresentImage | 优先选择已连接图像 |
+| SelectImageWithPresence | 图像选择与存在检测 |
+| SelectImageByPriority | 按优先级选择图像 |
+| SelectImageByBoolean | 按布尔值选择图像 |
+| ReturnImageWhenEnabled | 条件图像透传 |
+| SwitchImageWithState | 图像开关与状态 |
+| SwitchLabeledImage | 带组标识的图像开关 |
+| MarkOptionalImage | 可选图像与有效性 |
+| MarkOptionalMask | 可选掩码与有效性 |
+| UseImageOrSolidColor | 图像或纯色背景 |
+| SelectNonemptyText | 优先选择非空文本 |
+| ConcatenateStrings | 拼接文本 |
+| MaxIntegers | 取较大整数 |
+| DelayData | 延迟数据透传 |
+
+### 输入输出（3）
+
+| ID | 显示名 |
+|---|---|
+| LoadRGBAImage | 加载透明通道图像 |
+| LoadImageByFolderIndex | 按文件夹索引加载图像 |
+| ListSubfolders | 列出子文件夹 |
+
+### 分割（1）
+
+| ID | 显示名 |
+|---|---|
+| RemoveBackgroundBiRefNet | BiRefNet 主体抠图 |
+
+### 视频（5）
+
+| ID | 显示名 |
+|---|---|
+| SubmitH3TextRegeneration | 提交 H3 文本视频再生成 |
+| SubmitH3FirstFrameRegeneration | 提交 H3 首帧视频再生成 |
+| SubmitH3ReferenceRegeneration | 提交 H3 多模态参考视频再生成 |
+| FetchH3Regeneration | 查询并下载 H3 视频 |
+| SelectVideoWithConfirmation | 视频选择与确认 |
+
+四个 H3 提交/查询节点为输出根（`is_output_node`）；`SelectVideoWithConfirmation` 为两次 Queue 的确认中继，语义见[视频验证说明](docs/视频验证说明.md)。
 
 ## 工作流迁移
 
-旧 ID 不会在运行时识别。参见 [完整节点映射](docs/节点迁移映射.md)。用户主动运行以下离线工具，它只写新副本：
+旧 CHW 节点 ID 不在运行时注册，需用离线工具转换工作流（只写新副本，不改原文件）：
 
 ```powershell
 python tools/convert_workflow.py 旧工作流.json 新工作流.json
 ```
 
-支持固定布局的平面 UI workflow 0.4/1.0 和 API prompt；子图、无法识别的控件布局、矛盾的控件元数据会明确拒绝。非本包/未知节点保留并报告。旧校正矩阵缺乏可证明协议时需重新计算，工具不会补猜测字段。转换副本的实际执行、保存和重载仍待用户验证。工具所需 NumPy/OpenCV/torch 应使用已安装本包依赖的 Python。
+支持固定布局的平面 UI workflow 0.4/1.0 与 API prompt；子图与无法识别的控件布局明确拒绝。完整 ID 对照见[节点迁移映射](docs/节点迁移映射.md)。E-02/E-05/E-06 节点转换时有语义变化提示，详见[重构方案](docs/重构方案.md)例外表。
 
-E-01 更换全部 ID；E-02 删除无效白平衡 linearize_gamma 控件；E-03 生产/消费使用版本化矩阵协议；E-04 透明图像按实际位深统一归一化；E-05 延迟可取消且不再重置显存峰值统计，保留默认缓存规则；E-06 图像与掩码生成 RGBA 保留半透明 alpha；E-08 增加自包前端画布分类配色（`web/` + `WEB_DIRECTORY`，不改 Schema 与缓存语义）。转换 E-05/E-06 节点会报告语义变化。Cyclist 系列暂缓纳入。未连接、None、标记图、eager 求值、首帧/整批差异及输出槽位按旧有效行为保留。
-
-## 帮助与验证
-
-- 每个节点的输入、输出和参数选项说明维护在原生 Schema；`docs/nodes/MediaToolkit_*.md` 是生成结果。
-- [验证报告](docs/验证报告.md)区分数值执行、官方 SDK 离线检查、模拟 API 与实际宿主待验证项。
-- [视频验证说明](docs/视频验证说明.md)记录确认、缓存、下载、媒体身份及支持限制。
-- [H3 视频节点重设计](docs/H3视频节点重设计.md)定义拟议的 Ctrl+B 操作、提交查询组合、任务 JSON、恢复与迁移规则；当前节点仍按原接口运行。
-
-## 重新验证
-
-创建独立开发环境，按 `tests/requirements.lock.txt` 安装已记录的测试依赖，再在本目录执行：
+## 离线验证与测试
 
 ```powershell
 python -m pytest tests -q
 python -m ruff check .
 ```
 
-`tests/sdk_harness.py` 使用 `.agents/sdk-reference` 中固定官方 SDK，并只模拟宿主目录、进度、取消边界。HTTP 和模型推理使用 mock；测试禁止真实网络连接，不产生付费请求。开发技能、SDK 参考和测试不进入运行注册；模型权重不进入 Python 发布包。部分新旧对照测试需要仓库外的旧 CHW 源码；未提供时相关测试会跳过，不能将历史测试总数视为公开环境中的运行结果。
+测试使用 `.agents/sdk-reference/` 中固定官方 SDK（ComfyUI 08ff3c11），HTTP 与模型推理为 mock，禁止真实网络连接。部分新旧对照测试需要仓库外的旧 CHW 源码，未提供时自动跳过——历史测试总数不能视为公开环境的运行结果。验收分界（开发离线验证 vs 用户宿主验收）见[验证报告](docs/验证报告.md)与[手动验收清单](docs/手动验收清单.md)。
+
+## 已知限制与未实施项
+
+- **BiRefNet**：`birefnet.safetensors` 权重已有，配套架构代码未取得；该节点只可验证注册与缺资源错误，数值基线状态为"前置条件未满足"。
+- **H3 组合节点（E-07，拟议）**：Ctrl+B 绕过控制、持久任务 JSON 与跨重启续查为[重设计稿](docs/H3视频节点重设计.md)，未实施；当前三个提交节点 + 一个查询节点按原接口运行。
+- **视频确认中继**：URL 无可信版本不支持确认；工作流身份依赖前端 `workflow.id`，缺失时明确报错而非回退。
+- **未发布 Registry**：`cnr_id` 未填写，不伪造发布归属；仓库不含 LICENSE 文件与图标资源。
+
+## 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [docs/重构方案.md](docs/重构方案.md) | 规则源：范围、例外（E-01～E-08）、契约与验收约束 |
+| [docs/验证报告.md](docs/验证报告.md) | 离线验证结论与待验证项 |
+| [docs/手动验收清单.md](docs/手动验收清单.md) | 用户宿主验收项目（AC-01～AC-17、E-08） |
+| [docs/视频验证说明.md](docs/视频验证说明.md) | 视频/H3 缓存、确认与支持边界 |
+| [docs/H3视频节点重设计.md](docs/H3视频节点重设计.md) | E-07 拟议设计（未实施） |
+| [docs/BiRefNet模型安装.md](docs/BiRefNet模型安装.md) | 分割模型配套资源说明 |
+| [docs/节点迁移映射.md](docs/节点迁移映射.md) | 旧 ID → 新 ID 对照（生成） |
+| [docs/nodes/](docs/nodes/) | 逐节点参数帮助（Schema 生成） |
+| [docs/代码审查报告-2026-12-11.md](docs/代码审查报告-2026-12-11.md) | ECC 审查记录与修复登记 |

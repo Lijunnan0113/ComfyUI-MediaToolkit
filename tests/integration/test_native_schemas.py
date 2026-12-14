@@ -71,6 +71,15 @@ def test_native_v3_schemas_match_frozen_contracts():
             if isinstance(legacy[0], list) and not getattr(field, "upload", None):
                 assert field.options == legacy[0]
                 assert all(str(option) in field.tooltip for option in field.options)
+        # 审计 C2（F8）：冻结 fixture 的其余字段须被消费，改动冻结值时测试失败。
+        declared_ids = [x.id for x in schema.inputs]
+        for widget_id in old.get("old_widget_ids", []):
+            skip = row["old_id"] == "WhiteBalanceNode" and widget_id == "linearize_gamma"
+            assert skip or widget_id in declared_ids, (row["new_id"], "old_widget_ids", widget_id)
+        for output_index, flags in enumerate(old.get("output_list", [])):
+            assert schema.outputs[output_index].is_output_list == bool(flags), (row["new_id"], "output_list")
+        for method_name in old.get("special_methods", []):
+            assert method_name in cls.__dict__ or hasattr(cls, method_name), (row["new_id"], "special_methods", method_name)
         info = cls.GET_NODE_INFO_V1()
         assert info["name"] == schema.node_id
 

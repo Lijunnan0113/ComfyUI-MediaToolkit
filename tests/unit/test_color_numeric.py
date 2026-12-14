@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
-from mediatoolkit.core import color
+from mediatoolkit.core import color, matrix_protocol
 from mediatoolkit.nodes.color.apply_color_correction import ApplyColorCorrection
 from mediatoolkit.nodes.color.apply_white_balance import ApplyWhiteBalance
 from mediatoolkit.nodes.color.calibrate_colors import CalibrateColorsFromReference
@@ -73,6 +73,9 @@ def test_white_balance_e02_preserves_actual_space_and_numeric_baseline():
         output = result(ApplyWhiteBalance.execute(torch.from_numpy(values["target"]), matrix))[0]
         np.testing.assert_array_equal(output.numpy(), values["white_corrected"])
     assert "linearize_gamma" not in [entry.id for entry in ComputeWhiteBalance.define_schema().inputs]
+    # 审计 T3：E-02"旧两种 gamma 值等价"的执行验证在 test_workflow_conversion.py
+    # （test_e02_positional_widgets_preserves_following_parameters 参数化两种取值）；
+    # 此处 fixture 值仅作出处记录。
     assert json.loads((FIXTURES / "color_baseline.json").read_text(encoding="utf-8"))[
         "white_balance_both_gamma_values_equal"
     ]
@@ -98,6 +101,14 @@ def test_root_basis_matches_installed_colour_science(degree):
 def test_protocol_roundtrip_library_presence_combinations(
     monkeypatch, producer_has_library, consumer_has_library, degree
 ):
+    """审计 T1 修复：patch 目标须是 matrix_protocol（被测函数的实际模块全局）。
+
+    M3 重构把 solve_color_correction/apply_color_matrix 挪到 core/matrix_protocol.py，
+    函数体读 matrix_protocol 的全局名；patch color.colour_library 只改 color 模块属性，
+    对实际求解路径无效。本组合（含无库回退分支）依赖 pytest.importorskip("colour")，
+    仅在有 colour 的环境执行；无库环境整体跳过，回退分支由 fake colour 模拟另行覆盖
+    （见 test_no_library_fallback_uses_protocol_basis_without_colour）。
+    """
     library = pytest.importorskip("colour")
     random = np.random.default_rng(55)
     source = random.uniform(0.01, 0.9, (120, 3))
@@ -105,15 +116,38 @@ def test_protocol_roundtrip_library_presence_combinations(
     coefficients = random.uniform(0, 0.015, (3, features.shape[1]))
     coefficients[:, :3] += np.eye(3) * 0.75
     target = features @ coefficients.T
-    monkeypatch.setattr(color, "colour_library", lambda: library if producer_has_library else None)
+    monkeypatch.setattr(matrix_protocol, "colour_library", lambda: library if producer_has_library else None)
     matrix, fitted, backend = color.solve_color_correction(source, target, degree)
     text = color.serialize_matrix(matrix, "color_correction", degree, producer_backend=backend)
     parsed, parsed_degree = color.parse_matrix(text, "color_correction")
-    monkeypatch.setattr(color, "colour_library", lambda: library if consumer_has_library else None)
+    monkeypatch.setattr(matrix_protocol, "colour_library", lambda: library if consumer_has_library else None)
     corrected = color.apply_color_matrix(source, parsed, parsed_degree)
     np.testing.assert_allclose(fitted, target, rtol=1e-10, atol=1e-11)
     np.testing.assert_allclose(corrected, target, rtol=1e-10, atol=1e-11)
     assert backend.startswith("colour-science:") == producer_has_library
+
+
+def test_no_library_fallback_uses_protocol_basis_without_colour(monkeypatch):
+    """审计 T1 配套：无库回退分支（solve/apply 的 numpy 路径）在不依赖真实 colour 安装时必须可执行。
+
+    M3 重构后该分支从未被任何环境执行过（组合用例在无库环境跳过、有库环境 patch 失效）；
+    本用例直接 patch matrix_protocol.colour_library 返回 None，机械验证回退路径：
+    backend 为 numpy-svd 且经 serialize→parse→apply 往返仍满足最小二乘。
+    """
+    random = np.random.default_rng(77)
+    source = random.uniform(0.01, 0.9, (40, 3))
+    features = color.root_features(source, 2)
+    coefficients = random.uniform(0, 0.015, (3, features.shape[1]))
+    coefficients[:, :3] += np.eye(3) * 0.6
+    target = features @ coefficients.T
+    monkeypatch.setattr(matrix_protocol, "colour_library", lambda: None)
+    matrix, fitted, backend = color.solve_color_correction(source, target, 2)
+    assert backend == "numpy-svd-cutoff-1e-6"
+    np.testing.assert_allclose(fitted, target, rtol=1e-10, atol=1e-11)
+    text = color.serialize_matrix(matrix, "color_correction", 2)
+    parsed, parsed_degree = color.parse_matrix(text, "color_correction")
+    corrected = color.apply_color_matrix(source, parsed, parsed_degree)
+    np.testing.assert_allclose(corrected, target, rtol=1e-10, atol=1e-11)
 
 
 @pytest.mark.parametrize(
@@ -206,6 +240,7 @@ def test_missing_target_preserves_status_outputs():
 @pytest.mark.parametrize("consumer_has_library", [False, True])
 @pytest.mark.parametrize("degree", [1, 2, 3, 4])
 def test_nodes_chart_json_apply_first_frame(monkeypatch, producer_has_library, consumer_has_library, degree):
+    """审计 T1 修复：同 test_protocol_roundtrip，patch 打在 matrix_protocol；有 colour 环境才执行。"""
     library = pytest.importorskip("colour")
     patches = np.random.default_rng(81).integers(1, 255, (8, 8, 3), dtype=np.uint8)
     chart_array = np.repeat(np.repeat(patches, 30, axis=0), 30, axis=1)
@@ -216,14 +251,14 @@ def test_nodes_chart_json_apply_first_frame(monkeypatch, producer_has_library, c
     singular_values = np.linalg.svd(color.root_features(samples / 255, degree), compute_uv=False)
     assert singular_values[-1] > 1e-6
     target_values = "\n".join(" ".join(str(value) for value in row) for row in samples)
-    monkeypatch.setattr(color, "colour_library", lambda: library if producer_has_library else None)
+    monkeypatch.setattr(matrix_protocol, "colour_library", lambda: library if producer_has_library else None)
     matrix_text, sample_text, error_text, debug = result(
         ComputeColorCorrection.execute(chart_batch, degree, 8, 8, 2, False, False, target_values)
     )
     np.testing.assert_allclose(json.loads(sample_text), samples, rtol=1e-14, atol=1e-12)
     assert json.loads(error_text)["max_pct"] < 1e-7
     assert debug.shape == chart.shape
-    monkeypatch.setattr(color, "colour_library", lambda: library if consumer_has_library else None)
+    monkeypatch.setattr(matrix_protocol, "colour_library", lambda: library if consumer_has_library else None)
     output = result(ApplyColorCorrection.execute(chart_batch, matrix_text))[0]
     assert output.shape == chart.shape
     # 数学恒等映射在uint8截断边界允许至多一个码值；不改变原内部量化方式。

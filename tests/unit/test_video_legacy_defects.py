@@ -1,4 +1,5 @@
 import ast
+import os
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ def test_old_shared_confirmation_leaks_missing_input_on_second_call(tmp_path, mo
         pass
 
     monkeypatch.setattr(comfy.model_management, "InterruptProcessingException", Interrupted, raising=False)
-    source = Path(__file__).parents[3] / "CHW" / "video_relay_node.py"
+    source = Path(os.environ.get("MEDIATOOLKIT_LEGACY_SOURCE", str(Path(__file__).resolve().parents[3] / "CHW"))) / "video_relay_node.py"
     if not source.is_file():
         pytest.skip("旧来源目录未提供，当前仅执行修复契约测试。")
     tree = ast.parse(source.read_text(encoding="utf-8-sig"))

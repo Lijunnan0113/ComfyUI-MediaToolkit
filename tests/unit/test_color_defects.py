@@ -1,5 +1,6 @@
-import cv2
 import json
+
+import cv2
 import numpy as np
 import pytest
 import torch
@@ -162,14 +163,15 @@ def test_chart_quad_detection_covers_default_enabled_path():
 
 def test_dark_uint8_chart_uses_same_normalized_space_as_consumer(monkeypatch):  # D-C04
     import torch
-    from mediatoolkit.core import color
+    from mediatoolkit.core import matrix_protocol
     from mediatoolkit.nodes.color.apply_color_correction import ApplyColorCorrection
     from mediatoolkit.nodes.color.compute_color_correction import ComputeColorCorrection
 
     patches = np.array([[[2, 1, 1], [1, 2, 1], [1, 1, 2]]], dtype=np.uint8)
     image_array = np.repeat(np.repeat(patches, 30, axis=0), 30, axis=1)
     image = torch.from_numpy(image_array.astype(np.float64) / 255).unsqueeze(0)
-    monkeypatch.setattr(color, "colour_library", lambda: None)
+    # 审计 T1：被测求解/应用路径读 matrix_protocol.colour_library，须 patch 该模块全局。
+    monkeypatch.setattr(matrix_protocol, "colour_library", lambda: None)
     outputs = ComputeColorCorrection.execute(image, 1, 1, 3, 1, False, False, "120 60 60\n60 120 60\n60 60 120")
     corrected = ApplyColorCorrection.execute(image, outputs.result[0]).result[0]
     actual = corrected.numpy()[0, 15, [15, 45, 75]] * 255
@@ -208,3 +210,75 @@ def test_detect_gray_patches_rejects_missing_dividers():
     uniform = np.full((200, 480, 3), 128, dtype=np.uint8)
     with pytest.raises(ValueError, match="分隔条不足|垂直分隔条不足"):
         detect_gray_patches(uniform, 6, 0.15)
+
+
+def test_reverse_rows_reorders_patches_and_rejects_invalid_items():
+    """审计 C1（F7）：M12 reverse_rows 分支零覆盖——合法行翻转与非法项报错。
+
+    色块须含通道差异（纯灰块特征矩阵秩 1，被 M4 秩检查拒绝）。
+    """
+    from mediatoolkit.nodes.color.compute_color_correction import ComputeColorCorrection
+
+    patches = np.zeros((3, 4, 3), dtype=np.uint8)
+    patches[0] = (30, 60, 90)
+    patches[1] = (200, 150, 80)
+    patches[2] = (90, 200, 110)
+    # 行内两列取不同色（否则行翻转前后源序列不可区分）；再逐列加深第二列。
+    patches[:, 1] = np.clip(patches[:, 0].astype(int) + 25, 0, 255).astype(np.uint8)
+    image = torch.from_numpy((np.repeat(np.repeat(patches, 8, axis=0), 8, axis=1) / 255).astype(np.float32)).unsqueeze(0)
+    # 6 行目标对齐 3 行×2 列全部采样（count 截断取前 count 个，不足会退化为秩亏子集）。
+    targets = "30 60 90\n55 85 115\n200 150 80\n225 175 105\n90 200 110\n115 225 135"
+    reversed_matrix, reversed_samples, _, _ = ComputeColorCorrection.execute(
+        image, 1, 3, 2, 4, False, False, targets, "1"
+    )
+    forward_matrix, forward_samples, _, _ = ComputeColorCorrection.execute(
+        image, 1, 3, 2, 4, False, False, targets, ""
+    )
+    assert reversed_matrix != forward_matrix  # 行翻转改变源/目标配对，矩阵必然不同
+    with pytest.raises(ValueError, match="reverse_rows"):
+        ComputeColorCorrection.execute(image, 1, 3, 2, 4, False, False, targets, "1,x")
+
+
+def test_white_balance_reverse_patches_and_sample_ratio_paths():
+    """审计 C1（F7）：reverse_patches 翻转与 sample_ratio<1.0 降采样路径零覆盖。"""
+    from mediatoolkit.nodes.color.compute_white_balance import ComputeWhiteBalance
+    from mediatoolkit.nodes.color.match_neutral_colors import MatchNeutralColors
+
+    rng = np.random.default_rng(9)
+    grid = rng.integers(60, 200, (6, 3), dtype=np.uint8)
+    grid = np.repeat(grid[:, None, :], 10, axis=1)  # (6,10,3)：每行 10 列同值
+    image = torch.from_numpy((np.repeat(np.repeat(grid, 10, axis=0), 10, axis=1) / 255).astype(np.float32)).unsqueeze(0)
+    reversed_text, _, _, _ = ComputeWhiteBalance.execute(image, 6, 0.15, False, True, "")
+    forward_text, _, _, _ = ComputeWhiteBalance.execute(image, 6, 0.15, False, False, "")
+    assert json.loads(reversed_text)["matrix"] is not None
+    # 加权增益聚合对 patch 置换不变（gains_raw = gains_per_patch.T @ weights 的数学性质），
+    # reverse_patches 的可观察面是分支执行与误差统计有效，不承诺矩阵差异。
+    assert json.loads(reversed_text)["fit_error_mean"] >= 0
+    assert json.loads(forward_text)["fit_error_mean"] >= 0
+
+    # sample_ratio<1.0 降采样：大幅缩小图仍可求解（图 ≥100px 时按比例缩）。
+    source = torch.full((1, 120, 120, 3), 0.4)
+    reference = torch.full((1, 120, 120, 3), 0.6)
+    output, gains, _ = MatchNeutralColors.execute(source, reference, sample_ratio=0.5)
+    assert output.shape == (1, 120, 120, 3)
+    assert np.isfinite(json.loads(gains)["matrix"]).all()
+
+
+def test_white_balance_custom_ref_values_and_insufficient_patches_status():
+    """审计 C1（F7）：custom_ref_values 正常解析与色块不足状态返回零覆盖。"""
+    from mediatoolkit.nodes.color.compute_white_balance import ComputeWhiteBalance
+
+    image = torch.ones((1, 8, 8, 3)) * 0.5
+    matrix, samples, error, debug = ComputeWhiteBalance.execute(image, 3, 0.15, False, False, "200 200 200\n100 100 100\n50 50 50")
+    info = json.loads(matrix)
+    assert info["color_space"] == "linear_srgb" and len(info["matrix"][0]) == 3
+    assert json.loads(samples) and len(json.loads(samples)) == 3
+
+    # 色块不足：灰阶检测与网格回退均无法在 <3 个不同采样下求解时返回状态文本。
+    # 现实现网格回退总能取 3 个 ROI，故该状态分支仅在采样与目标截断后 count<3 时出现；
+    # 用 6 块图配 2 行自定义目标触发 min 截断到 2。
+    uniform = torch.ones((1, 60, 90, 3)) * 0.5
+    status_matrix, status_samples, status_error, status_debug = ComputeWhiteBalance.execute(
+        uniform, 6, 0.15, False, False, "120 120 120\n120 120 120"
+    )
+    assert status_matrix == "" and status_error.startswith("色块不足")
