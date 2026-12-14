@@ -512,26 +512,6 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
-    "path": "openspec/changes/2026-12-13-test-audit-fixes/proposal.md",
-    "sha256": "b33a40f0daecf1b6acc4ef9c5966caafd95169f13064365696092a984ba777d5"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-test-audit-fixes/specs/delivery-verification/spec.md",
-    "sha256": "8ce4a94ba53eeb26c989a47b542f34f7772c7eb2786cdfd4f120dfc44c4254c4"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-test-audit-fixes/specs/h3-video/spec.md",
-    "sha256": "be47f6860eb37476f2b37776c5e8cf17b708487105c0a71302ded5989b0be7f6"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-test-audit-fixes/specs/node-package/spec.md",
-    "sha256": "20b5440bf3d855d705d7d5381356938c3d2eae00e136d3c2b1ab32ffe5277105"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-test-audit-fixes/tasks.md",
-    "sha256": "ce743f81c5b0ddde2e3a2b03f48d592e05aae39387ef725908742f8900011a8d"
-  },
-  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
@@ -590,6 +570,26 @@
   {
     "path": "openspec/changes/archive/2026-12-11-review-advisories/tasks.md",
     "sha256": "1d22365b01bcff73ec6459a94955d446caff51ddca57ce350db49829e966c118"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-test-audit-fixes/proposal.md",
+    "sha256": "b33a40f0daecf1b6acc4ef9c5966caafd95169f13064365696092a984ba777d5"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-test-audit-fixes/specs/delivery-verification/spec.md",
+    "sha256": "8ce4a94ba53eeb26c989a47b542f34f7772c7eb2786cdfd4f120dfc44c4254c4"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-test-audit-fixes/specs/h3-video/spec.md",
+    "sha256": "be47f6860eb37476f2b37776c5e8cf17b708487105c0a71302ded5989b0be7f6"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-test-audit-fixes/specs/node-package/spec.md",
+    "sha256": "20b5440bf3d855d705d7d5381356938c3d2eae00e136d3c2b1ab32ffe5277105"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-test-audit-fixes/tasks.md",
+    "sha256": "6d0d4c9a6c7f0a3e990db80a7dbda814276daa110b0a1e7ce766a1301fb32bbd"
   },
   {
     "path": "openspec/project.md",
