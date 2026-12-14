@@ -9,3 +9,10 @@ build/
 dist/
 .env
 tests/fixtures/source_manifest.json
+
+# ComfyUI 本地运行产物与模型资产：用户宿主素材，不属于仓库交付
+# （重构方案 §2/§7：权重不进包、个人素材分类归位；input/temp 由宿主或测试进程管理）
+models/
+input/
+output/
+temp/
