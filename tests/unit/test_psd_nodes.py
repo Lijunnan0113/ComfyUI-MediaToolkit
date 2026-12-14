@@ -325,3 +325,48 @@ def test_save_psd_output_path_uncreatable_fails(tmp_path, monkeypatch):
     blocker.write_text("占位文件，同名目录无法创建", encoding="utf-8")
     with pytest.raises(ValueError, match="输出路径无法创建"):
         SavePSD.execute("失败测试", None, None, None, None, str(blocker / "子目录"))
+
+
+def test_save_psd_accepts_host_list_wrapped_widgets(tmp_path, monkeypatch):
+    """缺陷回归（2026-12-14 用户宿主实测）：is_input_list 节点的 widget 以 [值] 包装到达。
+
+    宿主 INPUT_IS_LIST 下 SDK get_input_data 把 widget 值统一包装为 [值]
+    （execution.py:194-195），旧实现先 validate_parameters 后解包，STRING 校验
+    撞上包装形态，任何前缀填写都误报「文件名前缀必须是文本」。正确规则与
+    iterate/filter/sequence 一致：先解包 widget 标量再进入 schema 校验。
+    """
+    import sys
+
+    sys.path.insert(0, "tests")
+
+    import folder_paths
+    import sdk_harness  # noqa: F401
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+    from mediatoolkit.nodes.psd.save_psd import SavePSD
+
+    host_output = tmp_path / "host_output"
+    host_output.mkdir()
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(host_output))
+    monkeypatch.setattr(
+        folder_paths,
+        "get_save_image_path",
+        lambda prefix, output_dir, w=0, h=0: (str(host_output), prefix, 1, "", prefix),
+    )
+    image_tensor = torch.zeros((1, 4, 4, 3))
+    layers = BuildPSDLayers.execute([image_tensor], "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
+    SavePSD.execute(["宿主形态"], [image_tensor], [None], [layers], [None], [""])
+    files = sorted(p.name for p in host_output.iterdir())
+    assert any(f.endswith(".psd") for f in files) and any(f.endswith(".png") for f in files)
+
+
+def test_combine_psd_units_accepts_host_list_wrapped_widgets():
+    """同序缺陷第二处：合并PSD单元 widget 校验同样在解包前执行。
+
+    宿主形态下旧实现误报「排版方式必须从已声明选项中选择」。
+    """
+    from mediatoolkit.nodes.psd.combine_psd_units import CombinePSDUnits
+
+    data = [_layer("a", batch_index=0), _layer("b", batch_index=1)]
+    output = CombinePSDUnits.execute([data], ["向下"], [0], ["#FFFFFF"])
+    merged = output.result[0]
+    assert len(merged) == 2

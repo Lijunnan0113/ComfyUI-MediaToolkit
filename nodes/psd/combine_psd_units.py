@@ -62,13 +62,15 @@ class CombinePSDUnits(io.ComfyNode):
 
     @classmethod
     def execute(cls, layers, layout_mode, spacing, spacing_color):
+        # is_input_list 节点：widget/链输入以 list 包装到达；先解包标量再进入 schema 校验
+        # （2026-12-14 宿主缺陷回归：先校验后解包使合法填写误报「排版方式必须从已声明选项中选择」）。
+        layout_mode = unwrap_link_input(layout_mode) or "向下"
+        spacing = int(unwrap_link_input(spacing) or 0)
+        spacing_color = str(unwrap_link_input(spacing_color) or "#FFFFFF")
         validate_parameters(cls, locals())
         layers_val = layers
         if isinstance(layers_val, list) and len(layers_val) == 1:
             layers_val = layers_val[0]
-        layout_mode = unwrap_link_input(layout_mode) or "向下"
-        spacing = int(unwrap_link_input(spacing) or 0)
-        spacing_color = str(unwrap_link_input(spacing_color) or "#FFFFFF")
 
         units_in = extract_units(layers_val)
         if not units_in:

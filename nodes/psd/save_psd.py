@@ -497,13 +497,17 @@ class SavePSD(io.ComfyNode):
 
     @classmethod
     def execute(cls, filename_prefix, image=None, mask=None, layers=None, bg_config=None, output_path=""):
+        # is_input_list 节点：widget/链输入以 list 包装到达；先解包标量再进入 schema 校验
+        # （2026-12-14 宿主缺陷回归：先校验后解包使任何前缀填写误报「文件名前缀必须是文本」）。
+        filename_prefix = unwrap_link_input(filename_prefix) or "ComfyUI_PSD"
+        output_path = unwrap_link_input(output_path) or ""
         validate_parameters(cls, locals())
-        prefix = unwrap_link_input(filename_prefix) or "ComfyUI_PSD"
+        prefix = filename_prefix
         image_val = unwrap_link_input(image)
         mask_val = unwrap_link_input(mask)
         layers_val = unwrap_link_input(layers)
         bg_val = unwrap_link_input(bg_config)
-        output_path_val = str(unwrap_link_input(output_path) or "").strip()
+        output_path_val = str(output_path).strip()
 
         if isinstance(image_val, list) and len(image_val) == 1 and isinstance(image_val[0], torch.Tensor):
             image_val = image_val[0]

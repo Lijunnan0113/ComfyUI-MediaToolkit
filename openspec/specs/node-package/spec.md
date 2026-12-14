@@ -48,6 +48,11 @@
 - **WHEN** 通过连线或 API 传入非法参数（类型错误、越界、未声明枚举）
 - **THEN** 节点抛出带中文说明的 `ValueError`，不静默选择其他算法
 
+#### Scenario: Host list wrapping unwrapped before validation
+
+- **WHEN** `is_input_list=True` 节点在宿主 `INPUT_IS_LIST` 下执行，widget 标量（STRING/COMBO/INT/FLOAT/BOOLEAN）以 `[值]` 包装形态到达 execute
+- **THEN** 节点先解包 widget 标量再进入 schema 校验，合法填写正常执行；不解包直接校验导致「XX必须是文本」等恒误报属缺陷
+
 ### Requirement: Optional dependencies degrade explicitly
 
 可选库（colour-science、safetensors、torchvision、PyAV 等）缺失时，系统 SHALL 仍注册全部 49 个节点，仅让相关功能给出明确错误；不得导入时安装、下载或静默降级。
