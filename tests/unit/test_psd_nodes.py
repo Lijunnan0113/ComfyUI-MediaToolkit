@@ -259,7 +259,7 @@ def test_save_psd_output_path_custom_directory(tmp_path, monkeypatch):
     monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(tmp_path / "unused_output"))
     image = [torch.zeros((1, 8, 6, 3))]
     layers = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
-    save = SavePSD.execute("路径测试", None, None, [layers], None, str(target))
+    SavePSD.execute("路径测试", None, None, [layers], None, str(target))
     files = sorted(p.name for p in target.iterdir())
     assert any(f.endswith(".psd") for f in files) and any(f.endswith(".png") for f in files)
 
