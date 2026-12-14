@@ -111,8 +111,9 @@ class FilterPSDLayers(io.ComfyNode):
         invert_selection,
         layer_info=None,
     ):
-        # is_input_list 节点：widget/链输入以 list 包装到达；先解包标量再进入 schema 校验。
-        selected_indices = unwrap_link_input(select_indices) or ""
+        # is_input_list 节点：widget/链输入以 list 包装到达；先解包标量再进入 schema 校验
+        # （2026-12-14 宿主缺陷回归：解包值须赋回原参数名，否则 locals() 校验撞包装形态）。
+        select_indices = unwrap_link_input(select_indices) or ""
         min_width = unwrap_link_input(min_width) or 0
         min_height = unwrap_link_input(min_height) or 0
         max_width = unwrap_link_input(max_width) or 0
@@ -132,10 +133,10 @@ class FilterPSDLayers(io.ComfyNode):
 
         selected_set = set()
         has_explicit_indices = False
-        if selected_indices.strip():
+        if select_indices.strip():
             has_explicit_indices = True
-            selected_indices = selected_indices.replace("，", ",")
-            parts = re.split(r"[,\s]+", selected_indices)
+            select_indices = select_indices.replace("，", ",")
+            parts = re.split(r"[,\s]+", select_indices)
             for part in parts:
                 if not part:
                     continue

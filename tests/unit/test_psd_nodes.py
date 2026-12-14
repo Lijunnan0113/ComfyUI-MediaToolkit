@@ -370,3 +370,16 @@ def test_combine_psd_units_accepts_host_list_wrapped_widgets():
     output = CombinePSDUnits.execute([data], ["向下"], [0], ["#FFFFFF"])
     merged = output.result[0]
     assert len(merged) == 2
+
+
+def test_filter_psd_layers_accepts_host_list_wrapped_widgets():
+    """同序缺陷第三处：过滤PSD图层把解包值赋给新变量 selected_indices，
+    locals() 里原参数 select_indices 仍是包装 list，宿主形态误报「选择索引必须是文本」。
+    """
+    from mediatoolkit.nodes.psd.filter_psd_layers import FilterPSDLayers
+
+    images = [torch.zeros((1, 4, 4, 3)), torch.zeros((1, 8, 8, 3)), torch.zeros((1, 2, 2, 3))]
+    output = FilterPSDLayers.execute(images, ["1, 3"], [0], [0], [0], [0], [False])
+    filtered = output.result[0]
+    assert len(filtered) == 2
+    assert filtered[0].shape == (1, 4, 4, 3)
