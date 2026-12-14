@@ -14,7 +14,7 @@ color = ["colour-science>=0.4.6,<0.5"]
 model = ["safetensors>=0.4,<1"]
 video = ["av>=14,<20"]
 psd = ["psd-tools>=1.9,<2", "pytoshop>=1.2,<2", "six>=1.16,<2"]
-dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1,<2"]
+dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1,<2", "aiohttp>=3.9,<4"]
 
 [tool.setuptools]
 packages = ["mediatoolkit", "mediatoolkit.core", "mediatoolkit.nodes", "mediatoolkit.nodes.color", "mediatoolkit.nodes.image", "mediatoolkit.nodes.mask", "mediatoolkit.nodes.workflow", "mediatoolkit.nodes.io", "mediatoolkit.nodes.psd", "mediatoolkit.nodes.segmentation", "mediatoolkit.nodes.video"]

@@ -41,6 +41,10 @@ def test_birefnet_pre_and_post_processing_matches_legacy_with_mock_inference(mon
 
 
 def test_birefnet_threshold_does_not_change_legacy_soft_outputs(monkeypatch):
+    try:
+        import torchvision  # noqa: F401
+    except ImportError:
+        pytest.skip("宿主缺 torchvision：BiRefNet 预处理路径按缺依赖契约不可用（test_optional_resources 锁定降级行为）。")
     image = torch.full((1, 11, 9, 3), 0.5)
     monkeypatch.setattr(remove_background_birefnet, "load_birefnet", lambda: (DeterministicInference(), "cpu"))
     low = remove_background_birefnet.RemoveBackgroundBiRefNet.execute(image, threshold=0.0).result

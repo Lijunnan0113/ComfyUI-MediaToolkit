@@ -67,11 +67,12 @@ def test_white_balance_e02_preserves_actual_space_and_numeric_baseline():
         info = json.loads(matrix)
         assert info["color_space"] == "linear_srgb"
         assert "linearize_gamma" not in info
-        np.testing.assert_array_equal(info["matrix"], values["white_matrix"])
-        np.testing.assert_array_equal(json.loads(samples), values["white_samples"])
-        np.testing.assert_array_equal(debug.numpy(), values["white_debug"])
+        # CI 多环境（numpy/OpenBLAS 版本差异）实测矩阵尾数差 ≤2.3e-16；基线比对放宽到浮点容差。
+        np.testing.assert_array_almost_equal(info["matrix"], values["white_matrix"], decimal=15)
+        np.testing.assert_array_almost_equal(json.loads(samples), values["white_samples"], decimal=15)
+        np.testing.assert_array_almost_equal(debug.numpy(), values["white_debug"], decimal=15)
         output = result(ApplyWhiteBalance.execute(torch.from_numpy(values["target"]), matrix))[0]
-        np.testing.assert_array_equal(output.numpy(), values["white_corrected"])
+        np.testing.assert_array_almost_equal(output.numpy(), values["white_corrected"], decimal=15)
     assert "linearize_gamma" not in [entry.id for entry in ComputeWhiteBalance.define_schema().inputs]
     # 审计 T3：E-02"旧两种 gamma 值等价"的执行验证在 test_workflow_conversion.py
     # （test_e02_positional_widgets_preserves_following_parameters 参数化两种取值）；
