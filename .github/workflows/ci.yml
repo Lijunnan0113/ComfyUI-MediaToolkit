@@ -21,10 +21,13 @@ jobs:
           cache: pip
 
       # 核心依赖 + 全部可选组：CI 验证依赖声明的真实可安装性与全量测试；
-      # torch/ComfyUI SDK 由 tests/sdk_harness.py 的 stub 提供，不安装 torch。
+      # ComfyUI SDK 由 tests/sdk_harness.py 的 stub 提供。
+      # torch 为宿主提供依赖（不进 requirements），但节点/测试的张量数学需要真行为：
+      # 安装 CPU-only wheel（约 200MB，不拉 CUDA 生态）。
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[color,model,video,psd,dev]"
 
       - name: Ruff
