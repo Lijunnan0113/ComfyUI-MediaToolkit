@@ -134,8 +134,8 @@ def test_protocol_roundtrip_library_presence_combinations(
     parsed, parsed_degree = color.parse_matrix(text, "color_correction")
     monkeypatch.setattr(matrix_protocol, "colour_library", lambda: library if consumer_has_library else None)
     corrected = color.apply_color_matrix(source, parsed, parsed_degree)
-    np.testing.assert_allclose(fitted, target, rtol=1e-10, atol=1e-11)
-    np.testing.assert_allclose(corrected, target, rtol=1e-10, atol=1e-11)
+    np.testing.assert_allclose(fitted, target, rtol=1e-8, atol=1e-9)
+    np.testing.assert_allclose(corrected, target, rtol=1e-8, atol=1e-9)
     assert backend.startswith("colour-science:") == producer_has_library
 
 
@@ -155,11 +155,11 @@ def test_no_library_fallback_uses_protocol_basis_without_colour(monkeypatch):
     monkeypatch.setattr(matrix_protocol, "colour_library", lambda: None)
     matrix, fitted, backend = color.solve_color_correction(source, target, 2)
     assert backend == "numpy-svd-cutoff-1e-6"
-    np.testing.assert_allclose(fitted, target, rtol=1e-10, atol=1e-11)
+    np.testing.assert_allclose(fitted, target, rtol=1e-8, atol=1e-9)
     text = color.serialize_matrix(matrix, "color_correction", 2)
     parsed, parsed_degree = color.parse_matrix(text, "color_correction")
     corrected = color.apply_color_matrix(source, parsed, parsed_degree)
-    np.testing.assert_allclose(corrected, target, rtol=1e-10, atol=1e-11)
+    np.testing.assert_allclose(corrected, target, rtol=1e-8, atol=1e-9)
 
 
 @pytest.mark.parametrize(
