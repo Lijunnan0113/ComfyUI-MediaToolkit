@@ -12,6 +12,7 @@ import re
 import numpy as np
 import torch
 from comfy_api.latest import io
+from comfy_api.latest import ui as comfy_ui
 
 from ...core.psd_layers import LAYER_BATCHES_KEY, unwrap_link_input
 from ...core.psd_write import (
@@ -510,4 +511,4 @@ class SavePSD(io.ComfyNode):
                 }
             )
 
-        return io.NodeOutput(ui=io.SavedImages(ui["images"]))
+        return io.NodeOutput(ui=comfy_ui.SavedImages(ui["images"]))

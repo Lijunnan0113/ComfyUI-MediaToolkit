@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "5f57ade51f1f176bdd2bd6bacb6e7cce34a09bf5cbc8ea9d176263f1735ad031"
+    "sha256": "37d15d0a6b08c329d0ecf3d0d4106d9cd4ce8c4ddd15ade111af4c26c380b1b5"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -517,7 +517,7 @@
   },
   {
     "path": "nodes/psd/save_psd.py",
-    "sha256": "3432fd0deaf5cf01e03da800bda70147431ad7ee225fd030e06c01ea72cb5c31"
+    "sha256": "488c5611934357e5f6bbf0bd57562d80230ff7e3d48a7412086cf8bbb5f8c452"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -729,7 +729,7 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "68fa3b0a828807e3ec53176edd8ec627f2f790d8eccc4ec9efedbc3de83b312f"
+    "sha256": "4d8354cd44cf5b93c7d12277602365377287f4bda868d1347bec8e79e2cfe7f5"
   },
   {
     "path": "requirements.txt",
