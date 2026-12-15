@@ -22,7 +22,6 @@ from PIL import Image
 
 from . import api_http
 from .api_http import download_image_bytes, post_json, post_multipart
-from .tensors import require_normalized_tensor
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +29,8 @@ GEMINI_RATIOS = (
     "auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4",
     "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1",
 )
-# 通用 Images 分支沿用原仓库基础比例表（不含 4:5/5:4 与极端比例）。
-IMAGES_GENERIC_RATIOS = ("auto", "1:1", "2:3", "3:2", "4:3", "3:4", "9:16", "16:9", "9:21", "21:9")
+# 通用 Images 分支：原仓库基础比例表加 4:5（IMG-02 三图换装用例要求）。
+IMAGES_GENERIC_RATIOS = ("auto", "1:1", "2:3", "3:2", "4:3", "3:4", "4:5", "9:16", "16:9", "9:21", "21:9")
 GPT_IMAGE2_RATIOS = IMAGES_GENERIC_RATIOS + ("1:3", "3:1")
 RESOLUTIONS = ("1K", "2K", "4K")
 THINKING_LEVELS = ("minimal", "medium", "high")
@@ -50,13 +49,13 @@ TIMEOUT_DEFAULT = 360
 GPT_IMAGE2_RATIO_VALUES = {
     "1:1": 1 / 1, "3:2": 3 / 2, "2:3": 2 / 3, "4:3": 4 / 3, "3:4": 3 / 4,
     "16:9": 16 / 9, "9:16": 9 / 16, "21:9": 21 / 9, "9:21": 9 / 21,
-    "1:3": 1 / 3, "3:1": 3 / 1,
+    "1:3": 1 / 3, "3:1": 3 / 1, "4:5": 4 / 5,
 }
 GPT_IMAGE2_1K_RATIO_SIZES = {
     "1:1": "1248x1248", "3:2": "1536x1024", "2:3": "1024x1536",
     "4:3": "1440x1072", "3:4": "1072x1440", "16:9": "1744x896",
     "9:16": "896x1744", "21:9": "1904x816", "9:21": "816x1904",
-    "1:3": "720x2160", "3:1": "2160x720",
+    "1:3": "720x2160", "3:1": "2160x720", "4:5": "896x1120",
 }
 GPT_IMAGE2_SIZE_TARGET_PIXELS = {"2K": 4194304, "4K": 8294400}
 GPT_IMAGE2_MAX_EDGE = 3840
@@ -69,6 +68,77 @@ RH_UPLOAD_TIMEOUT_SECONDS = 60
 RH_QUERY_TIMEOUT_SECONDS = 30
 # 解码像素上限（设计 §3.1 实现边界：限制响应体和解码像素）。
 DECODE_MAX_PIXELS = 100_000_000
+# 单次执行中参考图总上限之外的单图编码上限（Pillow 解码前的像素护栏）。
+REFERENCE_MAX_PIXELS = 50_000_000
+
+# 协议能力表（IMG-08 唯一来源）：Schema 选项、前端联动元数据、服务端预检与请求映射
+# 均由此派生。`ratios` 为当前分支允许的画面比例；`active_fields` 为该分支实际消费的
+# 顶层/子控件（其余控件残留值被忽略，不发送、不计费提示）；`endpoint` 为基址后的端点。
+PROTOCOL_CAPABILITIES = {
+    "gemini": {
+        "protocol": "v1beta/models",
+        "ratios": GEMINI_RATIOS,
+        "active_fields": ("aspect_ratio", "resolution", "google_search", "response_modalities", "thinking_level"),
+        "endpoint": "/v1beta/models/{model}:generateContent",
+        "version_segment": "/v1beta",
+    },
+    "images": {
+        "protocol": "v1/images",
+        "ratios": IMAGES_GENERIC_RATIOS,
+        "active_fields": ("aspect_ratio", "resolution", "request_format"),
+        "endpoint": "/v1/images/generations",
+        "version_segment": "/v1",
+    },
+    "gpt": {
+        "protocol": "v1/images",
+        "ratios": GPT_IMAGE2_RATIOS,
+        "active_fields": ("aspect_ratio", "resolution", "request_format", "quality", "moderation"),
+        "endpoint": "/v1/images/generations",
+        "version_segment": "/v1",
+    },
+    "chat": {
+        "protocol": "v1/chat/completions",
+        "ratios": IMAGES_GENERIC_RATIOS,
+        "active_fields": ("aspect_ratio", "request_format"),
+        "endpoint": "/v1/chat/completions",
+        "version_segment": "/v1",
+    },
+    "runninghub": {
+        "protocol": "runninghub-/openapi/v2",
+        "ratios": IMAGES_GENERIC_RATIOS,
+        "active_fields": ("aspect_ratio", "resolution", "quality"),
+        "endpoint": "/openapi/v2/{model}/text-to-image",
+        "version_segment": None,
+    },
+}
+ALL_RATIOS = tuple(dict.fromkeys(ratio for capability in PROTOCOL_CAPABILITIES.values() for ratio in capability["ratios"]))
+
+
+def branch_key(api_format, request_format="通用"):
+    """五条请求分支的稳定键：Images 按 request_format 区分通用与 GPT Image 2。"""
+    if api_format == "v1/images":
+        return "gpt" if request_format == "GPT Image 2" else "images"
+    for key, capability in PROTOCOL_CAPABILITIES.items():
+        if capability["protocol"] == api_format:
+            return key
+    _reject(f"不支持的接口协议：{api_format}")
+
+
+def ratios_for(api_format, request_format="通用"):
+    return PROTOCOL_CAPABILITIES[branch_key(api_format, request_format)]["ratios"]
+
+
+def frontend_branches():
+    """前端联动元数据（IMG-08）：{协议值: {request_format 值: {ratios, active_fields}}}。
+
+    Images 协议按 request_format 区分通用 / GPT Image 2；其余协议的分支键为空串。
+    """
+    branches = {}
+    for key, capability in PROTOCOL_CAPABILITIES.items():
+        request_format = {"gpt": "GPT Image 2", "images": "通用"}.get(key, "")
+        entry = {"ratios": list(capability["ratios"]), "active_fields": list(capability["active_fields"])}
+        branches.setdefault(capability["protocol"], {})[request_format] = entry
+    return branches
 
 
 @dataclass(frozen=True)
@@ -90,24 +160,58 @@ class PreparedRequest:
     image_count: int
 
 
-def prepare_references(prepared, compress=False):
-    """为请求组编码素材：每张图编码一次供全部 N 个请求复用（frozen dataclass 换新组）。"""
-    if not prepared.references:
-        return prepared
-    references = tuple(
-        ReferenceImage(
-            reference.index,
-            reference.pixels,
-            encoded=compress_png(reference.pixels, f"参考图 {reference.index}") if compress else encode_png(reference.pixels),
-            remote_url=reference.remote_url,
-        )
-        for reference in prepared.references
-    )
-    return PreparedRequest(prepared.prompt, references, prepared.image_count)
-
-
 class ProtocolError(RuntimeError):
     """协议响应不符合预期（不含原始正文）。"""
+
+
+class PreparationError(RuntimeError):
+    """素材准备阶段失败（上传/编码/预算）；消息只含受控原因，整批未提交。"""
+
+
+def prepare_batch_media(control, config, references):
+    """IMG-10：整批只读素材在并发前准备一次，供 N 个请求共享。
+
+    - Gemini：每张压缩一次并执行 1.5 MiB 单图 / 6 MiB 组预算；
+    - Images / Chat：每张 PNG 编码一次（惰性编码已移出请求构造）；
+    - RunningHub：每个位置上传一次，按位置保存远端地址；任一失败抛 PreparationError，
+      此时还没有任何创建请求发出。
+    """
+    fmt = config["api_format"]
+    if not references:
+        return PreparedRequest(config["prompt"], (), config["image_count"])
+    if fmt == "runninghub-/openapi/v2":
+        uploaded = []
+        for reference in references:
+            control.cancel_check()
+            try:
+                uploaded.append(runninghub_upload(control, config, reference))
+            except (ProtocolError, ValueError) as error:
+                raise PreparationError(str(error)) from error
+        references = tuple(
+            ReferenceImage(reference.index, reference.pixels, remote_url=url)
+            for reference, url in zip(references, uploaded)
+        )
+    elif fmt == "v1beta/models":
+        encoded = []
+        total = 0
+        for reference in references:
+            data = compress_png(reference.pixels, f"参考图 {reference.index}")
+            total += len(data)
+            encoded.append(data)
+        if total > api_http.GEMINI_REQUEST_MAX_BYTES:
+            raise PreparationError(
+                f"参考图压缩后合计 {total} 字节，超过 Gemini 单请求 6 MB 预算；请减少参考图或降低素材分辨率"
+            )
+        references = tuple(
+            ReferenceImage(reference.index, reference.pixels, encoded=data)
+            for reference, data in zip(references, encoded)
+        )
+    else:
+        references = tuple(
+            ReferenceImage(reference.index, reference.pixels, encoded=encode_png(reference.pixels))
+            for reference in references
+        )
+    return PreparedRequest(config["prompt"], references, config["image_count"])
 
 
 def _reject(reason):
@@ -118,20 +222,44 @@ def _reject(reason):
 
 
 def frame_uint8_rgb(tensor, label):
-    """单帧张量 → uint8 RGB；批次与列表由调用方展开，本函数只收 3 维。"""
+    """单帧张量 → uint8 RGB；批次与列表由调用方展开，本函数只收 3 维。
+
+    先判形状、通道、像素数与值域，再按需转 CPU float32 编码（IMG-09）：
+    BF16/FP16/FP32 同色块得到相同 RGB；1 通道复制、3 通道保留、4 通道取前三；
+    其他通道数、非浮点、非有限或越界在进入 Pillow 前拒绝，不修改原张量。
+    """
     if isinstance(tensor, torch.Tensor) and tensor.dim() == 4:
         # 宿主批次可能以 [B,H,W,C] 整体到达（未逐帧展开的 IMAGE 批次）：
         # 多帧在这里是重复展开的职责错误，单帧 4D 降为 3 维。
         if tensor.shape[0] != 1:
             raise ValueError(f"{label}收到 {tensor.shape[0]} 帧批次；批次应由展开逻辑逐帧处理，不直接进入单帧编码")
         tensor = tensor[0]
-    value = require_normalized_tensor(tensor, label, (3,))
-    array = value.cpu().numpy()
-    if array.shape[2] == 4:
+    if not isinstance(tensor, torch.Tensor):
+        raise ValueError(f"{label}必须是稠密浮点张量。")
+    if tensor.dim() != 3:
+        raise ValueError(f"{label}必须是非空 3 维张量。")
+    channels = tensor.shape[2]
+    if channels not in (1, 3, 4):
+        raise ValueError(f"{label}有 {channels} 个通道；仅支持 1（灰度）、3（RGB）或 4（RGBA）通道")
+    height, width = tensor.shape[:2]
+    if height * width > REFERENCE_MAX_PIXELS:
+        raise ValueError(f"{label}像素数超过单图上限 {REFERENCE_MAX_PIXELS}；请降低素材分辨率")
+    if not tensor.is_floating_point() or tensor.layout != torch.strided:
+        raise ValueError(f"{label}必须是稠密浮点张量。")
+    if tensor.device.type == "meta":
+        raise ValueError(f"{label}必须包含实际像素数据。")
+    if tensor.numel() == 0:
+        raise ValueError(f"{label}必须是非空 3 维张量。")
+    if not bool(torch.isfinite(tensor).all()):
+        raise ValueError(f"{label}只能包含有限数值，不能含 NaN 或 Inf。")
+    if bool((tensor < 0).any()) or bool((tensor > 1).any()):
+        raise ValueError(f"{label}数值必须在 [0,1] 范围内。")
+    array = tensor.detach().to(device="cpu", dtype=torch.float32).numpy()
+    if channels == 4:
         array = array[..., :3]
-    elif array.shape[2] == 1:
+    elif channels == 1:
         array = np.repeat(array, 3, axis=-1)
-    return (np.clip(array, 0.0, 1.0) * 255).astype(np.uint8)
+    return (array * 255.0 + 0.5).astype(np.uint8).clip(0, 255)
 
 
 def collect_reference_images(images_nesting):
@@ -376,11 +504,9 @@ def build_runninghub_submit(config, prepared):
 def build_generation_request(config, prepared):
     """按协议分派；返回 (url, body)，body 形态随协议不同。
 
-    素材在此惰性编码一次（Gemini 压缩预算、其余原样 PNG），供并发各请求复用。
+    素材已由 prepare_batch_media 编码一次；此处不再编码，只组装请求体。
     """
     fmt = config["api_format"]
-    if prepared.references and prepared.references[0].encoded is None:
-        prepared = prepare_references(prepared, compress=(fmt == "v1beta/models"))
     if fmt == "v1beta/models":
         return build_gemini_request(config, prepared)
     if fmt == "v1/images":
@@ -402,51 +528,66 @@ def _parse_json(body, label):
         raise ProtocolError(f"{label}响应不是有效 JSON；已转译为本地错误（不回显正文）。") from error
 
 
-def runninghub_upload(transport, config, pixels, label):
-    """上传单图取 download_url；失败抛错（调用方保证不创建生成任务）。"""
-    data = encode_png(pixels)
+def runninghub_upload(control, config, reference):
+    """上传单个位置取远端地址；失败抛受控错误（IMG-10：此时不得创建任何生成任务）。"""
+    label = f"参考图 {reference.index}"
+    data = reference.encoded or encode_png(reference.pixels)
     url = config["base_url"] + "/openapi/v2/media/upload/binary"
-    status, body = post_multipart(
-        transport, url, config["api_key"], [], [("file", "image.png", data, "image/png")],
-        RH_UPLOAD_TIMEOUT_SECONDS,
-    )
+    status, body = post_multipart(control, url, config["api_key"], [], [("file", "image.png", data, "image/png")], RH_UPLOAD_TIMEOUT_SECONDS)
     if status != 200:
         raise ProtocolError(f"{label}上传失败（HTTP {status}）；未创建任何生成任务。")
     parsed = _parse_json(body, f"{label}上传")
     code = parsed.get("code")
     if code != 0:
-        raise ProtocolError(f"{label}上传被拒绝（code={code}）；未创建任何生成任务。")
-    data_section = parsed.get("data") or {}
-    download_url = data_section.get("download_url") or data_section.get("downloadUrl") or data_section.get("url")
-    if not download_url:
-        raise ProtocolError(f"{label}上传响应缺少结果地址；未创建任何生成任务。")
-    return api_http.validate_download_url(download_url)
+        # 不回显服务端 code 原文或 message（IMG-15）。
+        raise ProtocolError(f"{label}上传被拒绝；未创建任何生成任务。")
+    data_section = parsed.get("data")
+    download_url = data_section.get("download_url") or data_section.get("downloadUrl") or data_section.get("url") if isinstance(data_section, dict) else None
+    if not isinstance(download_url, str) or not download_url.strip():
+        raise ProtocolError(f"{label}上传响应缺少有效结果地址；未创建任何生成任务。")
+    try:
+        return api_http.validate_download_url(download_url)
+    except ValueError:
+        raise ProtocolError(f"{label}上传返回的结果地址不合法；未创建任何生成任务。") from None
 
 
-def runninghub_poll(transport, config, task_id):
-    """按源实现预算轮询单 taskId；FAILED 停止；超时报错且不重建任务。"""
+def runninghub_poll(control, config, task_id):
+    """按源实现预算轮询单 taskId（IMG-11）：等待 2、3、4、5、6、6… 秒，总预算 600 秒。
+
+    休眠前、唤醒后和查询前都检查取消与剩余时间；查询超时取 30 秒与剩余预算的较小值，
+    预算不足时不再发起请求。FAILED 终止且不回显 errorMessage；超时不重建任务。
+    """
     url = config["base_url"] + "/openapi/v2/query"
-    start = transport.clock()
+    start = control.clock()
     interval = RH_POLL_START_INTERVAL
-    while transport.clock() - start < RH_POLL_TOTAL_SECONDS:
-        transport.sleeper(min(interval, RH_POLL_MAX_INTERVAL))
+    while True:
+        control.cancel_check()
+        elapsed = control.clock() - start
+        remaining = RH_POLL_TOTAL_SECONDS - elapsed
+        if remaining <= 0:
+            break
+        control.sleeper(min(interval, RH_POLL_MAX_INTERVAL, remaining))
         interval = min(interval + 1, RH_POLL_MAX_INTERVAL)
-        transport.cancel_check()
-        remaining = RH_POLL_TOTAL_SECONDS - (transport.clock() - start)
+        control.cancel_check()
+        remaining = RH_POLL_TOTAL_SECONDS - (control.clock() - start)
+        if remaining < 1:
+            break
         status, body = post_json(
-            transport, url, config["api_key"], {"taskId": task_id},
+            control, url, config["api_key"], {"taskId": task_id},
             timeout=max(1, min(RH_QUERY_TIMEOUT_SECONDS, int(remaining))),
         )
         if status != 200:
             logger.warning("RunningHub 查询返回 HTTP %s，继续等待。", status)
             continue
         parsed = _parse_json(body, "RunningHub 查询")
-        state = (parsed.get("status") or (parsed.get("data") or {}).get("status") or "").upper()
+        data_section = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
+        state = str(parsed.get("status") or data_section.get("status") or "").upper()
         if state == "FAILED":
-            reason = parsed.get("errorMessage") or "任务失败"
-            raise ProtocolError(f"RunningHub 任务失败：{reason}。")
+            raise ProtocolError("RunningHub 任务失败（服务端报告 FAILED）；不回显远端原因，请核对提示词与素材。")
         if state in ("SUCCESS", "COMPLETED", "DONE"):
             return parsed
+        if state not in ("", "QUEUED", "RUNNING", "PENDING", "PROCESSING", "WAITING", "IN_PROGRESS", "NOT_START", "INIT"):
+            raise ProtocolError("RunningHub 返回无法识别的任务状态；任务可能仍在远端执行，请勿重复提交。")
     raise ProtocolError("RunningHub 查询超时；任务可能仍在远端执行，请勿重复提交。")
 
 
@@ -507,79 +648,174 @@ def _clean_base64(value):
     return "".join(text.split())
 
 
+_IMAGE_MIME_PREFIXES = ("image/",)
+# 无 MIME 的既有响应按内容验证：Base64 解码后以 PNG/JPEG/GIF/WebP/BMP 魔数判定。
+_IMAGE_MAGIC = (b"\x89PNG\r\n", b"\xff\xd8", b"GIF8", b"RIFF", b"BM")
+
+
+def _is_declared_image(inline):
+    """inlineData 是否声明为图片：有 mimeType 时按前缀；无 mimeType 时留待内容验证。"""
+    mime = inline.get("mimeType") or inline.get("mime_type")
+    if isinstance(mime, str) and mime.strip():
+        return mime.strip().lower().startswith(_IMAGE_MIME_PREFIXES)
+    return True
+
+
+def _looks_like_image(data):
+    return data.startswith(_IMAGE_MAGIC)
+
+
 def _extract_gemini_image(result):
-    """遍历首个候选 parts：分离回复文字、跳过思考段、取最后一个非思考图片段。"""
+    """IMG-13：首个候选中跳过思考段，分离正文，按出现顺序标记图片候选并只解码最后一段。
+
+    明确声明为图片的段即使缺 data / data 为空也占据终稿位置（终稿无效即失败，不回退草稿）；
+    声明为非图片的媒体不能替代图片；无 MIME 的既有有效响应按解码后内容验证。
+    """
     candidates = result.get("candidates") or []
-    if not candidates:
+    if not candidates or not isinstance(candidates[0], dict):
         raise ProtocolError("Gemini 响应没有候选内容；可能是被安全拦截。")
     parts = (candidates[0].get("content") or {}).get("parts") or []
+    if not isinstance(parts, list):
+        raise ProtocolError("Gemini 响应的 content.parts 形态不符合预期。")
     text_segments = []
-    image_tensor = None
+    final_image_data = None
     for part in parts:
+        if not isinstance(part, dict):
+            continue
         if part.get("thought"):
             continue  # 思考段不算正文也不算成图
         inline = part.get("inlineData") or part.get("inline_data")
-        if isinstance(inline, dict) and inline.get("data"):
-            image_tensor = decode_image_bytes(base64.b64decode(_clean_base64(inline["data"])), "Gemini 图片段")
+        if isinstance(inline, dict):
+            if not _is_declared_image(inline):
+                continue  # 非图片媒体（如 audio）不占据终稿位置
+            final_image_data = inline.get("data")
             continue
         text = part.get("text")
         if isinstance(text, str):
             text_segments.append(text)
-    return image_tensor, "\n".join(text_segments).strip()
+    if final_image_data is None:
+        return None, "\n".join(text_segments).strip()
+    if not isinstance(final_image_data, str) or not final_image_data.strip():
+        raise ProtocolError("Gemini 终稿图片段缺少图像数据；不回退草稿。")
+    try:
+        raw = base64.b64decode(_clean_base64(final_image_data), validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ProtocolError("Gemini 终稿图片段不是有效 Base64；不回退草稿。") from error
+    if not _looks_like_image(raw):
+        raise ProtocolError("Gemini 终稿图片段内容不是可识别图片；不回退草稿。")
+    return decode_image_bytes(raw, "Gemini 终稿"), "\n".join(text_segments).strip()
 
 
 def _extract_images_item(item):
-    """Images data[i]：优先 b64_json，其次允许的图片 URL；返回 (tensor|("url",u), text)。"""
+    """IMG-14：Images data[0] 先读有效非空 b64_json，无该数据时读取允许的结果图片地址。
+
+    输入 JSON 类型错误、字段缺失与解码失败均给出受控原因；首选数据损坏不改源重试。
+    """
+    if not isinstance(item, dict):
+        raise ProtocolError("Images 响应的图片项形态不符合预期。")
     b64 = item.get("b64_json")
     if isinstance(b64, str) and b64.strip():
-        return decode_image_bytes(base64.b64decode(_clean_base64(b64)), "Images 图片"), ""
+        try:
+            raw = base64.b64decode(_clean_base64(b64), validate=True)
+        except (binascii.Error, ValueError) as error:
+            raise ProtocolError("Images 响应的 b64_json 不是有效 Base64。") from error
+        return decode_image_bytes(raw, "Images 图片"), ""
     url = item.get("url")
     if isinstance(item.get("image_url"), dict):
         url = url or (item.get("image_url") or {}).get("url")
     url = url or item.get("output_url") or item.get("download_url")
     if isinstance(url, str) and url.strip():
-        return ("url", url.strip()), ""
+        try:
+            return ("url", api_http.validate_download_url(url.strip())), ""
+        except ValueError as error:
+            raise ProtocolError(f"Images 响应的结果图片地址不合法：{error}") from None
+    if isinstance(b64, str):
+        raise ProtocolError("Images 响应的 b64_json 为空且无图片地址。")
     raise ProtocolError("Images 响应项既无 b64_json 也无图片地址。")
 
 
+# Chat 文本中的图片标记（IMG-14）：按出现顺序识别，首项为成图来源，其余全部从正文移除。
+# Base64 载荷只允许同一行内的空白，行尾即终止，避免吞掉下一行英文正文。
+_CHAT_DATA_URI = re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/= \t]+")
+_CHAT_MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*(https?://[^\s)]+)\s*\)")
+_CHAT_BARE_IMAGE_LINE = re.compile(r"^\s*(https?://[^\s]+\.(?:png|jpe?g|webp|gif))(?:\?[^\s]*)?\s*$", re.IGNORECASE)
+
+
+def _scan_chat_text(text):
+    """把一段文本拆成 (正文片段列表, 图片来源列表)；图片来源按出现顺序，可为 data URI 或 URL。
+
+    data URI 的 Base64 匹配不得吞掉下一行英文正文：以空白、右括号或行尾为终止。
+    裸 URL 仅接受整行独立且路径以支持扩展名结尾的地址；查询串保留供下载使用。
+    """
+    bodies = []
+    sources = []
+    cursor = 0
+    for match in _CHAT_MARKDOWN_IMAGE.finditer(text):
+        bodies.append(text[cursor : match.start()])
+        sources.append(match.group(1))
+        cursor = match.end()
+    text = "".join(bodies) + text[cursor:]
+    bodies = []
+    cursor = 0
+    for match in _CHAT_DATA_URI.finditer(text):
+        bodies.append(text[cursor : match.start()])
+        sources.append(match.group(0))
+        cursor = match.end()
+    text = "".join(bodies) + text[cursor:]
+    lines = []
+    for line in text.split("\n"):
+        if _CHAT_BARE_IMAGE_LINE.match(line):
+            sources.append(line.strip())
+            continue
+        lines.append(line)
+    return "\n".join(lines), sources
+
+
 def _extract_chat_image(result):
-    """Chat：choices[].message.content 中的图片项 / data URI / Markdown 图。"""
+    """IMG-14：首条回复中的结构化图片项、data URI、Markdown 图片和独立图片行按原顺序提取。
+
+    字符串与数组项用同一规则扫描；只取第一张明确图片，正文移除所有图片标记、数据和签名地址。
+    没有明确图片时返回 (None, text)，由调用方判为失败且不下载。
+    """
     choices = result.get("choices") or []
-    if not choices:
+    if not choices or not isinstance(choices[0], dict):
         raise ProtocolError("Chat 响应没有 choices。")
-    message = choices[0].get("message") or {}
+    message = choices[0].get("message")
+    if not isinstance(message, dict):
+        raise ProtocolError("Chat 响应缺少 message。")
     content = message.get("content")
+    sources = []
     text_parts = []
-    candidates = []
     if isinstance(content, list):
         for item in content:
             if not isinstance(item, dict):
                 continue
             if isinstance(item.get("text"), str):
-                text_parts.append(item["text"])
+                body, found = _scan_chat_text(item["text"])
+                text_parts.append(body)
+                sources.extend(found)
+                continue
             image_url = item.get("image_url")
-            if isinstance(image_url, dict) and isinstance(image_url.get("url"), str):
-                candidates.append(image_url["url"])
-            elif isinstance(image_url, str):
-                candidates.append(image_url)
+            if isinstance(image_url, dict) and isinstance(image_url.get("url"), str) and image_url["url"].strip():
+                sources.append(image_url["url"].strip())
+            elif isinstance(image_url, str) and image_url.strip():
+                sources.append(image_url.strip())
         text = "\n".join(text_parts).strip()
     elif isinstance(content, str):
-        text = content.strip()
-        match = re.search(r"data:image/[a-zA-Z0-9.+-]+;base64,([A-Za-z0-9+/=\s]+)", text)
-        if match:
-            candidates.append(match.group(0))
-        else:
-            markdown = re.search(r"!\[[^\]]*\]\((https?://[^\s)]+)\)", text)
-            if markdown:
-                candidates.append(markdown.group(1))
+        text, found = _scan_chat_text(content)
+        sources.extend(found)
+        text = text.strip()
     else:
         raise ProtocolError("Chat 响应的 content 形态不符合预期。")
-    if not candidates:
-        return None, text  # 纯文本响应不能冒充成功
-    first = candidates[0]
+    if not sources:
+        return None, text
+    first = sources[0]
     if first.startswith("data:"):
         return decode_image_bytes(base64.b64decode(_clean_base64(first)), "Chat 图片"), text
-    return ("url", first), text
+    try:
+        return ("url", api_http.validate_download_url(first)), text
+    except ValueError as error:
+        raise ProtocolError(f"Chat 响应的图片地址不合法：{error}") from None
 
 
 def parse_generation_response(api_format, status, body):
@@ -602,7 +838,11 @@ def parse_generation_response(api_format, status, body):
             # HTTP 200 但没有任何图片段：纯文本回复不能作为成图输出（IMG-03）。
             raise ProtocolError("响应中没有任何成图；纯文本回复不能作为成图输出。")
     elif api_format == "v1/images":
-        data_list = result.get("data") or []
+        if not isinstance(result, dict):
+            raise ProtocolError("Images 响应形态不符合预期（应为 JSON 对象）。")
+        data_list = result.get("data")
+        if not isinstance(data_list, list):
+            raise ProtocolError("Images 响应的 data 字段形态不符合预期（应为数组）。")
         if not data_list:
             raise ProtocolError("Images 响应没有 data 项。")
         image, text = _extract_images_item(data_list[0])
@@ -615,64 +855,57 @@ def parse_generation_response(api_format, status, body):
     return image, text
 
 
-def execute_generation(transport, config, prepared):
+def execute_generation(control, config, prepared):
     """单个生成请求的完整执行：构造 → 发送 → 解析 →（URL 时）隔离下载。
 
-    返回 (image_tensor, response_text)。网络/协议异常按该项失败上抛，不补发。
+    control 为 BatchControl：发送前最后一次取消检查并登记"已发"；返回 (image_tensor,
+    response_text)。网络/协议异常按该项失败上抛，不补发。
     """
     fmt = config["api_format"]
     if fmt == "runninghub-/openapi/v2":
-        return _execute_runninghub(transport, config, prepared)
+        return _execute_runninghub(control, config, prepared)
     url, body = build_generation_request(config, prepared)
     timeout = config["timeout_seconds"]
-    if isinstance(body, dict):  # JSON 协议（Gemini / Chat / RunningHub 创建体）
-        status, raw = post_json(transport, url, config["api_key"], body, timeout)
+    control.cancel_check()
+    if isinstance(body, dict):
+        status, raw = post_json(control, url, config["api_key"], body, timeout)
     elif body[0] == "json":
-        status, raw = post_json(transport, url, config["api_key"], body[1], timeout)
+        status, raw = post_json(control, url, config["api_key"], body[1], timeout)
     else:
         _, fields, files = body
-        status, raw = post_multipart(transport, url, config["api_key"], fields, files, timeout)
+        status, raw = post_multipart(control, url, config["api_key"], fields, files, timeout)
     image, text = parse_generation_response(fmt, status, raw)
-    if image is None:
-        raise ProtocolError("响应中没有任何成图；纯文本回复不能作为成图输出。")
     if isinstance(image, tuple):
-        data = download_image_bytes(transport, image[1])
+        data = download_image_bytes(control, image[1])
         image = decode_image_bytes(data, "下载成图")
     return image, text
 
 
-def _execute_runninghub(transport, config, prepared):
-    """RunningHub 全流程：上传（带图）→ 提交 → 轮询 → 提取 URL → 下载。
+def _execute_runninghub(control, config, prepared):
+    """RunningHub 创建 → 轮询 → 提取 URL → 下载。上传已在准备阶段按位置完成一次。
 
-    上传复用同一组素材（每个引用只上传一次）；任一上传失败即抛错，创建数为零。
+    创建响应缺少 taskId 或状态未知时提示"远端结果未知"，绝不重建任务。
     """
-    if prepared.references:
-        uploaded_urls = []
-        for reference in prepared.references:
-            uploaded_urls.append(
-                runninghub_upload(transport, config, reference.pixels, f"参考图 {reference.index}")
-            )
-        prepared = PreparedRequest(
-            prepared.prompt,
-            tuple(
-                ReferenceImage(reference.index, reference.pixels, remote_url=url)
-                for reference, url in zip(prepared.references, uploaded_urls)
-            ),
-            prepared.image_count,
-        )
     url, payload = build_generation_request(config, prepared)
-    status, raw = post_json(transport, url, config["api_key"], payload, config["timeout_seconds"])
+    control.cancel_check()
+    status, raw = post_json(control, url, config["api_key"], payload, config["timeout_seconds"])
     if status != 200:
-        raise ProtocolError(f"RunningHub 任务创建失败（HTTP {status}）；任务未创建。")
+        raise ProtocolError(f"RunningHub 任务创建失败（HTTP {status}）；任务可能未创建，请勿自动重试。")
     result = _parse_json(raw, "RunningHub 创建")
+    if not isinstance(result, dict):
+        raise ProtocolError("RunningHub 创建响应形态不符合预期；远端结果未知，可能已计费，请勿重复提交。")
     task_id = result.get("taskId") or result.get("task_id") or result.get("id")
-    if not task_id:
-        raise ProtocolError("RunningHub 创建响应缺少 taskId。")
-    if (result.get("status") or "").upper() == "FAILED":
-        raise ProtocolError(f"RunningHub 任务创建即失败：{result.get('errorMessage') or '未知原因'}。")
-    poll = runninghub_poll(transport, config, task_id)
+    if not isinstance(task_id, (str, int)) or isinstance(task_id, bool) or not str(task_id).strip():
+        raise ProtocolError("RunningHub 创建响应缺少 taskId；远端结果未知，可能已计费，请勿重复提交。")
+    if str(result.get("status") or "").upper() == "FAILED":
+        raise ProtocolError("RunningHub 任务创建即失败（服务端报告 FAILED）；可能已计费，不回显远端原因。")
+    poll = runninghub_poll(control, config, str(task_id))
     image_url = runninghub_extract_image_url(poll)
     if not image_url:
-        raise ProtocolError("RunningHub 终态响应中没有图片地址。")
-    data = download_image_bytes(transport, api_http.validate_download_url(image_url))
+        raise ProtocolError("RunningHub 终态响应中没有图片地址；任务可能已计费。")
+    try:
+        safe_url = api_http.validate_download_url(image_url)
+    except ValueError:
+        raise ProtocolError("RunningHub 终态返回的图片地址不合法；已放弃下载。") from None
+    data = download_image_bytes(control, safe_url)
     return decode_image_bytes(data, "RunningHub 成图"), ""

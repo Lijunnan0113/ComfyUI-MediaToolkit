@@ -1,0 +1,368 @@
+"""A 组回归：参数联动、地址拼接与参考图预检（IMG-08、IMG-09）。
+
+每条用例对应 openspec/changes/archive/2026-12-15-fix-api-image-generation-pipeline/acceptance.md 的 A01–A07。
+全部经固定 SDK 归一化入口（run_node）进入真实预检与请求构造，只替换传输。
+"""
+
+import base64
+import io
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+from comfy_api.internal import make_locked_method_func
+from comfy_api.latest import _io
+from mediatoolkit.core import api_protocols as protocols
+from mediatoolkit.core.api_http import validate_base_url
+from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
+from PIL import Image
+
+from .api_pipeline_support import BLUE, GREEN, RED, FakeResponse, RecordingTransport
+
+GPT = {"api_format.request_format": ["GPT Image 2"], "api_format.request_format.quality": ["high"],
+       "api_format.request_format.moderation": ["low"]}
+GENERIC = {"api_format.request_format": ["通用"]}
+BRANCHES = {
+    "gemini": ("v1beta/models", {"api_format.response_modalities": ["IMAGE"], "api_format.thinking_level": ["medium"]}),
+    "images": ("v1/images", GENERIC),
+    "gpt": ("v1/images", GPT),
+    "chat": ("v1/chat/completions", {}),
+    "runninghub": ("runninghub-/openapi/v2", {"api_format.quality": ["high"]}),
+}
+
+
+def png_bytes(color=(9, 9, 9), size=(4, 3)):
+    stream = io.BytesIO()
+    Image.new("RGB", size, color).save(stream, format="PNG")
+    return stream.getvalue()
+
+
+def tensor_from_color(color, size=(4, 3), dtype=torch.float32):
+    array = np.asarray(Image.new("RGB", size, color), dtype=np.float32) / 255.0
+    return torch.from_numpy(array).unsqueeze(0).to(dtype)
+
+
+def gemini_ok(color=RED, size=(4, 3)):
+    b64 = base64.b64encode(png_bytes(color, size)).decode()
+    parts = [{"inlineData": {"mimeType": "image/png", "data": b64}}]
+    return FakeResponse(200, json.dumps({"candidates": [{"content": {"parts": parts}}]}).encode())
+
+
+def images_ok(color=RED):
+    b64 = base64.b64encode(png_bytes(color)).decode()
+    return FakeResponse(200, json.dumps({"data": [{"b64_json": b64}]}).encode())
+
+
+def chat_ok(color=RED):
+    b64 = base64.b64encode(png_bytes(color)).decode()
+    return FakeResponse(200, json.dumps({"choices": [{"message": {"content": [
+        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}}
+    ]}}]}).encode())
+
+
+def three_references():
+    return {"image_1": [tensor_from_color(RED, (6, 9))], "image_2": [tensor_from_color(GREEN, (4, 4))],
+            "image_10": [tensor_from_color(BLUE, (6, 8))]}
+
+
+def run_node(transport, **overrides):
+    """经 SDK 归一化入口执行：只保留当前分支的子字段（宿主不会提交非活动分支控件）。"""
+    protocol = overrides.get("api_format", ["v1beta/models"])[0]
+    values = {
+        "prompt": ["第一行\n第二行"], "api_format": [protocol], "api_key": ["test-key"],
+        "base_url": ["https://api.apiyi.com"], "model": ["gemini-nano-banana-2.1"], "image_count": [1],
+        "aspect_ratio": ["1:1"], "resolution": ["2K"], "timeout_seconds": [360], "google_search": [False],
+    }
+    if protocol == "v1beta/models":
+        values.update({"api_format.response_modalities": ["IMAGE"], "api_format.thinking_level": ["medium"]})
+    elif protocol == "v1/images":
+        values["api_format.request_format"] = ["通用"]
+    elif protocol == "runninghub-/openapi/v2":
+        values["api_format.quality"] = ["high"]
+    images = overrides.pop("images", {})
+    values.update(overrides)
+    values.update({f"images.{key}": value for key, value in images.items()})
+    live = {k: v[0] if v else None for k, v in values.items()}
+    node = GenerateImageByAPI
+    node.VALIDATE_CLASS()
+    _, _, data = _io.get_finalized_class_inputs(node.INPUT_TYPES(), live)
+    inputs = _io.build_nested_inputs(values, data, input_is_list=node.INPUT_IS_LIST)
+    data["hidden_inputs"] = {}
+    clone = node.PREPARE_CLASS_CLONE(data)
+    clone._transport = classmethod(lambda cls: transport)
+    return make_locked_method_func(node, node.FUNCTION, clone)(**inputs)
+
+
+def run_branch(transport, branch, **overrides):
+    protocol, selection = BRANCHES[branch]
+    return run_node(transport, **{"api_format": [protocol], **selection, **overrides})
+
+
+# ── A01：五分支 4:5 ─────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("branch", list(BRANCHES))
+@pytest.mark.parametrize("count", [1, 4])
+def test_a01_ratio_4_5_passes_every_branch_with_three_references(branch, count):
+    transport = RecordingTransport(
+        ("generateContent", gemini_ok()), ("images/generations", images_ok()), ("images/edits", images_ok()),
+        ("chat/completions", chat_ok()), ("image-to-image", FakeResponse(200, {"taskId": "t"})),
+        ("media/upload", FakeResponse(200, {"code": 0, "data": {"download_url": "https://cdn.example/in.png"}})),
+        ("query", FakeResponse(200, {"status": "SUCCESS", "results": [{"url": "https://cdn.example/out.png"}]})),
+        ("cdn.example/out", FakeResponse(200, png_bytes())),
+    )
+    run_branch(transport, branch, aspect_ratio=["4:5"], image_count=[count], images=three_references(),
+               model=["test-model"])
+    assert transport.count("generateContent") + transport.count("images/") + transport.count("chat/completions") + transport.count("image-to-image") == count
+    for body in transport.bodies("generateContent") + transport.bodies("images/") + transport.bodies("chat/completions") + transport.bodies("image-to-image"):
+        assert b"4:5" in body or b"1824x2288" in body
+
+
+def test_a01_gpt_image2_explicit_sizes_for_4_5():
+    sizes = {resolution: protocols.gpt_image2_size_from_ratio("4:5", resolution) for resolution in ("1K", "2K", "4K")}
+    assert sizes["1K"] == "896x1120"
+    budgets = {"1K": 1248 * 1248, "2K": 4194304, "4K": 8294400}
+    for resolution, size in sizes.items():
+        width, height = (int(part) for part in size.split("x"))
+        assert width % 16 == 0 and height % 16 == 0
+        assert max(width, height) <= protocols.GPT_IMAGE2_MAX_EDGE
+        assert width * height <= budgets[resolution]
+        assert abs(width / height - 0.8) / 0.8 < 0.05
+
+
+# ── A02：比例并集、分支一致性与非法值 ─────────────────────────────────
+
+
+def test_a02_schema_ratio_union_matches_capability_table():
+    schema = GenerateImageByAPI.define_schema()
+    by_id = {x.id: x for x in schema.inputs}
+    union = set(by_id["aspect_ratio"].options)
+    expected = set()
+    for capability in protocols.PROTOCOL_CAPABILITIES.values():
+        expected.update(capability["ratios"])
+    assert union == expected
+    metadata = by_id["aspect_ratio"].extra_dict["mediatoolkit"]
+    assert set(metadata["ratios_by_branch"]) == set(protocols.PROTOCOL_CAPABILITIES)
+    for key, capability in protocols.PROTOCOL_CAPABILITIES.items():
+        assert metadata["ratios_by_branch"][key] == list(capability["ratios"])
+
+
+@pytest.mark.parametrize("branch", list(BRANCHES))
+def test_a02_each_branch_accepts_its_ratios_and_rejects_others(branch):
+    protocol, selection = BRANCHES[branch]
+    branch_key = protocols.branch_key(protocol, selection.get("api_format.request_format", ["通用"])[0])
+    allowed = set(protocols.PROTOCOL_CAPABILITIES[branch_key]["ratios"])
+    union = set(GenerateImageByAPI.define_schema().inputs[[x.id for x in GenerateImageByAPI.define_schema().inputs].index("aspect_ratio")].options)
+    transport = RecordingTransport()
+    for ratio in sorted(union - allowed):
+        with pytest.raises(ValueError, match="画面比例"):
+            run_node(transport, api_format=[protocol], **selection, aspect_ratio=[ratio])
+    assert transport.calls == []  # 非法值零上传零生成
+    for ratio in sorted(allowed):
+        try:
+            run_node(transport, api_format=[protocol], **selection, aspect_ratio=[ratio])
+        except ValueError as error:
+            pytest.fail(f"{branch_key} 应接受 {ratio}：{error}")
+        except RuntimeError:
+            pass  # 通过预检后因模拟传输无响应而失败，属预期
+        transport.calls.clear()
+
+
+def test_a02_gemini_extreme_ratios_not_exposed_to_other_branches():
+    schema_ratio = next(x for x in GenerateImageByAPI.define_schema().inputs if x.id == "aspect_ratio")
+    assert "1:8" in schema_ratio.options and "1:3" in schema_ratio.options  # 并集含 Gemini/GPT 专有
+    assert "1:8" not in protocols.PROTOCOL_CAPABILITIES["images"]["ratios"]
+    assert "1:3" not in protocols.PROTOCOL_CAPABILITIES["gemini"]["ratios"]
+
+
+# ── A03：联动元数据与残留值 ───────────────────────────────────────────
+
+
+def test_a03_chat_hides_resolution_and_gemini_search_only_when_enabled():
+    transport = RecordingTransport(("chat/completions", chat_ok()))
+    run_node(transport, api_format=["v1/chat/completions"], aspect_ratio=["1:1"], resolution=["4K"], google_search=[True])
+    (body,) = transport.bodies("chat/completions")
+    assert b"4K" not in body and b"googleSearch" not in body
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    run_node(transport, google_search=[True])
+    (body,) = transport.bodies("generateContent")
+    assert b"googleSearch" in body
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    run_node(transport, google_search=[False])
+    assert b"googleSearch" not in transport.bodies("generateContent")[0]
+
+
+def test_a03_schema_declares_linkage_metadata_for_frontend():
+    schema = GenerateImageByAPI.define_schema()
+    by_id = {x.id: x for x in schema.inputs}
+    linkage = by_id["api_format"].extra_dict["mediatoolkit"]
+    assert linkage["aspect_ratios_key"] == "aspect_ratio"
+    assert linkage["branches"] == protocols.frontend_branches()
+    assert set(linkage["branches"]) == {capability["protocol"] for capability in protocols.PROTOCOL_CAPABILITIES.values()}
+    top_level = {x.id for x in schema.inputs}
+    nested = {"request_format", "quality", "moderation", "response_modalities", "thinking_level"}
+    for formats in linkage["branches"].values():
+        for branch in formats.values():
+            assert set(branch["active_fields"]) <= top_level | nested, branch
+
+
+# ── A04：多行 STRING 与类型边界 ──────────────────────────────────────
+
+
+def test_a04_multiline_prompt_keeps_internal_newline():
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    run_node(transport, prompt=["  第一行\n第二行  "])
+    payload = json.loads(transport.bodies("generateContent")[0])
+    assert payload["contents"][0]["parts"][0]["text"] == "第一行\n第二行"
+
+
+@pytest.mark.parametrize("overrides, match", [
+    ({"prompt": [[]]}, "提示词"),
+    ({"api_format": [[]]}, "接口协议"),
+    ({"api_format": ["v1/images"], "api_format.request_format": ["GPT Image 2"], "api_format.request_format.quality": [[]]}, "质量"),
+    ({"aspect_ratio": ["7:5"]}, "画面比例"),
+])
+def test_a04_invalid_scalar_types_name_the_control(overrides, match):
+    transport = RecordingTransport()
+    with pytest.raises(ValueError, match=match):
+        run_node(transport, **overrides)
+    assert transport.calls == []
+
+
+# ── A05：地址版本与代理前缀 ──────────────────────────────────────────
+
+
+@pytest.mark.parametrize("branch, base, expected_path", [
+    ("images", "https://relay.example/v1/", "/v1/images/generations"),
+    ("images", "https://relay.example", "/v1/images/generations"),
+    ("images", "https://relay.example/proxy/v1", "/proxy/v1/images/generations"),
+    ("chat", "https://relay.example/proxy/v1/", "/proxy/v1/chat/completions"),
+    ("gemini", "https://relay.example/proxy/v1beta/", "/proxy/v1beta/models/m:generateContent"),
+    ("gemini", "https://relay.example", "/v1beta/models/m:generateContent"),
+])
+def test_a05_endpoint_joins_version_once_keeping_proxy_prefix(branch, base, expected_path):
+    transport = RecordingTransport(("generateContent", gemini_ok()), ("images/generations", images_ok()),
+                                   ("chat/completions", chat_ok()))
+    run_branch(transport, branch, base_url=[base], model=["m"])
+    assert transport.calls[0][0] == "https://relay.example" + expected_path
+
+
+def test_a05_images_edits_endpoint_uses_stripped_version():
+    transport = RecordingTransport(("images/edits", images_ok()))
+    run_branch(transport, "images", base_url=["https://relay.example/v1/"], images={"image_1": [tensor_from_color(RED)]})
+    assert transport.calls[0][0] == "https://relay.example/v1/images/edits"
+
+
+@pytest.mark.parametrize("bad", [
+    "https://relay.example/v1/v1/", "https://relay.example/v1beta", "https://relay.example/v1/images/generations",
+    "https://relay.example/v1?x=1", "https://user:pw@relay.example/v1",
+])
+def test_a05_mismatched_or_endpoint_urls_rejected_locally(bad):
+    transport = RecordingTransport()
+    with pytest.raises(ValueError):
+        run_branch(transport, "images", base_url=[bad])
+    assert transport.calls == []
+
+
+def test_a05_path_middle_v1_is_not_a_version():
+    assert validate_base_url("https://relay.example/v1/proxy", "v1/images") == "https://relay.example/v1/proxy"
+
+
+# ── A06：通道与 dtype 预检 ──────────────────────────────────────────
+
+
+def decode_first_inline(body):
+    payload = json.loads(body)
+    part = next(p for p in payload["contents"][0]["parts"] if "inlineData" in p)
+    return Image.open(io.BytesIO(base64.b64decode(part["inlineData"]["data"])))
+
+
+def test_a06_float_dtypes_produce_identical_rgb():
+    pixels = {}
+    for dtype in (torch.float32, torch.float16, torch.bfloat16):
+        transport = RecordingTransport(("generateContent", gemini_ok()))
+        run_node(transport, images={"image_1": [tensor_from_color((12, 200, 34), dtype=dtype)]})
+        pixels[str(dtype)] = np.asarray(decode_first_inline(transport.bodies("generateContent")[0])).copy()
+    assert len({str(value) for value in pixels.values()}) == 1
+    assert tuple(pixels["torch.float32"][0, 0]) == (12, 200, 34)
+
+
+@pytest.mark.parametrize("channels, expected", [(1, (7, 7, 7)), (3, (7, 8, 9)), (4, (7, 8, 9))])
+def test_a06_one_three_four_channels_convert_by_design(channels, expected):
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    frame = torch.zeros(1, 2, 2, channels)
+    for index in range(channels):
+        frame[..., index] = (7 + index) / 255.0
+    run_node(transport, images={"image_1": [frame]})
+    decoded = decode_first_inline(transport.bodies("generateContent")[0])
+    assert tuple(np.asarray(decoded)[0, 0]) == expected
+
+
+@pytest.mark.parametrize("channels", [2, 5])
+def test_a06_invalid_channels_rejected_before_encoding_with_port_and_frame(channels):
+    transport = RecordingTransport()
+    with pytest.raises(ValueError, match=r"参考图端口 2 第 1 张.*通道"):
+        run_node(transport, images={"image_1": [tensor_from_color(RED)], "image_2": [torch.zeros(1, 4, 4, channels)]})
+    assert transport.calls == []
+
+
+def test_a06_non_floating_tensor_rejected_before_pillow():
+    transport = RecordingTransport()
+    with pytest.raises(ValueError, match="浮点"):
+        run_node(transport, images={"image_1": [torch.zeros(1, 4, 4, 3, dtype=torch.uint8)]})
+    assert transport.calls == []
+
+
+# ── A07：混合坏项与上限 ─────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("bad, match", [
+    (torch.zeros(0, 4, 4, 3), "空批次"),
+    (torch.zeros(1, 0, 4, 3), "非空"),
+    (torch.full((1, 2, 2, 3), float("nan")), "有限"),
+    (torch.full((1, 2, 2, 3), 1.5), "范围"),
+])
+def test_a07_mixed_group_with_bad_item_rejects_whole_batch(bad, match):
+    transport = RecordingTransport()
+    with pytest.raises(ValueError, match=match):
+        run_node(transport, images={"image_1": [tensor_from_color(RED)], "image_2": [bad]})
+    assert transport.calls == []
+
+
+def test_a07_fourteen_references_kept_fifteen_rejected_duplicates_kept():
+    red = tensor_from_color(RED)
+    fourteen = {f"image_{i}": [red] for i in range(1, 15)}
+    prepared = protocols.collect_reference_images(fourteen)
+    assert len(prepared) == 14
+    fifteen = {**fourteen, "image_15": [red]}
+    with pytest.raises(ValueError, match="上限"):
+        protocols.collect_reference_images(fifteen)
+    duplicates = protocols.collect_reference_images({"image_1": [red], "image_2": [red]})
+    assert [r.index for r in duplicates] == [1, 2]
+
+
+def test_a07_preparation_does_not_mutate_input_tensor():
+    frame = tensor_from_color(RED).clone()
+    before = frame.clone()
+    protocols.collect_reference_images({"image_1": [frame]})
+    protocols.compress_png(protocols.collect_reference_images({"image_1": [frame]})[0].pixels, "x")
+    assert torch.equal(frame, before)
+
+
+def test_a03_js_linkage_subsets_ratios_and_isolates_instances():
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("需要 Node.js 验证前端联动")
+    payload = {
+        "meta": {x.id: x for x in GenerateImageByAPI.define_schema().inputs}["api_format"].extra_dict["mediatoolkit"],
+        "allRatios": list(protocols.ALL_RATIOS),
+        "gemini": list(protocols.GEMINI_RATIOS),
+    }
+    result = subprocess.run([node, "tests/verify_api_linkage_js.js"], check=True, capture_output=True, text=True,
+                            input=json.dumps(payload), cwd=str(Path(__file__).resolve().parents[2]))
+    assert result.stdout == "ok"

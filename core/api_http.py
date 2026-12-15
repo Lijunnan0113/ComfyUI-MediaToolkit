@@ -75,10 +75,28 @@ def _reject(reason: str):
     raise ValueError(reason)
 
 
-def validate_base_url(base_url, protocol):
-    """校验服务根地址（设计 §2.1）：仅 HTTPS，拒绝用户名/密码/查询串/片段/完整请求地址。
+# 各协议允许出现在 Base URL 末尾的版本段；其他版本段视为错配（IMG-09）。
+_VERSION_SEGMENTS = {
+    "v1beta/models": ("/v1beta",),
+    "v1/images": ("/v1",),
+    "v1/chat/completions": ("/v1",),
+    "runninghub-/openapi/v2": (),
+}
+_FULL_ENDPOINT_MARKERS = (
+    "/v1beta/models/",
+    "/v1/images/generations",
+    "/v1/images/edits",
+    "/v1/chat/completions",
+    "/openapi/",
+)
 
-    Gemini 另接受以 /v1beta 结尾的地址；返回去掉尾斜杠的规范根地址。
+
+def validate_base_url(base_url, protocol):
+    """校验服务根地址（IMG-09）：仅 HTTPS，拒绝用户名/密码/查询串/片段/完整请求地址。
+
+    按完整末尾路径段识别并去掉一次版本：Images/Chat 可带 /v1，Gemini 可带 /v1beta；
+    保留 HTTPS、主机、端口与代理前缀（`/proxy/v1/` → `/proxy`）。路径中间的 v1 字样不是版本。
+    末尾版本与协议错配、重复版本、完整请求端点在本地拒绝。返回不带尾斜杠的根地址。
     """
     if not isinstance(base_url, str):
         _reject("Base URL 必须是文本")
@@ -94,20 +112,21 @@ def validate_base_url(base_url, protocol):
         _reject("Base URL 不允许携带用户名或密码")
     if parsed.query or parsed.fragment:
         _reject("Base URL 不允许携带查询串或片段；请填写服务根地址而非完整请求地址")
-    path = parsed.path.rstrip("/")
-    full_endpoint_markers = (
-        "/v1beta/models/",
-        "/v1/images/generations",
-        "/v1/images/edits",
-        "/v1/chat/completions",
-        "/openapi/",
-    )
-    if protocol == "v1beta/models" and path.endswith("/v1beta"):
-        path = path[: -len("/v1beta")]
-    if any(marker in path for marker in full_endpoint_markers):
+    segments = [segment for segment in parsed.path.split("/") if segment]
+    if any(marker in parsed.path for marker in _FULL_ENDPOINT_MARKERS):
         _reject("Base URL 应为服务根地址，不要填写完整请求地址")
+    allowed_versions = _VERSION_SEGMENTS.get(protocol, ())
+    known_versions = {version for versions in _VERSION_SEGMENTS.values() for version in versions}
+    popped = []
+    while segments and "/" + segments[-1] in known_versions:
+        popped.append("/" + segments.pop())
+    if len(popped) > 1:
+        _reject("Base URL 重复包含版本段；请只填写服务根地址或带一个版本的地址")
+    if popped and popped[0] not in allowed_versions:
+        _reject(f"Base URL 末尾版本与所选协议不匹配（该协议接受 {'、'.join(allowed_versions) or '仅根地址'}）")
     host = parsed.hostname
     _check_public_host(host, "Base URL")
+    path = "/" + "/".join(segments) if segments else ""
     return f"https://{parsed.netloc}{path}"
 
 
@@ -162,11 +181,11 @@ def _check_public_host(host, label):
 
 
 def resolve_api_key(api_key, protocol, base_url):
-    """IMG-06：直填优先；仅 Gemini 协议 + 精确默认地址 + 空 Key 时回退 APIYI_API_KEY。"""
+    """IMG-06：直填优先；仅 Gemini 协议 + 精确默认地址（不带版本段）+ 空 Key 时回退 APIYI_API_KEY。"""
     filled = api_key.strip() if isinstance(api_key, str) else ""
     if filled:
         key = decode_api_key(filled, base_url.strip().rstrip("/"))
-    elif protocol == "v1beta/models" and validate_base_url(base_url, protocol) == DEFAULT_BASE_URL:
+    elif protocol == "v1beta/models" and base_url.strip().rstrip("/") == DEFAULT_BASE_URL:
         key = os.environ.get(ENV_API_KEY, "").strip()
         if not key:
             _reject(f"API Key 未提供：请直填 API Key，或设置环境变量 {ENV_API_KEY}（仅默认 API易地址可用）")
@@ -192,6 +211,10 @@ def _multipart_body(fields, files):
     return b"".join(lines), f"multipart/form-data; boundary={boundary}"
 
 
+class TransportError(RuntimeError):
+    """传输层异常的受控转译：只公开阶段与异常类型，不回显 URL、正文或异常原文（IMG-15）。"""
+
+
 def _post(transport, request, timeout):
     transport.cancel_check()
     try:
@@ -201,7 +224,10 @@ def _post(transport, request, timeout):
         if 400 <= error.code < 600:
             # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
             return error.code, b""
-        raise
+        raise TransportError(f"请求传输失败（HTTP {error.code}）") from None
+    except (TimeoutError, OSError) as error:
+        # 超时与断线都不推断远端已撤销；异常链不保留原始异常文本。
+        raise TransportError(f"请求超时或断线（{type(error).__name__}）；远端结果未知，可能已计费") from None
 
 
 def post_json(transport, url, api_key, payload, timeout):
@@ -237,9 +263,12 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
             content_type = response.headers.get("Content-Type", "")
             data = response.read(DOWNLOAD_MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
-        raise RuntimeError(f"下载成图失败（HTTP {error.code}）；请稍后重试或核对服务商结果链接。") from error
+        # 重定向与 HTTP 错误均不回显 Location 或正文。
+        raise TransportError(f"下载成图失败（HTTP {error.code}）；节点不跟随重定向，请核对服务商结果链接。") from None
+    except (TimeoutError, OSError) as error:
+        raise TransportError(f"下载成图失败（{type(error).__name__}）") from None
     if status != 200:
-        raise RuntimeError(f"下载成图失败（HTTP {status}）；请稍后重试或核对服务商结果链接。")
+        raise TransportError(f"下载成图失败（HTTP {status}）；请稍后重试或核对服务商结果链接。")
     if len(data) > DOWNLOAD_MAX_BYTES:
         raise RuntimeError("下载成图超过本地大小上限，已放弃；请降低分辨率后重试。")
     if data[:6] not in (b"\x89PNG\r\n", b"GIF89a", b"GIF87a") and not (

@@ -201,7 +201,13 @@ def test_api_image_generation_native_contract():
     count_field = by_id["image_count"]
     assert (count_field.min, count_field.max, count_field.default) == (1, 16, 1)
     assert by_id["timeout_seconds"].default == 360
-    assert by_id["aspect_ratio"].options == list(__import__("mediatoolkit.core.api_protocols", fromlist=["GEMINI_RATIOS"]).GEMINI_RATIOS)
+    # IMG-08：Schema 公布全部比例并集，各分支有效子集由同一能力表在预检中限制。
+    protocols = __import__("mediatoolkit.core.api_protocols", fromlist=["ALL_RATIOS"])
+    assert by_id["aspect_ratio"].options == list(protocols.ALL_RATIOS)
+    union = set(protocols.ALL_RATIOS)
+    for key, capability in protocols.PROTOCOL_CAPABILITIES.items():
+        assert set(capability["ratios"]) <= union, key
+    assert set(protocols.GEMINI_RATIOS) < union and "1:3" not in protocols.GEMINI_RATIOS and "1:3" in protocols.GPT_IMAGE2_RATIOS
     assert by_id["api_key"].default == "" and by_id["base_url"].default == "https://api.apiyi.com"
     assert by_id["model"].default == "gemini-nano-banana-2.1"
     combo = by_id["api_format"]

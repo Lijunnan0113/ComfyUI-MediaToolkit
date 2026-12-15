@@ -17,7 +17,7 @@ from ...core import api_protocols as protocols
 from ...core.api_http import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
-    GEMINI_REQUEST_MAX_BYTES,
+    TransportError,
     resolve_api_key,
     validate_base_url,
     validate_model_id,
@@ -60,18 +60,8 @@ def _validate_config(
         _reject(f"单次超时必须在 {TIMEOUT_MIN}～{TIMEOUT_MAX} 秒之间")
     if resolution not in protocols.RESOLUTIONS:
         _reject("分辨率必须从已声明选项中选择")
-    protocol_ratios = {
-        "v1beta/models": protocols.GEMINI_RATIOS,
-        "v1/images": (
-            protocols.GPT_IMAGE2_RATIOS
-            if selection.get("request_format") == "GPT Image 2"
-            else protocols.IMAGES_GENERIC_RATIOS
-        ),
-        "v1/chat/completions": protocols.IMAGES_GENERIC_RATIOS,
-        "runninghub-/openapi/v2": protocols.IMAGES_GENERIC_RATIOS,
-    }[api_format]
-    if aspect_ratio not in protocol_ratios:
-        _reject("画面比例必须从当前协议支持的选项中选择")
+    if aspect_ratio not in protocols.ratios_for(api_format, selection.get("request_format", "通用")):
+        _reject("画面比例必须从当前协议支持的选项中选择；请重新选择画面比例")
     clean_base_url = validate_base_url(base_url, api_format)
     clean_model = validate_model_id(model)
     clean_key = resolve_api_key(api_key, api_format, base_url)
@@ -87,6 +77,94 @@ def _validate_config(
         "google_search": google_search,
         "timeout_seconds": timeout_seconds,
     }
+
+
+class BatchControl:
+    """批次协调者（IMG-11/12）：包装传输，统一检查宿主中断并向全部工作单元广播停止。
+
+    - 第一次宿主中断被原样保存并置位停止信号；之后任何工作单元的网络/等待操作前先看到停止，
+      以受控的"批次已停止"错误退出，不再发起新操作。
+    - `sent(slot)` 只在该编号真正进入生成传输时置位；上传、查询、下载、公钥获取不计入。
+    - 协议层通过本对象的同名方法访问传输（opener/clock/sleeper/cancel_check），因此
+      protocols 无需感知中断类型。
+    """
+
+    def __init__(self, transport):
+        self._transport = transport
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._interrupt = None  # (exception, slot|None)
+        self._sent = set()
+        self._slot_local = threading.local()
+
+    # ── 协议层使用的传输接口 ──────────────────────────────────────
+
+    @property
+    def opener(self):
+        return self._transport.opener
+
+    @property
+    def clock(self):
+        return self._transport.clock
+
+    @property
+    def sleeper(self):
+        return self._transport.sleeper
+
+    def cancel_check(self):
+        self.check_cancel()
+
+    def check_cancel(self):
+        """先看停止信号，再把宿主检查的首次异常记为中断并广播停止。"""
+        try:
+            if self._stop.is_set():
+                raise BatchStopped("批次已停止")
+            self._transport.cancel_check()
+        except Exception as error:  # noqa: BLE001 - 固定 SDK 的 InterruptProcessingException 为 Exception 子类
+            self._record_interrupt(error)
+            raise BatchStopped("批次已停止") from None
+
+    def _record_interrupt(self, error):
+        with self._lock:
+            if self._interrupt is None:
+                self._interrupt = (error, getattr(self._slot_local, "slot", None))
+        self._stop.set()
+        raise BatchStopped("批次已停止") from None
+
+    # ── 工作单元生命周期 ─────────────────────────────────────────
+
+    def enter_slot(self, slot):
+        """标记该编号开始进入生成传输（已发），并绑定线程槽位用于中断归因。"""
+        self.check_cancel()
+        self._slot_local.slot = slot
+        with self._lock:
+            self._sent.add(slot)
+
+    def mark_sent(self, slot):
+        with self._lock:
+            self._sent.add(slot)
+
+    def sent(self, slot):
+        with self._lock:
+            return slot in self._sent
+
+    @property
+    def interrupted(self):
+        return self._interrupt is not None
+
+    def interrupt_error(self):
+        return self._interrupt[0] if self._interrupt else None
+
+    def re_raise_interrupt(self):
+        """中断优先于部分成功：向宿主重新抛出原中断（一次性）。"""
+        if self._interrupt is not None:
+            error, slot = self._interrupt
+            logger.info("API 图像生成被宿主中断（编号 %s 之后停止新请求）。", (slot + 1) if slot is not None else "准备阶段")
+            raise error
+
+
+class BatchStopped(RuntimeError):
+    """停止信号触发后的受控退出；由协调者统一转换为中断传播，不计为单图失败。"""
 
 
 def align_images_to_base(tensors):
@@ -236,6 +314,14 @@ class GenerateImageByAPI(io.ComfyNode):
                         "OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。"
                         "切换协议只显示适用字段，不自动发送请求。"
                     ),
+                    extra_dict={
+                        # 前端联动元数据（IMG-08）：由同一份能力表生成，JS 不维护第二套表。
+                        # 结构：{协议: {request_format: {ratios, active_fields}}}；非 Images 协议只有 "" 键。
+                        "mediatoolkit": {
+                            "aspect_ratios_key": "aspect_ratio",
+                            "branches": protocols.frontend_branches(),
+                        },
+                    },
                 ),
                 io.String.Input(
                     "api_key",
@@ -284,10 +370,21 @@ class GenerateImageByAPI(io.ComfyNode):
                 ),
                 io.Combo.Input(
                     "aspect_ratio",
-                    options=list(protocols.GEMINI_RATIOS),
+                    options=list(protocols.ALL_RATIOS),
                     default="1:1",
                     display_name="画面比例",
-                    tooltip="成图比例；auto 让模型选择。仅约束成图，不裁切或缩放参考图。",
+                    tooltip=(
+                        "成图比例；auto 让模型选择。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，"
+                        "GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。"
+                        "仅约束成图，不裁切或缩放参考图。"
+                    ),
+                    extra_dict={
+                        "mediatoolkit": {
+                            "ratios_by_branch": {
+                                key: list(capability["ratios"]) for key, capability in protocols.PROTOCOL_CAPABILITIES.items()
+                            },
+                        },
+                    },
                 ),
                 io.Combo.Input(
                     "resolution",
@@ -366,28 +463,21 @@ class GenerateImageByAPI(io.ComfyNode):
             resolution, google_search, timeout_seconds,
         )
         validate_parameters(cls, locals())
-        references = protocols.collect_reference_images(images)
-        # Gemini 图片预算（设计 §3.2）：压缩后合计超 6 MB 停止提交。
-        if config["api_format"] == "v1beta/models" and references:
-            encoded = []
-            total = 0
-            for reference in references:
-                data = protocols.compress_png(reference.pixels, f"参考图 {reference.index}")
-                total += len(data)
-                encoded.append(data)
-            if total > GEMINI_REQUEST_MAX_BYTES:
-                _reject(
-                    f"参考图压缩后合计 {total} 字节，超过 Gemini 单请求 6 MB 预算；"
-                    "请减少参考图或降低素材分辨率"
-                )
-            references = tuple(
-                protocols.ReferenceImage(r.index, r.pixels, encoded=data)
-                for r, data in zip(references, encoded)
-            )
-        prepared = protocols.PreparedRequest(config["prompt"], references, config["image_count"])
-
         transport = cls._transport()
-        image_tensors, response_texts, item_statuses = cls._run_concurrent(transport, config, prepared)
+        control = BatchControl(transport)
+        references = protocols.collect_reference_images(images)
+        # IMG-10：整批先校验和备料（编码一次 / RunningHub 逐位置上传一次），成功后才并发创建。
+        # 准备阶段任何失败都是"已发 0、整批未提交"，不降级、不重传。
+        try:
+            control.check_cancel()
+            prepared = protocols.prepare_batch_media(control, config, references)
+            control.check_cancel()
+        except protocols.PreparationError as error:
+            raise ValueError(f"参考图准备失败，已发 0，整批未提交：{error}") from error
+        except BatchStopped:
+            control.re_raise_interrupt()
+            raise
+        image_tensors, response_texts, item_statuses = cls._run_concurrent(control, config, prepared)
         return cls._assemble_outputs(config, image_count, image_tensors, response_texts, item_statuses)
 
     # ── 接缝（测试可覆盖） ────────────────────────────────────────────
@@ -398,11 +488,23 @@ class GenerateImageByAPI(io.ComfyNode):
 
         return default_transport()
 
+    @classmethod
+    def _progress(cls, done, total):
+        """逐项进度：每个编号完成（成功或失败）时更新一次；宿主无进度服务时静默跳过。"""
+        try:
+            from comfy_execution.progress_hook import ProgressHook
+        except ImportError:
+            return
+        try:
+            ProgressHook.get_hook().set_progress(done, total, node_id="MediaToolkit_GenerateImageByAPI")
+        except Exception:  # noqa: BLE001 - 进度只是可观察性，不能影响生成结果
+            logger.debug("进度更新不可用。", exc_info=True)
+
     # ── is_input_list 解包 ────────────────────────────────────────────
 
     @classmethod
     def _protocol_options(cls, field, values):
-        """DynamicCombo 的同名键保存选择值，其余键仅解析当前分支。"""
+        """DynamicCombo 的同名键保存选择值，其余键仅解析当前分支；非活动分支的残留键忽略。"""
         if not isinstance(values, dict):
             _reject(f"{field.display_name}缺少动态选项，请重新选择")
         selected = cls._unwrap_scalar(values.get(field.id), field.display_name, str)
@@ -446,22 +548,32 @@ class GenerateImageByAPI(io.ComfyNode):
     # ── 并发执行（IMG-04：一次启动 N 个请求，不补发） ───────────────────
 
     @classmethod
-    def _run_concurrent(cls, transport, config, prepared):
-        """并发 N 个生成请求，收集 (tensor, text, status) 结果。
+    def _run_concurrent(cls, control, config, prepared):
+        """并发 N 个生成请求，收集 (tensor, text, status) 结果（IMG-04/11/12）。
 
-        线程同时启动全部请求；传输屏障放行前可观察到全部 N 个提交（IMG-04 场景）。
-        每项失败独立记录，不补发、不重试；宿主中断经 cancel_check 传播。
+        线程同时启动全部请求；传输屏障放行前可观察到全部 N 个提交。每项失败独立记录，
+        不补发、不重试。宿主中断只抛一次：由 BatchControl 记录第一个中断并向全部工作单元
+        广播停止信号，最后向宿主重新抛出原中断，不返回部分结果。
         """
         count = config["image_count"]
         results = [None] * count
         errors = [None] * count
         threads = []
+        lock = threading.Lock()
+        completed = 0
 
         def worker(slot):
+            nonlocal completed
             try:
-                results[slot] = protocols.execute_generation(transport, config, prepared)
-            except BaseException as error:  # noqa: BLE001 - 每项失败独立记录，最后统一汇总
+                control.enter_slot(slot)
+                results[slot] = protocols.execute_generation(control, config, prepared)
+            except BaseException as error:  # noqa: BLE001 - 每项失败独立记录，中断由 control 统一处理
                 errors[slot] = error
+            finally:
+                with lock:
+                    completed += 1
+                    done = completed
+                cls._progress(done, count)
 
         for slot in range(count):
             thread = threading.Thread(target=worker, args=(slot,), daemon=True)
@@ -469,8 +581,18 @@ class GenerateImageByAPI(io.ComfyNode):
         for thread in threads:
             thread.start()
         for thread in threads:
-            thread.join()
-        transport.cancel_check()
+            while thread.is_alive():
+                thread.join(timeout=0.1)
+                # 协调者也轮询宿主中断：工作线程可能正阻塞在远端响应上，无法自行检查。
+                try:
+                    control.check_cancel()
+                except BatchStopped:
+                    pass
+                if control.interrupted:
+                    # 不等待其余线程自然结束：停止信号已广播，迟到结果不会触发新操作。
+                    break
+        control.re_raise_interrupt()
+        # 中断后不等待在途线程：它们是 daemon，迟到结果只写入本地槽位，不再触发新操作。
 
         item_statuses = []
         image_tensors = []
@@ -478,7 +600,10 @@ class GenerateImageByAPI(io.ComfyNode):
         for slot in range(count):
             number = slot + 1
             if errors[slot] is not None:
-                item_statuses.append((number, False, _describe_failure(errors[slot])))
+                item_statuses.append((number, False, _describe_failure(errors[slot], control.sent(slot))))
+                continue
+            if results[slot] is None:
+                item_statuses.append((number, False, "未发出：批次已停止"))
                 continue
             tensor, text = results[slot]
             image_tensors.append(tensor)
@@ -492,12 +617,16 @@ class GenerateImageByAPI(io.ComfyNode):
     def _assemble_outputs(cls, config, target_count, image_tensors, response_texts, item_statuses):
         succeeded = [n for n, ok, _ in item_statuses if ok]
         failed = [(n, reason) for n, ok, reason in item_statuses if not ok]
+        sent = sum(1 for n, _, reason in item_statuses if not reason.startswith("未发出"))
         if not succeeded:
             summary = "；".join(f"第 {n} 张：{reason}" for n, reason in failed)
+            billing = "已发的请求可能已计费；" if sent else ""
             raise RuntimeError(
-                f"API 图像生成全部失败：目标 {target_count}，已发 {target_count}，成功 0。{summary}"
+                f"API 图像生成全部失败：目标 {target_count}，已发 {sent}，成功 0。{billing}{summary}"
             )
-        batch, adjusted = align_images_to_base(image_tensors)
+        batch, adjusted_positions = align_images_to_base(image_tensors)
+        # 尺寸调整位置（成功列表内序号）映射回原始编号。
+        adjusted = [succeeded[position - 1] for position in adjusted_positions]
         status_text = _format_status(config, target_count, item_statuses, succeeded, adjusted)
         response_text = _format_responses(response_texts, succeeded)
         return io.NodeOutput(batch, response_text, status_text)
@@ -514,34 +643,46 @@ def _format_responses(texts, numbers):
     return "\n".join(parts)
 
 
-def _describe_failure(error):
-    name = type(error).__name__
-    if isinstance(error, protocols.ProtocolError):
-        return str(error)
-    if isinstance(error, ValueError):
-        return f"请求未发出：{error}"
-    if isinstance(error, TimeoutError) or "timeout" in name.lower():
-        return "请求超时，可能已计费"
+def _describe_failure(error, sent):
+    """按阶段与是否已发转译单项失败（IMG-12/15）：不回显异常原文，只给受控原因。
+
+    ProtocolError 由协议层给出受控阶段说明；其余异常只公开类型名。已发项的失败
+    一律附"远端结果未知，可能已计费"；未发项以"请求未发出"开头供状态统计识别。
+    """
     if isinstance(error, (KeyboardInterrupt, InterruptedError)):
         raise error  # 宿主中断继续向上传播
-    return f"{name}：请求失败，可能已计费"
+    if isinstance(error, BatchStopped):
+        return "未发出：批次已停止"
+    if isinstance(error, (protocols.ProtocolError, TransportError, ValueError, RuntimeError)):
+        reason = str(error)
+    else:
+        reason = type(error).__name__
+    if not sent:
+        return f"请求未发出：{reason}"
+    hint = "远端结果未知，可能已计费"
+    if hint in reason:
+        return reason
+    if isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower():
+        return f"请求超时，{hint}（{reason}）"
+    return f"{reason.rstrip('。；')}；{hint}"
 
 
 def _format_status(config, target_count, item_statuses, succeeded, adjusted):
     failed = [(n, reason) for n, ok, reason in item_statuses if not ok]
+    sent = sum(1 for _, _, reason in item_statuses if not reason.startswith("未发出"))
     lines = [
-        f"目标 {target_count}，已发 {target_count}，成功 {len(succeeded)}，失败 {len(failed)}。",
+        f"目标 {target_count}，已发 {sent}，成功 {len(succeeded)}，失败 {len(failed)}。",
         f"成功编号：{'、'.join(str(n) for n in succeeded)}。",
     ]
     for number, reason in failed:
         lines.append(f"第 {number} 张失败：{reason}")
     if adjusted:
         lines.append(
-            f"第 {'、'.join(str(n) for n in adjusted)} 张尺寸与基准（编号 1 为成功组中最小编号）不同，"
-            "已等比缩放并居中补黑边。"
+            f"尺寸基准为编号 {succeeded[0]}（成功组中最小编号）；第 {'、'.join(str(n) for n in adjusted)} 张"
+            "尺寸不同，已等比缩放并居中补黑边。"
         )
-    if failed:
-        lines.append("失败的请求可能已计费；节点不会自动补发或重试。")
-    if config["google_search"]:
+    if any(not reason.startswith("未发出") for _, reason in failed):
+        lines.append("已发的请求可能已计费；节点不会自动补发或重试。")
+    if config["api_format"] == "v1beta/models" and config["google_search"]:
         lines.append("本次开启 Google 搜索工具，可能产生额外费用。")
     return "\n".join(lines)

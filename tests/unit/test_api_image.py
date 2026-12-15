@@ -61,11 +61,21 @@ def gemini_config(**overrides):
     return config
 
 
+class _NoNetworkControl:
+    """单元测试用控制桩：无取消、无传输。"""
+
+    def check_cancel(self):
+        pass
+
+    cancel_check = check_cancel
+
+
 def prepared_with(images_tensors):
+    """按节点路径备料：collect -> prepare_batch_media（编码一次，Gemini 不上传）。"""
     references = protocols.collect_reference_images(
         {f"image_{i + 1}": [t] for i, t in enumerate(images_tensors)}
     )
-    return protocols.PreparedRequest("prompt", references, 4)
+    return protocols.prepare_batch_media(_NoNetworkControl(), gemini_config(), references)
 
 
 # ── IMG-02：完整有序参考图 ────────────────────────────────────────────
@@ -114,7 +124,7 @@ def test_gemini_request_carries_all_references_in_order():
     url, payload = protocols.build_generation_request(gemini_config(), prepared)
     assert url == f"{DEFAULT_BASE_URL}/v1beta/models/{DEFAULT_MODEL}:generateContent"
     parts = payload["contents"][0]["parts"]
-    assert parts[0]["text"] == "prompt"
+    assert parts[0]["text"].startswith(prepared.prompt)
     images = [p for p in parts if "inlineData" in p]
     assert len(images) == 3  # 不是 1 张，是全部 3 张
     decoded = [Image.open(io.BytesIO(base64.b64decode(p["inlineData"]["data"]))) for p in images]
@@ -215,7 +225,7 @@ def test_chat_request_single_message_text_then_images_in_order():
     content = payload["messages"][0]["content"]
     assert content[0]["type"] == "text"
     assert content[0]["text"].startswith("请生成宽高比为 9:16 的图片")
-    assert "prompt" in content[0]["text"]  # 原提示词保留在比例约束后
+    assert prepared.prompt in content[0]["text"]  # 原提示词保留在比例约束后
     images = [c for c in content if c["type"] == "image_url"]
     assert len(images) == 2
     first = images[0]["image_url"]["url"]
@@ -288,7 +298,7 @@ def test_gemini_parse_corrupted_final_never_falls_back_to_draft():
             }
         ]
     }
-    with pytest.raises(protocols.ProtocolError, match="不是可解码图片"):
+    with pytest.raises(protocols.ProtocolError, match="不是可识别图片"):
         protocols.parse_generation_response("v1beta/models", 200, json.dumps(result).encode())
 
 
@@ -438,15 +448,16 @@ class FakeTransport:
 
 def test_runninghub_upload_extracts_download_url_and_failure_blocks():
     config = gemini_config(api_format="runninghub-/openapi/v2")
+    reference = protocols.ReferenceImage(1, np.asarray(Image.new("RGB", (2, 2), RED)))
     ok = FakeTransport([FakeResponse(200, {"code": 0, "data": {"download_url": "https://cdn.example/a.png"}})])
-    url = protocols.runninghub_upload(ok, config, np.asarray(Image.new("RGB", (2, 2), RED)), "参考图 1")
+    url = protocols.runninghub_upload(ok, config, reference)
     assert url == "https://cdn.example/a.png"
     upload_url, method, body, headers = ok.calls[0]
     assert upload_url.endswith("/openapi/v2/media/upload/binary")
     assert b"PNG" in body  # multipart 内是 PNG 字节
     failed = FakeTransport([FakeResponse(200, {"code": 1, "message": "quota"})])
     with pytest.raises(protocols.ProtocolError, match="上传被拒绝.*未创建任何生成任务"):
-        protocols.runninghub_upload(failed, config, np.asarray(Image.new("RGB", (2, 2), RED)), "参考图 1")
+        protocols.runninghub_upload(failed, config, reference)
 
 
 def test_runninghub_poll_budget_and_failed_terminal():
