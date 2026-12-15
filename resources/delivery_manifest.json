@@ -832,6 +832,18 @@
     "sha256": "fc4a96c800fbcd3891e8f866c45bb4f68d28ba114a71707170e35146e36fd3f8"
   },
   {
+    "path": "openspec/changes/fix-api-image-runtime-boundaries/proposal.md",
+    "sha256": "1a3f8187e0849b8836fb041fbec92cf54e1906d7c3d73d43a7515d262f530024"
+  },
+  {
+    "path": "openspec/changes/fix-api-image-runtime-boundaries/specs/api-image-generation/spec.md",
+    "sha256": "45157cc9d88cce23cd44e5aa549484abb09dddd08c98228a961ccf6bf59eb165"
+  },
+  {
+    "path": "openspec/changes/fix-api-image-runtime-boundaries/tasks.md",
+    "sha256": "664a3b43a30ee8fbc95de7efa1c9b359ce5e1b639b70f84209d66332b69efc14"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
