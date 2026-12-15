@@ -8,7 +8,8 @@
 - `BatchControl.check_cancel` 捕获 `BaseException`（`KeyboardInterrupt`/`SystemExit` 原样传播），首次捕获即记录 `(error, slot)`、置停止标志并抛 `BatchStopped`。停止标志是唯一的后续判断依据，不再重复调用宿主检查函数。
 - 协调线程：`_run_concurrent` 的 join 轮询中检查停止标志与宿主中断；任一线程触发即中断全部等待，不逐线程 0.1 s 累加（改为按批次截止时间等待）。
 - 迟到结果：工作线程在拿到响应后、解析/下载前再次检查停止标志；`execute_generation` 的解析与下载前调用 `control.cancel_check()`。
-- 上传等待：`prepare_batch_media` 在每次编码后与上传前检查取消；阻塞在系统网络栈的请求按超时结束（文档化边界，不伪造可中断）。
+- 上传等待：`prepare_batch_media` 在每次上传前检查取消；上传在工作线程执行，协调者以 50 ms 轮询停止信号（`_run_stoppable`），停止即退出等待并传播中断；已交给系统网络栈的请求按其超时结束（文档化边界，不伪造可中断）。
+- 进度节点 ID：工作线程不继承 contextvars，协调线程先从 `get_executing_context()` 取 `node_id`，再传入每次 `_progress`。
 
 ## R2 · 前端（P1-2）
 
@@ -20,7 +21,7 @@
 
 ## R3 · 诊断（P1-3）
 
-- `_describe_failure` 只对 `ProtocolError`、`TransportError`、本节点构造的 `ValueError`（预检）拼接文本；其余一律 `type(error).__name__`。
+- `_describe_failure` 只对 `ProtocolError`、`TransportError`、本节点构造的 `ValueError`（预检）拼接文本；其余一律 `type(error).__name__`。`api_http._post` 按 kind（generation/upload/query）给阶段标签与费用提示，任意 opener 异常转译为 `TransportError(<类型名>) from None`；`PreparationError` 转译同样 `from None`。
 - `validate_download_url` 的 `ValueError` 原文不进入 `ProtocolError` 消息，改为固定受控原因。
 - `_parse_json` 后对顶层类型校验：非 dict → "响应形态不符合预期"。
 
