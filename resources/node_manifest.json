@@ -349,7 +349,7 @@
     "new_id": "MediaToolkit_LoadPSD",
     "class": "LoadPSD",
     "module": "nodes.psd.load_psd",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "legacy_source": "haigc_psd.py",
     "input_id_map": {
       "PSD文件路径": "psd_path",
       "目录路径": "directory",
@@ -362,7 +362,7 @@
     "new_id": "MediaToolkit_BuildPSDLayers",
     "class": "BuildPSDLayers",
     "module": "nodes.psd.build_psd_layers",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "legacy_source": "haigc_psd.py",
     "input_id_map": {
       "图像": "image",
       "每批合成方式": "batch_mode",
@@ -380,7 +380,7 @@
     "new_id": "MediaToolkit_FilterPSDLayers",
     "class": "FilterPSDLayers",
     "module": "nodes.psd.filter_psd_layers",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_layer_filter.py",
+    "legacy_source": "haigc_layer_filter.py",
     "input_id_map": {
       "图层图像": "image",
       "选择索引": "select_indices",
@@ -397,7 +397,7 @@
     "new_id": "MediaToolkit_IteratePSDLayers",
     "class": "IteratePSDLayers",
     "module": "nodes.psd.iterate_psd_layers",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "legacy_source": "haigc_psd.py",
     "input_id_map": {
       "图层图像": "image",
       "图层信息": "layer_info"
@@ -408,7 +408,7 @@
     "new_id": "MediaToolkit_ConnectPSDImages",
     "class": "ConnectPSDImages",
     "module": "nodes.psd.psd_image_sequence",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "legacy_source": "haigc_psd.py",
     "input_id_map": {
       "图像": "image",
       "图层名": "layer_name",
@@ -420,7 +420,7 @@
     "new_id": "MediaToolkit_PSDBackground",
     "class": "PSDBackground",
     "module": "nodes.psd.psd_background",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "legacy_source": "haigc_psd.py",
     "input_id_map": {
       "颜色": "color",
       "不透明度": "opacity",
@@ -434,7 +434,7 @@
     "new_id": "MediaToolkit_CombinePSDUnits",
     "class": "CombinePSDUnits",
     "module": "nodes.psd.combine_psd_units",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "legacy_source": "haigc_psd.py",
     "input_id_map": {
       "图层数据": "layers",
       "排版方式": "layout_mode",
@@ -447,7 +447,7 @@
     "new_id": "MediaToolkit_SavePSD",
     "class": "SavePSD",
     "module": "nodes.psd.save_psd",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/haigc_psd.py",
+    "legacy_source": "haigc_psd.py",
     "input_id_map": {
       "文件名前缀": "filename_prefix",
       "图像": "image",
@@ -461,7 +461,7 @@
     "new_id": "MediaToolkit_PromptBatchQueue",
     "class": "PromptBatchQueue",
     "module": "nodes.workflow.prompt_batch_queue",
-    "legacy_source": "/home/lijunnan0113/Program/Comfyui-HAIGC-PSD/advanced_features.py",
+    "legacy_source": "advanced_features.py",
     "input_id_map": {
       "提示词文本": "prompt_text",
       "分割方式": "split_mode",
