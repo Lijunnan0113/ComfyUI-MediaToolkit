@@ -1,0 +1,44 @@
+sdk+combo callback undefined ratio 4:5
+stub-meta+combo callback function ratio undefined
+stub-meta+array callback function ratio 4:5
+invalid ratio after refresh auto
+one-shot worker interrupt: 目标 2，已发 2，成功 1，失败 1。
+成功编号：2。
+第 1 张失败：请求未发出：InterruptProcessingException
+已发的请求可能已计费；节点不会自动补发或重试。 actual calls 1
+mixed list with zero batch
+output: 目标 1，已发 1，成功 1，失败 0。
+成功编号：1。
+opener count 1
+RH upload timeout
+TransportError 请求超时或断线（TimeoutError）；远端结果未知，可能已计费
+opener count 1
+transport ValueError
+RuntimeError API 图像生成全部失败：目标 1，已发 1，成功 0。已发的请求可能已计费；第 1 张：MOCK-SENSITIVE-MARKER；远端结果未知，可能已计费
+opener count 1
+pre-transport failure via injected construction failure
+RuntimeError API 图像生成全部失败：目标 1，已发 1，成功 0。已发的请求可能已计费；第 1 张：local construction failed；远端结果未知，可能已计费
+opener count 0
+progress
+output: 目标 2，已发 2，成功 2，失败 0。
+成功编号：1、2。
+opener count 2
+SDK progress events 0
+mixed chat images ('', ['https://cdn.example/second.png', 'https://cdn.example/first.png'])
+oversize image
+['convert', 'pixel rejection']
+blocked RH upload
+alive after 350 ms before release: True
+after release ['InterruptProcessingException']
+one-shot coordinator interrupt and late image download
+coordinator interrupted, calls so far 1
+download after cancellation True calls 2
+upload bad JSON top-level
+AttributeError 'list' object has no attribute 'get'
+opener count 1
+raw response diagnostics
+RuntimeError API 图像生成全部失败：目标 1，已发 1，成功 0。已发的请求可能已计费；第 1 张：Images 响应的结果图片地址不合法：'MOCK-SENSITIVE-MARKER' does not appear to be an IPv4 or IPv6 address；远端结果未知，可能已计费
+opener count 1
+bare chat link whose query contains an image name
+('', ['https://cdn.example/help?example=demo.png'])
+input 0.5 quantized to [128, 128, 128]
