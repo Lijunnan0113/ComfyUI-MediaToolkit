@@ -604,6 +604,26 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
+    "path": "openspec/changes/add-api-image-generation/design.md",
+    "sha256": "e9be3d597ffa8230516e93d390f5d996e07685d1348911a262a12f0ac0bb6844"
+  },
+  {
+    "path": "openspec/changes/add-api-image-generation/proposal.md",
+    "sha256": "64dce5c0902a4986b8be980685693d6bd113fe8305a38e2d0b8518dd0fd9fbba"
+  },
+  {
+    "path": "openspec/changes/add-api-image-generation/specs/api-image-generation/spec.md",
+    "sha256": "35335dd69a54ec2ee281cb7b7fcd29ab8158f26dec9320ce290d48b945dee9ad"
+  },
+  {
+    "path": "openspec/changes/add-api-image-generation/specs/node-package/spec.md",
+    "sha256": "e7624adeb0e6a783a92cf9c1d58293b20408fde6a894dd304fd5205bc82ec408"
+  },
+  {
+    "path": "openspec/changes/add-api-image-generation/tasks.md",
+    "sha256": "dba7cc55c92cad3965a6c7e87fad1052f094347eb5b420fc8ad76f53f9a50912"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
