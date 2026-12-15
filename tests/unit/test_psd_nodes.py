@@ -244,7 +244,7 @@ def test_prompt_batch_queue_empty_sentinel():
 
 
 def test_save_psd_output_path_custom_directory(tmp_path, monkeypatch):
-    """非空 output_path：绕过 output 目录，目录自动创建，PSD+PNG 落在指定路径。"""
+    """非空 output_path：绕过 output 目录，目录自动创建，仅 PSD 落在指定路径，不生成 PNG 预览。"""
     import sys
 
     sys.path.insert(0, "tests")
@@ -261,7 +261,27 @@ def test_save_psd_output_path_custom_directory(tmp_path, monkeypatch):
     layers = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
     SavePSD.execute("路径测试", None, None, [layers], None, str(target))
     files = sorted(p.name for p in target.iterdir())
-    assert any(f.endswith(".psd") for f in files) and any(f.endswith(".png") for f in files)
+    assert any(f.endswith(".psd") for f in files) and not any(f.endswith(".png") for f in files)
+
+
+def test_save_psd_output_path_batched_custom_directory_no_preview(tmp_path, monkeypatch):
+    """多批次 + 自定义路径：每批仅写 PSD，不生成 PNG 预览。"""
+    import sys
+
+    sys.path.insert(0, "tests")
+
+    import folder_paths
+    import sdk_harness  # noqa: F401
+    from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+    from mediatoolkit.nodes.psd.save_psd import SavePSD
+
+    target = tmp_path / "批次目录"
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(tmp_path / "unused_output"))
+    image = [torch.zeros((2, 4, 4, 3))]
+    layers = BuildPSDLayers.execute(image, "单个单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
+    SavePSD.execute("批次路径", None, None, [layers], None, str(target))
+    files = sorted(p.name for p in target.iterdir())
+    assert len([f for f in files if f.endswith(".psd")]) == 2 and not any(f.endswith(".png") for f in files)
 
 
 def test_save_psd_output_path_date_variable(tmp_path, monkeypatch):
@@ -307,7 +327,8 @@ def test_save_psd_output_path_empty_keeps_host_output(tmp_path, monkeypatch):
     image = [torch.zeros((1, 4, 4, 3))]
     layers = BuildPSDLayers.execute(image, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
     SavePSD.execute("宿主输出", None, None, [layers], None, "")
-    assert host_output.is_dir() and any(host_output.iterdir())
+    files = sorted(p.name for p in host_output.iterdir())
+    assert any(f.endswith(".psd") for f in files) and any(f.endswith(".png") for f in files)
 
 
 def test_save_psd_output_path_uncreatable_fails(tmp_path, monkeypatch):

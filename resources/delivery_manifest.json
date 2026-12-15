@@ -249,7 +249,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_SavePSD.md",
-    "sha256": "6eee7670f4cf553d8561cc362fab4adf4145d6b9076d07766b367638f9b4b38c"
+    "sha256": "5c4f3f99a47051f90247a236f57bafbfc4b8555be0e8798a7069eb4528b5bafc"
   },
   {
     "path": "docs/nodes/MediaToolkit_SelectImageByBoolean.md",
@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "398fcd184e2fbdb14bfacb7986d13b07ecf71e8b1b15e8c053633474a58929ec"
+    "sha256": "8c3a370eb0f2869481f34dd1cd0091f9d29e8105e1ff6cf49e886de4d6008106"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -517,7 +517,7 @@
   },
   {
     "path": "nodes/psd/save_psd.py",
-    "sha256": "0bd521ec870ecaa881cbf7d66bf58a4a64d4bf11c381ef74340fcf928d1b23d1"
+    "sha256": "c98a82ed676864e8404fc7c7d541033805d67cdc2e4efff366567c66932617d8"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -624,18 +624,6 @@
     "sha256": "4cbd397d1778815c6990d26484598f6e646a06e52b5b66cd1606e2507c80260c"
   },
   {
-    "path": "openspec/changes/2026-12-13-savepsd-output-path/proposal.md",
-    "sha256": "9e50cf56263d808def66034bd730e9024cd3613cfd395174c555b36f933ced47"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-savepsd-output-path/specs/node-package/spec.md",
-    "sha256": "023977e1f5042c82bc2b31e4a4bf8851144ae1c096434f9f79d2203bdebc1353"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-savepsd-output-path/tasks.md",
-    "sha256": "3ad28131ad9508956561633f92a1b9dc3551c8235f373aca4cb419548b359ae0"
-  },
-  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
@@ -696,6 +684,18 @@
     "sha256": "1d22365b01bcff73ec6459a94955d446caff51ddca57ce350db49829e966c118"
   },
   {
+    "path": "openspec/changes/archive/2026-12-13-savepsd-output-path/proposal.md",
+    "sha256": "9e50cf56263d808def66034bd730e9024cd3613cfd395174c555b36f933ced47"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-savepsd-output-path/specs/node-package/spec.md",
+    "sha256": "023977e1f5042c82bc2b31e4a4bf8851144ae1c096434f9f79d2203bdebc1353"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-savepsd-output-path/tasks.md",
+    "sha256": "3e567ea95f19031183f7633a8ce2ec5d26e8d00a8241a0f555eda46bae8bbfc5"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-13-test-audit-fixes/proposal.md",
     "sha256": "b33a40f0daecf1b6acc4ef9c5966caafd95169f13064365696092a984ba777d5"
   },
@@ -728,6 +728,18 @@
     "sha256": "f1d4503ca5f63a48c2044423e24d63631dc279fe4e98452353826bbdbdd90839"
   },
   {
+    "path": "openspec/changes/archive/2026-12-14-savepsd-no-preview-on-custom-path/proposal.md",
+    "sha256": "6e8929f688a3ef29d2dd20b9811e84694396a24c5b9fff6a3f5492d15c20b8e4"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-14-savepsd-no-preview-on-custom-path/specs/node-package/spec.md",
+    "sha256": "91bd3ff91eb077b194211edec6c0cc9dcc72498077be907685b5c3bf0a28c814"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-14-savepsd-no-preview-on-custom-path/tasks.md",
+    "sha256": "dc977772caa175b7781654834b5065841618bb73ba4e5c8e8f38d48b0a597ca2"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "cbbb7894e7c5813ce655108f62c7364828c972b29f72f92643918fcd91430a2c"
   },
@@ -745,7 +757,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "b34c6f441db7a3e36b4152f01495646cde5eb43ecd0e46923466a1fc814ad8d5"
+    "sha256": "44d87cc70679c78bc761218352ba9c6a34f7e6012251bae9793349ae73a546f4"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",
@@ -777,7 +789,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "ef3e28b6dbf1b3f267d65b44bb840e7dee225f063f631177eb61495459ec234b"
+    "sha256": "481512ba89ee6ffdddd8117a531c9b5ec122d2e1106cc5aa1ac4e6fe81183c9c"
   },
   {
     "path": "tools/convert_workflow.py",

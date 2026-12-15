@@ -194,6 +194,7 @@ def _save_single(psd_write_context):
     layer_data = psd_write_context["layer_data"]
     bg_config = psd_write_context["bg_config"]
     output_dir = psd_write_context["output_dir"]
+    save_preview = psd_write_context["save_preview"]
 
     layers_to_process = _dedupe_layers(layer_data) if layer_data is not None else []
 
@@ -345,15 +346,16 @@ def _save_single(psd_write_context):
     with open(file_path, "wb") as f:
         psd.write(f)
 
-    preview_np = render_preview(layers_to_process, bg_config, bg_tensor, canvas_width, canvas_height, min_x, min_y)
-    preview_filename = f"{filename}_{counter:05}_.png"
-    save_preview_png(preview_np, full_output_folder, preview_filename)
+    images = []
+    if save_preview:
+        preview_np = render_preview(layers_to_process, bg_config, bg_tensor, canvas_width, canvas_height, min_x, min_y)
+        preview_filename = f"{filename}_{counter:05}_.png"
+        save_preview_png(preview_np, full_output_folder, preview_filename)
+        images.append({"filename": preview_filename, "subfolder": subfolder, "type": "output"})
+    images.append({"filename": file_name, "subfolder": subfolder, "type": "output"})
 
     return {
-        "images": [
-            {"filename": preview_filename, "subfolder": subfolder, "type": "output"},
-            {"filename": file_name, "subfolder": subfolder, "type": "output"},
-        ],
+        "images": images,
         "psd_filename": [file_name],
         "subfolder": [subfolder],
     }
@@ -393,7 +395,7 @@ def _build_psd_object(output_layers, canvas_width, canvas_height):
         raise
 
 
-def _execute_batched(prefix, image, mask, layer_data, bg_config, output_dir):
+def _execute_batched(prefix, image, mask, layer_data, bg_config, output_dir, save_preview):
     """批次哨兵：逐批递归保存（旧 1511-1565 规则）。"""
     batches = layer_data.get(LAYER_BATCHES_KEY) or []
     merged_ui = {"images": [], "psd_filename": [], "subfolder": []}
@@ -435,6 +437,7 @@ def _execute_batched(prefix, image, mask, layer_data, bg_config, output_dir):
                 "layer_data": batch_layers,
                 "bg_config": bg_config,
                 "output_dir": output_dir,
+                "save_preview": save_preview,
             }
         )
         merged_ui["images"].extend(ui.get("images", []) or [])
@@ -450,7 +453,7 @@ class SavePSD(io.ComfyNode):
             node_id="MediaToolkit_SavePSD",
             display_name="保存PSD文件",
             category="MediaToolkit/PSD",
-            description="把图像/遮罩/图层数据组装为PSD并保存到输出目录，同时生成PNG预览；执行完成后可经前端按钮下载。图层数据按uid去重、按batch_index分组为「批次 N」组；背景配置决定背景与画布尺寸。已登记缺陷（多来源输入静默取首项等）按旧行为冻结。实际PSD文件兼容性与下载按钮待用户宿主验证。",
+            description="把图像/遮罩/图层数据组装为PSD并保存到输出目录，同时生成PNG预览；执行完成后可经前端按钮下载。填写输出路径时不生成PNG预览，仅写PSD。图层数据按uid去重、按batch_index分组为「批次 N」组；背景配置决定背景与画布尺寸。已登记缺陷（多来源输入静默取首项等）按旧行为冻结。实际PSD文件兼容性与下载按钮待用户宿主验证。",
             is_output_node=True,
             is_input_list=True,
             inputs=[
@@ -489,7 +492,7 @@ class SavePSD(io.ComfyNode):
                     display_name="输出路径",
                     default="",
                     optional=True,
-                    tooltip="自定义输出目录：支持 Windows 盘符（如 D:\\PSD输出）、共享盘（如 \\\\NAS\\share\\psd）与挂载点；留空=保存到 ComfyUI output 目录。目录不存在时自动创建；支持 %date（YYYY-MM-DD）与 %time（HH-MM-SS）变量。注意：自定义路径下前端下载按钮不可用，请直接到该目录取文件；路径由使用者自担（与加载PSD文件的任意路径读取对称）。",
+                    tooltip="自定义输出目录：支持 Windows 盘符（如 D:\\PSD输出）、共享盘（如 \\\\NAS\\share\\psd）与挂载点；留空=保存到 ComfyUI output 目录。目录不存在时自动创建；支持 %date（YYYY-MM-DD）与 %time（HH-MM-SS）变量。填写后不生成PNG预览，仅写PSD。注意：自定义路径下前端下载按钮不可用，请直接到该目录取文件；路径由使用者自担（与加载PSD文件的任意路径读取对称）。",
                 ),
             ],
             outputs=[],
@@ -533,8 +536,10 @@ class SavePSD(io.ComfyNode):
 
             target_dir = folder_paths.get_output_directory()
 
+        # 自定义路径不生成 PNG 预览（2026-12-14 用户决定：大预览 PNG 累积致前端卡顿）。
+        save_preview = not output_path_val
         if isinstance(layers_val, dict) and LAYER_BATCHES_KEY in layers_val:
-            ui = _execute_batched(prefix, image_val, mask_val, layers_val, bg_val, target_dir)
+            ui = _execute_batched(prefix, image_val, mask_val, layers_val, bg_val, target_dir, save_preview)
         else:
             ui = _save_single(
                 {
@@ -544,6 +549,7 @@ class SavePSD(io.ComfyNode):
                     "layer_data": layers_val,
                     "bg_config": bg_val,
                     "output_dir": target_dir,
+                    "save_preview": save_preview,
                 }
             )
 
