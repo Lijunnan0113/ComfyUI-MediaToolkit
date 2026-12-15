@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "2a65f2e888dc8695465791f3521dfc7de3c22025c54d6c79e1299bec408ac8a1"
+    "sha256": "9e1ab61d81611cd1c4f7b84c205bfe13f8d7b874124edb2484bca51da1dd80d5"
   },
   {
     "path": "__init__.py",
@@ -81,7 +81,7 @@
   },
   {
     "path": "docs/H3视频节点重设计.md",
-    "sha256": "86f0de2db771592fcc37ba52cf04eda5bc6862665455dd5a4ce46d0f9b75872e"
+    "sha256": "eb82fee758562268257a6bb1866a98ca4f56ec185d59f4ff1fa1c48d50c56013"
   },
   {
     "path": "docs/nodes/MediaToolkit_AlignImagesByFeatures.md",
@@ -321,7 +321,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "2db7d1da84e82e69aebd476e80ecb3c5a5ed2f5b82b5e6eb4b1cfaaaf7c22164"
+    "sha256": "18377a2e69783756dab115d5c8d67e0213ff0354624ffbb25c8fb3c8aee8a230"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "8c3a370eb0f2869481f34dd1cd0091f9d29e8105e1ff6cf49e886de4d6008106"
+    "sha256": "9436908d2e8a76fc98fa672ff762a80b45bb4ca9278e68cc4b8107bd8ad46d05"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
