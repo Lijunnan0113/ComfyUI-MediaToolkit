@@ -3297,6 +3297,128 @@
         "display_name": "接口协议",
         "optional": false,
         "tooltip": "按所选协议构造请求与解析响应：Gemini 原生（默认 API易路径）、OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。切换协议只显示适用字段，不自动发送请求。",
+        "mediatoolkit": {
+          "aspect_ratios_key": "aspect_ratio",
+          "branches": {
+            "v1beta/models": {
+              "": {
+                "ratios": [
+                  "auto",
+                  "1:1",
+                  "2:3",
+                  "3:2",
+                  "3:4",
+                  "4:3",
+                  "4:5",
+                  "5:4",
+                  "9:16",
+                  "16:9",
+                  "21:9",
+                  "1:4",
+                  "4:1",
+                  "1:8",
+                  "8:1"
+                ],
+                "active_fields": [
+                  "aspect_ratio",
+                  "resolution",
+                  "google_search",
+                  "response_modalities",
+                  "thinking_level"
+                ]
+              }
+            },
+            "v1/images": {
+              "通用": {
+                "ratios": [
+                  "auto",
+                  "1:1",
+                  "2:3",
+                  "3:2",
+                  "4:3",
+                  "3:4",
+                  "4:5",
+                  "9:16",
+                  "16:9",
+                  "9:21",
+                  "21:9"
+                ],
+                "active_fields": [
+                  "aspect_ratio",
+                  "resolution",
+                  "request_format"
+                ]
+              },
+              "GPT Image 2": {
+                "ratios": [
+                  "auto",
+                  "1:1",
+                  "2:3",
+                  "3:2",
+                  "4:3",
+                  "3:4",
+                  "4:5",
+                  "9:16",
+                  "16:9",
+                  "9:21",
+                  "21:9",
+                  "1:3",
+                  "3:1"
+                ],
+                "active_fields": [
+                  "aspect_ratio",
+                  "resolution",
+                  "request_format",
+                  "quality",
+                  "moderation"
+                ]
+              }
+            },
+            "v1/chat/completions": {
+              "": {
+                "ratios": [
+                  "auto",
+                  "1:1",
+                  "2:3",
+                  "3:2",
+                  "4:3",
+                  "3:4",
+                  "4:5",
+                  "9:16",
+                  "16:9",
+                  "9:21",
+                  "21:9"
+                ],
+                "active_fields": [
+                  "aspect_ratio",
+                  "request_format"
+                ]
+              }
+            },
+            "runninghub-/openapi/v2": {
+              "": {
+                "ratios": [
+                  "auto",
+                  "1:1",
+                  "2:3",
+                  "3:2",
+                  "4:3",
+                  "3:4",
+                  "4:5",
+                  "9:16",
+                  "16:9",
+                  "9:21",
+                  "21:9"
+                ],
+                "active_fields": [
+                  "aspect_ratio",
+                  "resolution",
+                  "quality"
+                ]
+              }
+            }
+          }
+        },
         "options": [
           {
             "key": "v1beta/models",
@@ -3460,7 +3582,82 @@
       {
         "display_name": "画面比例",
         "optional": false,
-        "tooltip": "成图比例；auto 让模型选择。仅约束成图，不裁切或缩放参考图。",
+        "tooltip": "成图比例；auto 让模型选择。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。仅约束成图，不裁切或缩放参考图。",
+        "mediatoolkit": {
+          "ratios_by_branch": {
+            "gemini": [
+              "auto",
+              "1:1",
+              "2:3",
+              "3:2",
+              "3:4",
+              "4:3",
+              "4:5",
+              "5:4",
+              "9:16",
+              "16:9",
+              "21:9",
+              "1:4",
+              "4:1",
+              "1:8",
+              "8:1"
+            ],
+            "images": [
+              "auto",
+              "1:1",
+              "2:3",
+              "3:2",
+              "4:3",
+              "3:4",
+              "4:5",
+              "9:16",
+              "16:9",
+              "9:21",
+              "21:9"
+            ],
+            "gpt": [
+              "auto",
+              "1:1",
+              "2:3",
+              "3:2",
+              "4:3",
+              "3:4",
+              "4:5",
+              "9:16",
+              "16:9",
+              "9:21",
+              "21:9",
+              "1:3",
+              "3:1"
+            ],
+            "chat": [
+              "auto",
+              "1:1",
+              "2:3",
+              "3:2",
+              "4:3",
+              "3:4",
+              "4:5",
+              "9:16",
+              "16:9",
+              "9:21",
+              "21:9"
+            ],
+            "runninghub": [
+              "auto",
+              "1:1",
+              "2:3",
+              "3:2",
+              "4:3",
+              "3:4",
+              "4:5",
+              "9:16",
+              "16:9",
+              "9:21",
+              "21:9"
+            ]
+          }
+        },
         "default": "1:1",
         "multiselect": false,
         "options": [
@@ -3478,7 +3675,10 @@
           "1:4",
           "4:1",
           "1:8",
-          "8:1"
+          "8:1",
+          "9:21",
+          "1:3",
+          "3:1"
         ],
         "id": "aspect_ratio",
         "io_type": "COMBO"
