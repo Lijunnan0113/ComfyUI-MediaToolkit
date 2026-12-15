@@ -1,0 +1,31 @@
+# API 图像生成
+
+`MediaToolkit_GenerateImageByAPI` · MediaToolkit/图像
+
+在一个节点中直填中转地址、密钥与模型，用一组参考图并发生成多张候选图。生成张数同时决定并发请求数量（1～16），每个请求都携带完整的参考图组与相同提示词。参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。直接填入的 Key 会随工作流或图片元数据保存：分享前请移除密钥并检查图片元数据。默认 API易 Gemini 配置留空 Key 时可使用环境变量 APIYI_API_KEY。节点不跟随 HTTP 重定向，下载成图不发送鉴权头。失败的请求可能已计费；断线时远端可能已计费。线上效果与真实服务行为待用户手动验收。
+
+以下说明由原生 Schema 生成。
+
+## 输入
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| images | COMFY_AUTOGROW_V3 | — | 可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；合计上限 14 张，保留重复引用与各自比例。留空即为文生图。 |
+| prompt | STRING |  | 必填；图 1、图 2 按展开后的次序理解。去除首尾空白后不能为空。 |
+| api_format | COMFY_DYNAMICCOMBO_V3 | — | 按所选协议构造请求与解析响应：Gemini 原生（默认 API易路径）、OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。切换协议只显示适用字段，不自动发送请求。 |
+| api_key | STRING |  | 直填原始密钥（无需 Bearer 前缀）；直填值可能随工作流或图片元数据保存，分享前移除密钥并检查图片元数据。仅默认 API易地址 + Gemini 协议 + 本栏留空时回退环境变量 APIYI_API_KEY；自定义地址不继承环境密钥。 |
+| base_url | STRING | https://api.apiyi.com | 服务根地址，仅 HTTPS，允许末尾斜杠；Gemini 另接受以 /v1beta 结尾的地址。拒绝查询串、片段、凭据与完整请求地址。默认 API易：https://api.apiyi.com |
+| model | STRING | gemini-nano-banana-2.1 | 服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。 |
+| image_count | INT | 1 | 本次希望得到的成图总数（1～16），同时决定并发请求数量：选 N 张即同时发起 N 个生成请求，每个请求都带齐全部参考图。默认预设每张单独请求，大批量 4K 会显著增加内存与费用。 |
+| aspect_ratio | COMBO | 1:1 | 成图比例；auto 让模型选择。仅约束成图，不裁切或缩放参考图。 |
+| resolution | COMBO | 2K | 成图分辨率档位（1K/2K/4K）；其他协议按实际尺寸能力发送。 |
+| timeout_seconds | INT | 360 | 每个请求从实际发出时起单独计时（60～1200 秒）；超时记为该项失败，不重试。 |
+| google_search | BOOLEAN | False | 开启后 Gemini 请求携带 googleSearch 工具；可能单独计费。 |
+
+## 输出
+
+| 槽位 | 端口 | 类型 | 说明 |
+|---|---|---|---|
+| 0 | images | IMAGE | 成功图按原请求编号升序组成的 CPU float32 RGB 张量 [B,H,W,3]，值域 0–1；B 为成功数。 |
+| 1 | response | STRING | 成功请求的模型正文：单张直接输出，多张按编号标注；纯图或无正文为空串。 |
+| 2 | status | STRING | 目标、已发、成功、失败数量与失败编号原因、尺寸调整与费用风险；全部失败时抛中文错误。 |

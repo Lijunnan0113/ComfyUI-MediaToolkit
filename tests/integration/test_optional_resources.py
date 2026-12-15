@@ -18,8 +18,8 @@ root=sys.argv[1]
 spec=importlib.util.spec_from_file_location('harness',root+'/tests/sdk_harness.py')
 harness=importlib.util.module_from_spec(spec);spec.loader.exec_module(harness);harness.install_sdk()
 from mediatoolkit.extension import NODE_CLASSES
-assert len(NODE_CLASSES)==58
-assert len({c.define_schema().node_id for c in NODE_CLASSES})==58
+assert len(NODE_CLASSES)==59
+assert len({c.define_schema().node_id for c in NODE_CLASSES})==59
 from mediatoolkit.nodes.workflow.image_or_solid import UseImageOrSolidColor
 assert UseImageOrSolidColor.execute(2,2,128,255,0).result[0].shape==(1,2,2,3)
 from mediatoolkit.core.model_loading import load_birefnet

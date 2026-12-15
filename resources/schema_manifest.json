@@ -3243,6 +3243,311 @@
     "hidden": []
   },
   {
+    "node_id": "MediaToolkit_GenerateImageByAPI",
+    "display_name": "API 图像生成",
+    "description": "在一个节点中直填中转地址、密钥与模型，用一组参考图并发生成多张候选图。生成张数同时决定并发请求数量（1～16），每个请求都携带完整的参考图组与相同提示词。参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。直接填入的 Key 会随工作流或图片元数据保存：分享前请移除密钥并检查图片元数据。默认 API易 Gemini 配置留空 Key 时可使用环境变量 APIYI_API_KEY。节点不跟随 HTTP 重定向，下载成图不发送鉴权头。失败的请求可能已计费；断线时远端可能已计费。线上效果与真实服务行为待用户手动验收。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "参考图",
+        "optional": true,
+        "tooltip": "可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；合计上限 14 张，保留重复引用与各自比例。留空即为文生图。",
+        "template": {
+          "input": {
+            "required": {
+              "image": [
+                "IMAGE",
+                {
+                  "tooltip": "参考图端口；可接单图或批次，逐帧参与每次生成。"
+                }
+              ]
+            }
+          },
+          "names": [
+            "image_1",
+            "image_2",
+            "image_3",
+            "image_4",
+            "image_5",
+            "image_6",
+            "image_7",
+            "image_8",
+            "image_9",
+            "image_10",
+            "image_11",
+            "image_12",
+            "image_13",
+            "image_14"
+          ],
+          "min": 0
+        },
+        "id": "images",
+        "io_type": "COMFY_AUTOGROW_V3"
+      },
+      {
+        "display_name": "提示词",
+        "optional": false,
+        "tooltip": "必填；图 1、图 2 按展开后的次序理解。去除首尾空白后不能为空。",
+        "default": "",
+        "multiline": true,
+        "id": "prompt",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "接口协议",
+        "optional": false,
+        "tooltip": "按所选协议构造请求与解析响应：Gemini 原生（默认 API易路径）、OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。切换协议只显示适用字段，不自动发送请求。",
+        "options": [
+          {
+            "key": "v1beta/models",
+            "inputs": {
+              "required": {
+                "response_modalities": [
+                  "COMBO",
+                  {
+                    "display_name": "返回内容",
+                    "tooltip": "IMAGE 只取成图；IMAGE+TEXT 额外取模型回复，两种模式均要求有成图。",
+                    "default": "IMAGE",
+                    "multiselect": false,
+                    "options": [
+                      "IMAGE",
+                      "IMAGE+TEXT"
+                    ]
+                  }
+                ],
+                "thinking_level": [
+                  "COMBO",
+                  {
+                    "display_name": "思考强度",
+                    "tooltip": "Gemini 2.1 思考档位：minimal/medium/high 对应低、中、高。",
+                    "default": "medium",
+                    "multiselect": false,
+                    "options": [
+                      "minimal",
+                      "medium",
+                      "high"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "key": "v1/images",
+            "inputs": {
+              "required": {
+                "request_format": [
+                  "COMFY_DYNAMICCOMBO_V3",
+                  {
+                    "display_name": "请求格式",
+                    "tooltip": "通用格式或 GPT Image 2 专用格式；决定尺寸、质量与审核字段。",
+                    "options": [
+                      {
+                        "key": "通用",
+                        "inputs": {
+                          "required": {}
+                        }
+                      },
+                      {
+                        "key": "GPT Image 2",
+                        "inputs": {
+                          "required": {
+                            "quality": [
+                              "COMBO",
+                              {
+                                "display_name": "质量",
+                                "tooltip": "GPT Image 2 质量：low/medium/high/auto，默认 medium。",
+                                "default": "medium",
+                                "multiselect": false,
+                                "options": [
+                                  "low",
+                                  "medium",
+                                  "high",
+                                  "auto"
+                                ]
+                              }
+                            ],
+                            "moderation": [
+                              "COMBO",
+                              {
+                                "display_name": "审核",
+                                "tooltip": "GPT Image 2 审核：auto/low，默认 auto。",
+                                "default": "auto",
+                                "multiselect": false,
+                                "options": [
+                                  "auto",
+                                  "low"
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "key": "v1/chat/completions",
+            "inputs": {
+              "required": {}
+            }
+          },
+          {
+            "key": "runninghub-/openapi/v2",
+            "inputs": {
+              "required": {
+                "quality": [
+                  "COMBO",
+                  {
+                    "display_name": "画质",
+                    "tooltip": "RunningHub 生成画质：medium/high。",
+                    "default": "medium",
+                    "multiselect": false,
+                    "options": [
+                      "medium",
+                      "high"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "id": "api_format",
+        "io_type": "COMFY_DYNAMICCOMBO_V3"
+      },
+      {
+        "display_name": "API Key",
+        "optional": false,
+        "tooltip": "直填原始密钥（无需 Bearer 前缀）；直填值可能随工作流或图片元数据保存，分享前移除密钥并检查图片元数据。仅默认 API易地址 + Gemini 协议 + 本栏留空时回退环境变量 APIYI_API_KEY；自定义地址不继承环境密钥。",
+        "default": "",
+        "multiline": false,
+        "id": "api_key",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "Base URL",
+        "optional": false,
+        "tooltip": "服务根地址，仅 HTTPS，允许末尾斜杠；Gemini 另接受以 /v1beta 结尾的地址。拒绝查询串、片段、凭据与完整请求地址。默认 API易：https://api.apiyi.com",
+        "default": "https://api.apiyi.com",
+        "multiline": false,
+        "id": "base_url",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "模型名",
+        "optional": false,
+        "tooltip": "服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。",
+        "default": "gemini-nano-banana-2.1",
+        "multiline": false,
+        "id": "model",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "生成张数",
+        "optional": false,
+        "tooltip": "本次希望得到的成图总数（1～16），同时决定并发请求数量：选 N 张即同时发起 N 个生成请求，每个请求都带齐全部参考图。默认预设每张单独请求，大批量 4K 会显著增加内存与费用。",
+        "default": 1,
+        "min": 1,
+        "max": 16,
+        "step": 1,
+        "id": "image_count",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "画面比例",
+        "optional": false,
+        "tooltip": "成图比例；auto 让模型选择。仅约束成图，不裁切或缩放参考图。",
+        "default": "1:1",
+        "multiselect": false,
+        "options": [
+          "auto",
+          "1:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9",
+          "1:4",
+          "4:1",
+          "1:8",
+          "8:1"
+        ],
+        "id": "aspect_ratio",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "分辨率",
+        "optional": false,
+        "tooltip": "成图分辨率档位（1K/2K/4K）；其他协议按实际尺寸能力发送。",
+        "default": "2K",
+        "multiselect": false,
+        "options": [
+          "1K",
+          "2K",
+          "4K"
+        ],
+        "id": "resolution",
+        "io_type": "COMBO"
+      },
+      {
+        "display_name": "单次超时",
+        "optional": false,
+        "tooltip": "每个请求从实际发出时起单独计时（60～1200 秒）；超时记为该项失败，不重试。",
+        "default": 360,
+        "min": 60,
+        "max": 1200,
+        "step": 1,
+        "id": "timeout_seconds",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "Google 搜索",
+        "optional": false,
+        "tooltip": "开启后 Gemini 请求携带 googleSearch 工具；可能单独计费。",
+        "default": false,
+        "label_on": "开启",
+        "label_off": "关闭",
+        "id": "google_search",
+        "io_type": "BOOLEAN"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "图像批次",
+        "tooltip": "成功图按原请求编号升序组成的 CPU float32 RGB 张量 [B,H,W,3]，值域 0–1；B 为成功数。",
+        "is_output_list": false,
+        "id": "images",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "模型回复",
+        "tooltip": "成功请求的模型正文：单张直接输出，多张按编号标注；纯图或无正文为空串。",
+        "is_output_list": false,
+        "id": "response",
+        "io_type": "STRING"
+      },
+      {
+        "display_name": "执行状态",
+        "tooltip": "目标、已发、成功、失败数量与失败编号原因、尺寸调整与费用风险；全部失败时抛中文错误。",
+        "is_output_list": false,
+        "id": "status",
+        "io_type": "STRING"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
     "node_id": "MediaToolkit_LoadPSD",
     "display_name": "加载PSD文件",
     "description": "读取PSD文件或目录，输出合成图像、逐层图像、图层名称与图层信息JSON。PSD文件路径优先；为空时读取目录内全部PSD（按名称排序）。图层输出模式决定图层按PSD原位置铺满画布或裁剪为原图层内容；图层索引-1输出全部可见叶层，≥0输出单层。文本层带text_content，效果带effects与raw_effects。注意：文件变更不触发重执行（无指纹，旧行为冻结）；可读取任意可读路径。依赖psd-tools（可选依赖组psd）。实际读取效果待用户宿主验证。",

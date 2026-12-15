@@ -182,10 +182,10 @@ def test_register_psd_upload_routes_registers_and_resizes(monkeypatch):
     assert app._client_max_size == psd_upload.DEFAULT_MAX_SIZE_BYTES
 
 
-def test_get_node_list_has_58_nodes():
+def test_get_node_list_has_59_nodes():
     import asyncio
 
     from mediatoolkit import comfy_entrypoint
 
     nodes = asyncio.run(comfy_entrypoint()).get_node_list()
-    assert len(asyncio.run(nodes)) == 58
+    assert len(asyncio.run(nodes)) == 59

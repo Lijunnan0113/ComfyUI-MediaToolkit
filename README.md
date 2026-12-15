@@ -1,6 +1,6 @@
 # ComfyUI-MediaToolkit
 
-58 个原生 ComfyUI V3 节点，覆盖色彩、图像、掩码、流程、输入输出、分割、视频与 PSD（HAIGC-PSD 迁入）。基于 `io.ComfyNode` + `define_schema`，无旧 ID 别名、无 V1 注册层、无运行时依赖第三方节点包。画布上节点按功能分组着色（自包前端扩展，`comfy extension` 可关闭）。
+59 个原生 ComfyUI V3 节点，覆盖色彩、图像、掩码、流程、输入输出、分割、视频与 PSD（58 项迁移 + 1 项原生新增「API 图像生成」）。基于 `io.ComfyNode` + `define_schema`，无旧 ID 别名、无 V1 注册层、无运行时依赖第三方节点包。画布上节点按功能分组着色（自包前端扩展，`comfy extension` 可关闭）。
 
 节点参数说明维护于原生 Schema（中文），并生成到 [docs/nodes/](docs/nodes/)。界面实际渲染、GPU/模型效果等需在真实 ComfyUI 宿主验收的项目见[手动验收清单](docs/手动验收清单.md)。
 

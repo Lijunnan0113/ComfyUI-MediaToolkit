@@ -18,7 +18,10 @@ HAIGC_FIXTURE = ROOT / "tests/fixtures/haigc_contracts.json"
 _haigc_rows = json.loads(HAIGC_FIXTURE.read_text(encoding="utf-8")) if HAIGC_FIXTURE.is_file() else []
 HAIGC = {r["old_id"]: r for r in _haigc_rows}
 MANIFEST = json.loads((ROOT / "resources/node_manifest.json").read_text(encoding="utf-8"))
-EXPECTED_TOTAL = 49 + len(HAIGC)
+# add-api-image-generation：原生新增 1 个节点（MediaToolkit_GenerateImageByAPI），
+# 不在迁移 MANIFEST 中；由本文件的独立契约测试覆盖。
+NATIVE_ADDITIONS = ("MediaToolkit_GenerateImageByAPI",)
+EXPECTED_TOTAL = 49 + len(HAIGC) + len(NATIVE_ADDITIONS)
 
 
 def _frozen_for(row):
@@ -33,9 +36,14 @@ def _frozen_for(row):
 def test_native_v3_schemas_match_frozen_contracts():
     extension = asyncio.run(comfy_entrypoint())
     assert asyncio.run(extension.get_node_list()) == list(NODE_CLASSES)
-    assert len(NODE_CLASSES) == len(MANIFEST) == EXPECTED_TOTAL
+    # 迁移映射 58 行是注册集合的真子集；差集恰为原生新增节点。
+    assert len(NODE_CLASSES) == EXPECTED_TOTAL
+    assert len(MANIFEST) == EXPECTED_TOTAL - len(NATIVE_ADDITIONS)
     actual = {c.define_schema().node_id: c for c in NODE_CLASSES}
     assert len(actual) == EXPECTED_TOTAL
+    manifest_ids = {row["new_id"] for row in MANIFEST}
+    assert manifest_ids.isdisjoint(NATIVE_ADDITIONS)
+    assert set(actual) - manifest_ids == set(NATIVE_ADDITIONS)
     for row in MANIFEST:
         cls = actual[row["new_id"]]
         old, input_id_map = _frozen_for(row)
@@ -158,3 +166,59 @@ def test_requirements_share_core_dependency_declaration():
     ]
     assert requirements == declaration["dependencies"]
     assert not any(x.startswith(("torch", "torchvision")) for x in requirements)
+
+
+def test_api_image_generation_native_contract():
+    """add-api-image-generation：原生新增节点的独立契约（IMG-01/07 + 控件范围场景）。"""
+    from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
+
+    schema = GenerateImageByAPI.define_schema()
+    assert schema.node_id == "MediaToolkit_GenerateImageByAPI"
+    assert schema.display_name == "API 图像生成"
+    assert schema.category == "MediaToolkit/图像"
+    assert schema.search_aliases and "Relay Image Generator" in schema.search_aliases
+    assert not schema.is_output_node  # IMG-07：非输出根，仅参与输出依赖时执行
+    assert not schema.not_idempotent  # D1 未决：保留普通缓存
+    assert "fingerprint_inputs" not in GenerateImageByAPI.__dict__  # D1 未决：不引入强制失效指纹
+    assert schema.description and "待用户手动验收" in schema.description
+    assert [x.io_type for x in schema.outputs] == ["IMAGE", "STRING", "STRING"]
+    assert [x.id for x in schema.outputs] == ["images", "response", "status"]
+    assert all(x.tooltip for x in schema.inputs + schema.outputs)
+    assert not any(x.lazy for x in schema.inputs)
+
+    ids = [x.id for x in schema.inputs]
+    # Autogrow 参考图 + 标量控件：无 info、无 seed、无轮次、无独立并发字段。
+    assert ids[0] == "images" and ids.count("images") == 1
+    for forbidden in ("info", "seed", "rounds", "batch", "concurrency", "api_key_env"):
+        assert forbidden not in ids
+    expected_scalars = {
+        "prompt", "api_format", "api_key", "base_url", "model", "image_count",
+        "aspect_ratio", "resolution", "timeout_seconds", "google_search",
+    }
+    assert expected_scalars.issubset(set(ids))
+    by_id = {x.id: x for x in schema.inputs}
+    count_field = by_id["image_count"]
+    assert (count_field.min, count_field.max, count_field.default) == (1, 16, 1)
+    assert by_id["timeout_seconds"].default == 360
+    assert by_id["aspect_ratio"].options == list(__import__("mediatoolkit.core.api_protocols", fromlist=["GEMINI_RATIOS"]).GEMINI_RATIOS)
+    assert by_id["api_key"].default == "" and by_id["base_url"].default == "https://api.apiyi.com"
+    assert by_id["model"].default == "gemini-nano-banana-2.1"
+    combo = by_id["api_format"]
+    assert [o.key for o in combo.options] == [
+        "v1beta/models", "v1/images", "v1/chat/completions", "runninghub-/openapi/v2"
+    ]
+    gemini_keys = {x.id for x in combo.options[0].inputs}
+    images_keys = {x.id for x in combo.options[1].inputs}
+    assert gemini_keys == {"response_modalities", "thinking_level"}
+    assert images_keys == {"request_format"}
+    # 嵌套 GPT Image 2 分支仅在该请求格式下出现。
+    gpt_option = next(o for o in combo.options[1].inputs[0].options if o.key == "GPT Image 2")
+    assert {x.id for x in gpt_option.inputs} == {"quality", "moderation"}
+    info = GenerateImageByAPI.GET_NODE_INFO_V1()
+    assert info["name"] == schema.node_id
+
+
+def test_api_image_generation_not_in_migration_manifest():
+    manifest_ids = {row["new_id"] for row in MANIFEST}
+    assert "MediaToolkit_GenerateImageByAPI" not in manifest_ids
+    assert len(MANIFEST) == 58  # 旧映射冻结：58 条不增不减

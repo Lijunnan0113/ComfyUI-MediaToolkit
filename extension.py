@@ -17,6 +17,7 @@ from .nodes.image.detail_fusion import FuseImageDetails
 from .nodes.image.edge_sharpen import SharpenImageEdges
 from .nodes.image.feature_alignment import AlignImagesByFeatures
 from .nodes.image.focus_stack import StackImageFocus
+from .nodes.image.generate_image_by_api import GenerateImageByAPI
 from .nodes.image.image_max_dimension import GetImageMaxDimension
 from .nodes.image.image_stack import StackImagesVertically
 from .nodes.image.logo_overlay import OverlayLogoFromFile
@@ -116,6 +117,7 @@ NODE_CLASSES = (
     DelayData,
     DetectWhiteMaskPixel,
     CreateRGBAFromMask,
+    GenerateImageByAPI,
     LoadPSD,
     BuildPSDLayers,
     FilterPSDLayers,
