@@ -6,9 +6,8 @@
 - ``matrix_protocol``：有序基函数与矩阵协议（root_features、serialize_matrix、parse_matrix、SVD 求解）
 
 本模块保留节点编排入口（calibrate_colors、match_neutral_colors、compute_*、correct_*）
-并**重新导出全部公共名**——节点导入面（``from ...core.color import X``）、离线转换工具
-（按路径加载 core/color.py）与冻结契约引用均不变。srgb 线性空间转换与首帧转换转发
-core.tensors / 本模块局部定义。
+并**重新导出全部公共名**——节点导入面（``from ...core.color import X``）与冻结契约引用
+均不变。srgb 线性空间转换与首帧转换转发 core.tensors / 本模块局部定义。
 """
 
 from __future__ import annotations

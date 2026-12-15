@@ -331,7 +331,7 @@ def build_layer_info(layer, psd_path: str, final_x: int, final_y: int, layer_img
 
 
 def psd_blend_mode_to_name(blend_mode) -> str:
-    """与 core.psd_write 同规则；读取侧独立引用避免写入依赖。"""
+    """与 core.psd_write 同规则；经该模块转发共用同一映射表（读取侧不另维护第二份）。"""
     from .psd_write import psd_blend_mode_to_name as _to_name
 
     return _to_name(blend_mode)

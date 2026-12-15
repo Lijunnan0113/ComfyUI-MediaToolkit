@@ -15,10 +15,11 @@ import torch
 from comfy_api.latest import io
 from comfy_api.latest import ui as comfy_ui
 
-from ...core.psd_layers import LAYER_BATCHES_KEY, unwrap_link_input
+from ...core.psd_layers import LAYER_BATCHES_KEY, PSD_BG_CONFIG, PSD_LAYERS, new_layer_uid, unwrap_link_input
 from ...core.psd_write import (
     build_background_layer,
     build_nested_image,
+    build_psd_object,
     compute_canvas_bounds,
     inject_raw_effects,
     lock_background_layer,
@@ -247,7 +248,7 @@ def _save_single(psd_write_context):
                 l_name = f"图层{len(layers_to_process) + 1}"
             layers_to_process.append(
                 {
-                    "__haigc_layer_uid": __import__("uuid").uuid4().hex,
+                    "__haigc_layer_uid": new_layer_uid(),
                     "image": img_tensor,
                     "mask": mask_tensor,
                     "name": l_name,
@@ -337,7 +338,7 @@ def _save_single(psd_write_context):
 
     output_layers.reverse()
 
-    psd = _build_psd_object(output_layers, canvas_width, canvas_height)
+    psd = build_psd_object(output_layers, canvas_width, canvas_height)
     if not did_group_batches:
         inject_raw_effects(psd, layers_to_process)
     lock_background_layer(psd, bg_config)
@@ -359,40 +360,6 @@ def _save_single(psd_write_context):
         "psd_filename": [file_name],
         "subfolder": [subfolder],
     }
-
-
-def _build_psd_object(output_layers, canvas_width, canvas_height):
-    from ...core.psd_write import _import_pytoshop_enums
-
-    pytoshop_enums = _import_pytoshop_enums()
-    from pytoshop.user import nested_layers
-
-    try:
-        from pytoshop import codecs as psd_codecs
-
-        packbits_available = hasattr(psd_codecs, "packbits")
-    except Exception:
-        packbits_available = False
-    preferred = pytoshop_enums.Compression.rle if packbits_available else pytoshop_enums.Compression.raw
-    try:
-        return nested_layers.nested_layers_to_psd(
-            output_layers,
-            color_mode=pytoshop_enums.ColorMode.rgb,
-            depth=8,
-            size=(canvas_width, canvas_height),
-            compression=preferred,
-        )
-    except Exception as error:
-        message = repr(error)
-        if "packbits" in message and isinstance(error, (NameError, ModuleNotFoundError, ImportError)):
-            return nested_layers.nested_layers_to_psd(
-                output_layers,
-                color_mode=pytoshop_enums.ColorMode.rgb,
-                depth=8,
-                size=(canvas_width, canvas_height),
-                compression=pytoshop_enums.Compression.raw,
-            )
-        raise
 
 
 def _execute_batched(prefix, image, mask, layer_data, bg_config, output_dir, save_preview):
@@ -475,13 +442,13 @@ class SavePSD(io.ComfyNode):
                     optional=True,
                     tooltip="可选遮罩 [B,H,W]；与图像按索引对应，多遮罩与图像数量不一致时按旧行为翻转整批。",
                 ),
-                io.Custom("PSD_LAYERS").Input(
+                PSD_LAYERS.Input(
                     "layers",
                     display_name="图层数据",
                     optional=True,
                     tooltip="构建PSD图层数据/合并PSD单元的输出；扁平列表或批次哨兵字典。",
                 ),
-                io.Custom("HAIGC_BG_CONFIG").Input(
+                PSD_BG_CONFIG.Input(
                     "bg_config",
                     display_name="背景配置",
                     optional=True,

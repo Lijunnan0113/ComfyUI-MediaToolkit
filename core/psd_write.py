@@ -371,8 +371,12 @@ def compute_canvas_bounds(layers, bg_config):
     return min_x, min_y, max_x, max_y
 
 
-def build_psd_bytes(output_layers, canvas_width: int, canvas_height: int) -> bytes:
-    """nested_layers → PSD 字节（RLE 优先、packbits 缺失回退 raw；旧 2133-2164 规则）。"""
+def build_psd_object(output_layers, canvas_width: int, canvas_height: int):
+    """nested_layers → PSD 对象（RLE 优先、packbits 缺失回退 raw；旧 2133-2164 规则）。
+
+    返回对象而非 bytes：调用方（save_psd）在写盘前还要 inject_raw_effects 与
+    lock_background_layer，bytes 形态无法完成这两步注入。
+    """
     pytoshop_enums = _import_pytoshop_enums()
     try:
         from pytoshop.user import nested_layers
@@ -388,7 +392,7 @@ def build_psd_bytes(output_layers, canvas_width: int, canvas_height: int) -> byt
 
     preferred_compression = pytoshop_enums.Compression.rle if packbits_available else pytoshop_enums.Compression.raw
     try:
-        psd = nested_layers.nested_layers_to_psd(
+        return nested_layers.nested_layers_to_psd(
             output_layers,
             color_mode=pytoshop_enums.ColorMode.rgb,
             depth=8,
@@ -400,19 +404,13 @@ def build_psd_bytes(output_layers, canvas_width: int, canvas_height: int) -> byt
         is_packbits_issue = ("packbits" in message) and isinstance(error, (NameError, ModuleNotFoundError, ImportError))
         if not is_packbits_issue:
             raise
-        psd = nested_layers.nested_layers_to_psd(
+        return nested_layers.nested_layers_to_psd(
             output_layers,
             color_mode=pytoshop_enums.ColorMode.rgb,
             depth=8,
             size=(canvas_width, canvas_height),
             compression=pytoshop_enums.Compression.raw,
         )
-
-    import io as _io
-
-    buffer = _io.BytesIO()
-    psd.write(buffer)
-    return buffer.getvalue()
 
 
 def inject_raw_effects(psd, layer_rows):

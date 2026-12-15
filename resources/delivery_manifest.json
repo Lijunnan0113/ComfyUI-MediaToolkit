@@ -17,7 +17,7 @@
   },
   {
     "path": "core/color.py",
-    "sha256": "c1f575f6aa009d658d3591cdb9bc85881042d14cea23ba14cad445cc34dfd58c"
+    "sha256": "c9a227b87a213d26545a8e564d753751725e05e0a31417ec83afb2b18260eccb"
   },
   {
     "path": "core/color_chart.py",
@@ -49,15 +49,15 @@
   },
   {
     "path": "core/psd_read.py",
-    "sha256": "5758f820f151ae45f8cfcb16a15ab07b4c131fc19d6f96a2869e6bfcb68f97cf"
+    "sha256": "b8b12188c6ff0086f1e7e4062fb43880a326f7a9dbcd4a1c5168221ada57c98f"
   },
   {
     "path": "core/psd_upload.py",
-    "sha256": "e15653d834ca4e6a0179e9a02a73675d7797249aa1ec7eb023093f3a7e9adf3e"
+    "sha256": "f175c54b80c155371d1a5bc442820c58b5ce50ebdb44af4f9fe30903d2c477ad"
   },
   {
     "path": "core/psd_write.py",
-    "sha256": "d4bf1975795a4b39c285cd957bced7392d939455a408c8af4f987d90447b68ce"
+    "sha256": "8188c814d0bfbb1926be8adc788e484bb7fa4995c130b8c155962a1807daadc7"
   },
   {
     "path": "core/tensors.py",
@@ -73,7 +73,7 @@
   },
   {
     "path": "core/workflow.py",
-    "sha256": "6a2d2b5c1f27a8511d3f1d3d8020842492655b372030227351f998c734afacc5"
+    "sha256": "533b68e701f86b6cf5b7dae4f43828017d3a5252cf751fb877c3fae930c3c94d"
   },
   {
     "path": "docs/BiRefNet模型安装.md",
@@ -333,7 +333,7 @@
   },
   {
     "path": "docs/重构方案.md",
-    "sha256": "0e2abc9a9337b863a352899d3d68222f80756c318c2601c6618df1c0efe36ade"
+    "sha256": "90c624a89b669d8eeca3fe665579f9194f119141170ef4d9f5d805e6df1fa998"
   },
   {
     "path": "docs/验证报告.md",
@@ -345,7 +345,7 @@
   },
   {
     "path": "extension.py",
-    "sha256": "f14cb4d6c2900a96ef5bbeeac12b1f3fa907053df2c2cad51fd702a2b239889d"
+    "sha256": "e82a5491c143f9c6c0c2ea3e2b72f5047a3a216a29b52f5b08d335ef0b222942"
   },
   {
     "path": "nodes/__init__.py",
@@ -517,7 +517,7 @@
   },
   {
     "path": "nodes/psd/save_psd.py",
-    "sha256": "c98a82ed676864e8404fc7c7d541033805d67cdc2e4efff366567c66932617d8"
+    "sha256": "94d79f6ce40cb13e9fc241e673ce5a3ac69ebc5e0afc5e9afae447847b55f967"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -604,26 +604,6 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
-    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/proposal.md",
-    "sha256": "de18ba95658cbec3d112f36bf167b5a049c26951fd7cf415e29b20e01dd7b7b5"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/specs/canvas-branding/spec.md",
-    "sha256": "61b390c26f8f56f815c8af39cc7062fce65670a824b5f2c4b4285055a9c3b480"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/specs/delivery-verification/spec.md",
-    "sha256": "58d31c380b87fdab3db412228c28952f283b6853c4b1da888f5d60aaf897f744"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/specs/node-package/spec.md",
-    "sha256": "8522d9c4d9ae35f3a7d9a7f45ef77718c9f3c5a22291b75509c8007b0d294a8e"
-  },
-  {
-    "path": "openspec/changes/2026-12-13-migrate-haigc-psd/tasks.md",
-    "sha256": "4cbd397d1778815c6990d26484598f6e646a06e52b5b66cd1606e2507c80260c"
-  },
-  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
@@ -682,6 +662,26 @@
   {
     "path": "openspec/changes/archive/2026-12-11-review-advisories/tasks.md",
     "sha256": "1d22365b01bcff73ec6459a94955d446caff51ddca57ce350db49829e966c118"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-migrate-haigc-psd/proposal.md",
+    "sha256": "cb88f005a72fbc12e6355bcee8c3fa3cf480c11abba79cabbaf7a3558bba75be"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-migrate-haigc-psd/specs/canvas-branding/spec.md",
+    "sha256": "61b390c26f8f56f815c8af39cc7062fce65670a824b5f2c4b4285055a9c3b480"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-migrate-haigc-psd/specs/delivery-verification/spec.md",
+    "sha256": "58d31c380b87fdab3db412228c28952f283b6853c4b1da888f5d60aaf897f744"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-migrate-haigc-psd/specs/node-package/spec.md",
+    "sha256": "a1263de9042256a9c132a4716e01b1273de991db9f258943023a3403fd6f3a04"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-13-migrate-haigc-psd/tasks.md",
+    "sha256": "a1d2f582f5de597570ef2062f15f0e373cc1fa1a2fd31594fdc4f6fe40eb0649"
   },
   {
     "path": "openspec/changes/archive/2026-12-13-savepsd-output-path/proposal.md",
@@ -745,11 +745,11 @@
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
-    "sha256": "19f4f300a90baa6f4794e54bfff25ffd89396056d3702aa6db44399241108e21"
+    "sha256": "59dff81f8a7189a61cd386d1e11582be1409f64c05bfbb3663a82d3ea89c779b"
   },
   {
     "path": "openspec/specs/delivery-verification/spec.md",
-    "sha256": "6e3dc153568741dbe9a70582e00c61ee947ea607519eadc129cff9c9b67d7dfb"
+    "sha256": "902e3cd5fff13a14c02702323ee397bab51127639f4884cd8ca625464d71ab6f"
   },
   {
     "path": "openspec/specs/h3-video/spec.md",
@@ -757,7 +757,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "44d87cc70679c78bc761218352ba9c6a34f7e6012251bae9793349ae73a546f4"
+    "sha256": "03fbfa3962adfd61cd862e69f3132cfa847bcffa86d4a7b68482aff45a08a58c"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",
@@ -785,7 +785,7 @@
   },
   {
     "path": "resources/node_manifest.json",
-    "sha256": "e37c22320b4724fdc9a3c82e4956db9766fb0b8dd530ad2b62be39ffd908b742"
+    "sha256": "0476d727d1d09837fe85d1485c95a1a33232aa70b61caef3fa136d63442a16a0"
   },
   {
     "path": "resources/schema_manifest.json",
@@ -793,7 +793,7 @@
   },
   {
     "path": "tools/convert_workflow.py",
-    "sha256": "7423c04666425a760f5bfc4e5a6a216ab0fe4dacd2ae4aee793a675ab73d7820"
+    "sha256": "d50dffe17cba96b8cfd802d935a289a419518c979289833f076faf2554630821"
   },
   {
     "path": "tools/export_node_help.py",
@@ -805,7 +805,7 @@
   },
   {
     "path": "tools/verify_delivery.py",
-    "sha256": "1ccb0b50d4e0bd1ba2b6dfd9c36f711863a2f0544c57581eaf7a78865818f362"
+    "sha256": "92f6110f96e38e5f3db131bfba7f0c2116c2513020415ad5c51bce9cf95a025d"
   },
   {
     "path": "web/media_toolkit_branding.js",

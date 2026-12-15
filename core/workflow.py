@@ -3,7 +3,11 @@ import logging
 import time
 
 import torch
-from comfy import model_management
+
+try:
+    from comfy import model_management
+except ImportError:  # 无宿主环境（独立加载/离线工具）不阻断导入；执行期惰性补导入，缺失即明确失败
+    model_management = None
 
 logger = logging.getLogger(__name__)
 
@@ -11,8 +15,17 @@ logger = logging.getLogger(__name__)
 POLL_SLICE_SECONDS = 0.1
 
 
-def wait_after_memory_cleanup(delay_seconds):
+def _interrupt_check():
+    global model_management
+    if model_management is None:
+        from comfy import model_management as _model_management
+
+        model_management = _model_management
     model_management.throw_exception_if_processing_interrupted()
+
+
+def wait_after_memory_cleanup(delay_seconds):
+    _interrupt_check()
     try:
         gc.collect(2)
     except Exception as error:
@@ -26,9 +39,9 @@ def wait_after_memory_cleanup(delay_seconds):
 
     deadline = time.monotonic() + delay_seconds
     while True:
-        model_management.throw_exception_if_processing_interrupted()
+        _interrupt_check()
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
         time.sleep(min(POLL_SLICE_SECONDS, remaining))
-    model_management.throw_exception_if_processing_interrupted()
+    _interrupt_check()

@@ -1,3 +1,5 @@
+import logging
+
 from comfy_api.latest import ComfyExtension
 
 from .core.psd_upload import register_psd_upload_routes
@@ -61,6 +63,8 @@ from .nodes.workflow.optional_mask import MarkOptionalMask
 from .nodes.workflow.priority_selection import SelectImageByPriority
 from .nodes.workflow.prompt_batch_queue import PromptBatchQueue
 from .nodes.workflow.text_switch import SelectNonemptyText
+
+logger = logging.getLogger(__name__)
 
 NODE_CLASSES = (
     MaxIntegers,
@@ -135,5 +139,7 @@ class MediaToolkitExtension(ComfyExtension):
 
             if PromptServer.instance is not None:
                 register_psd_upload_routes(PromptServer.instance.app)
+        except ImportError:
+            pass  # 离线测试/无宿主环境：server 模块缺失属预期，安全跳过
         except Exception:
-            pass
+            logger.warning("PSD 上传路由注册失败（功能不可用，节点注册不受影响）", exc_info=True)

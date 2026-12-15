@@ -25,7 +25,6 @@ _CHUNK_COUNT_LIMIT = 100000
 _MAX_NAME_LEN = 255
 
 _UPLOAD_SESSIONS: dict[str, dict] = {}
-_UPLOAD_CACHE = _UPLOAD_SESSIONS  # 兼容别名
 
 
 def _prune_expired_sessions(now: float | None = None) -> None:

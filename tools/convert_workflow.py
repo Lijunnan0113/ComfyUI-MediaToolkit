@@ -22,13 +22,9 @@ _PROTOCOL_MODULE_NAME = "mediatoolkit_matrix_protocol"
 def _load_matrix_protocol():
     if _PROTOCOL_MODULE_NAME in sys.modules:
         return sys.modules[_PROTOCOL_MODULE_NAME]
-    spec = importlib.util.spec_from_file_location(
-        _PROTOCOL_MODULE_NAME,
-        ROOT / "core/color.py",
-        # color.py 顶层有包内相对导入（from .tensors …）；先注册模块名，
-        # 相对导入才能解析为 mediatoolkit_matrix_protocol.tensors
-        submodule_search_locations=[str(ROOT / "core")],
-    )
+    # matrix_protocol 模块级仅依赖 cv2/numpy，可按路径独立加载（无需包上下文）；
+    # 旧实现按路径加载整个 core/color.py，仅为取 parse_matrix。
+    spec = importlib.util.spec_from_file_location(_PROTOCOL_MODULE_NAME, ROOT / "core/matrix_protocol.py")
     protocol = importlib.util.module_from_spec(spec)
     sys.modules[_PROTOCOL_MODULE_NAME] = protocol
     spec.loader.exec_module(protocol)
