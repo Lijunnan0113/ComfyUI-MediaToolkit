@@ -41,6 +41,12 @@
 
 系统 SHALL 根据唯一的协议选项构建生成与编辑请求。切换协议时只显示和提交适用字段，保留可编辑的连接配置，不因模型名自动探测或在失败后回退。请求字段、样例和来源见设计 §2.5 与 §3。
 
+#### Scenario: V3 dynamic selections and prompt
+
+- **WHEN** V3 宿主按 is_input_list 分组，将多行 STRING 和 DynamicCombo 传给节点
+- **THEN** 从字典中的同名字段读取协议和 Images 请求格式，从选中分支读取单值子控件。保留提示词内部换行。四种协议及 GPT Image 2 嵌套选项均能进入对应请求
+- **AND** 提示词与各选项收到空列表、多值或错误类型时按控件报错，生成及上传次数均为零
+
 #### Scenario: Gemini integration
 
 - **WHEN** 使用默认路径或已带 /v1beta 的自定义地址，选择 4:5、4K、high 和搜索
@@ -90,7 +96,13 @@
 
 ### Requirement: IMG-06 Credential isolation
 
-系统 SHALL 优先使用直填 Key，仅当 Gemini 协议、精确默认服务地址和空 Key 同时成立时才回退至 `APIYI_API_KEY`。鉴权凭据只能传给配置的 API 服务。节点 SHALL 明示直填值可能被工作流或元数据保存。
+系统 SHALL 优先使用直填 Key，仅当 Gemini 协议、精确默认服务地址和空 Key 同时成立时才回退至 `APIYI_API_KEY`。鉴权凭据只能传给配置的 API 服务。节点 SHALL 明示未受控件保护的明文输入可能被工作流或元数据保存。
+
+#### Scenario: Browser-entered API key
+
+- **WHEN** 在已加载扩展的节点中填写密钥并排队
+- **THEN** 画布与普通工作流只保留遮罩，执行 prompt 使用由宿主进程公钥加密且绑定 Base URL 的密文。同一节点输入未变时复用密文，清空后不复用密钥
+- **AND** 仅剩遮罩、地址不符、密文损坏或进程密钥失效时阻止生成，不回退到明文或环境密钥。外部客户端原有的明文 API 输入仍可用
 
 #### Scenario: Endpoint changes and downloads
 
