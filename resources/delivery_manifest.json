@@ -620,26 +620,6 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
-    "path": "openspec/changes/add-api-image-generation/design.md",
-    "sha256": "e9be3d597ffa8230516e93d390f5d996e07685d1348911a262a12f0ac0bb6844"
-  },
-  {
-    "path": "openspec/changes/add-api-image-generation/proposal.md",
-    "sha256": "64dce5c0902a4986b8be980685693d6bd113fe8305a38e2d0b8518dd0fd9fbba"
-  },
-  {
-    "path": "openspec/changes/add-api-image-generation/specs/api-image-generation/spec.md",
-    "sha256": "35335dd69a54ec2ee281cb7b7fcd29ab8158f26dec9320ce290d48b945dee9ad"
-  },
-  {
-    "path": "openspec/changes/add-api-image-generation/specs/node-package/spec.md",
-    "sha256": "e7624adeb0e6a783a92cf9c1d58293b20408fde6a894dd304fd5205bc82ec408"
-  },
-  {
-    "path": "openspec/changes/add-api-image-generation/tasks.md",
-    "sha256": "e642164e6ac1e4e891522aeb7f67e24edbeb10036ba9c48bd33e75d85f0894ca"
-  },
-  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
@@ -776,8 +756,32 @@
     "sha256": "dc977772caa175b7781654834b5065841618bb73ba4e5c8e8f38d48b0a597ca2"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-add-api-image-generation/design.md",
+    "sha256": "e9be3d597ffa8230516e93d390f5d996e07685d1348911a262a12f0ac0bb6844"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-add-api-image-generation/proposal.md",
+    "sha256": "64dce5c0902a4986b8be980685693d6bd113fe8305a38e2d0b8518dd0fd9fbba"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-add-api-image-generation/specs/api-image-generation/spec.md",
+    "sha256": "35335dd69a54ec2ee281cb7b7fcd29ab8158f26dec9320ce290d48b945dee9ad"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-add-api-image-generation/specs/node-package/spec.md",
+    "sha256": "e7624adeb0e6a783a92cf9c1d58293b20408fde6a894dd304fd5205bc82ec408"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-add-api-image-generation/tasks.md",
+    "sha256": "c452300312300f9287ec44914be06cfa1faccb4d6b99daea2a96238d6831e91e"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
+  },
+  {
+    "path": "openspec/specs/api-image-generation/spec.md",
+    "sha256": "517d94cf8f373ec307a72f030869a0e5457d435454b6164fccdd51a5d8bb7b17"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",

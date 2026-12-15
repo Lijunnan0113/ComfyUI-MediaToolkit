@@ -41,4 +41,5 @@
   证据：node-package delta 已落正式规格（59 计数、差集断言、is_input_list 解包场景、新节点契约 Requirement）；api-image-generation 能力规格随归档落盘；openspec validate --all --strict 6 passed；pytest 416/172、ruff、verify_delivery 213 文件、git diff --check 全绿；实现提交晚于 0a2cc82。
 - [x] 4.2 核对设计 §4 全部用例，区分离线实跑、模拟服务和待用户宿主验证。实际付费、UI 动态端口、缓存与大图内存留给用户。不得要求用户的付费验收作为代码交付前提。
   证据：离线实跑 = Schema/预检/校验矩阵/解析/组批/对齐；模拟服务 = 并发屏障/乱序/限流/取消/RunningHub 轮询；待用户宿主验证 = 真实付费调用、UI 动态端口渲染、宿主缓存与大图内存、API易/RunningHub 联机行为（验证报告登记）。
-- [ ] 4.3 代码级交付完成后按仓库规则归档活动变更。避免手动合并增量后再次自动应用。校正相对链接，重建交付清单并再次验证。仅交付规格时保持变更活动状态。
+- [x] 4.3 代码级交付完成后按仓库规则归档活动变更。避免手动合并增量后再次自动应用。校正相对链接，重建交付清单并再次验证。仅交付规格时保持变更活动状态。
+  证据：变更移入 openspec/changes/archive/2026-12-15-add-api-image-generation；ADDED 能力落为 openspec/specs/api-image-generation/spec.md（node-package 对其引用有效）；node-package delta 已先行回写正式规格（实现提交 85aaa35，无二次自动应用）；openspec validate --all --strict 通过后重建交付清单并复验。
