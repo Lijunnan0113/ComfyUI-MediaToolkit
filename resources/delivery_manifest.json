@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "a5fcdb9aff028dfb4b5d29862608aa590b85ef05cdb3fca7fe805bd8deefb32c"
+    "sha256": "ee93667684b4a8fbfe38261f66011dfe3a8cedff8eeed9a60c53d4dcb80f1b1d"
   },
   {
     "path": "__init__.py",
@@ -16,12 +16,16 @@
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   {
+    "path": "core/api_credentials.py",
+    "sha256": "2857c3749d7f73a3f637c305554b3e09fd4b663194bb2eb78639d0a0bc8c7b79"
+  },
+  {
     "path": "core/api_http.py",
-    "sha256": "a9e6743551d78e4f93a1445067a77f85a6c0740efff92fde9bcceadc86d47586"
+    "sha256": "4c317d63c3c61b4b89b6ea5f021fe80f1f557455f432b78c0a54514d88fbe513"
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "dba1b907f3c6407fdf86e8e76166e498c93cf9d81bafeebec225e72e1c1d6031"
+    "sha256": "cdb75b750ce7967153acf6d28b0190134878a75766bf136b3f6266dd1aa5e383"
   },
   {
     "path": "core/color.py",
@@ -189,7 +193,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "4064175ea68d4835938d4bb415917f000b198fca86492f32d531e6527f3e5cbb"
+    "sha256": "cc4fe5b9b3b2c6ff84fbd224bbc6753d16efaa9b81f24a9990fa6ed50c5cda5f"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -333,7 +337,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "01f754e21dfa8255d9cd86f20aa661e4a0355035c92f98afc6d3e5274bcc19b5"
+    "sha256": "2e5b8b4da262b1a7bdcefbf8d07daead575a71aec7683d671192efb80f46202d"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -349,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "64f626e6ce30f0586fcd46ce42fa411ec0805eccd8ea99a081b5b5a299f76db8"
+    "sha256": "79f98d6c99bb1101ca07ce781e25d3ed6c0dae108a0d82350475b1c3ee737a8e"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -357,7 +361,7 @@
   },
   {
     "path": "extension.py",
-    "sha256": "ba4d0fe43672da78f42e73e260533ab1c82785ea51944d87ad4ccfa6af449b29"
+    "sha256": "f79a0f89bf2ffdc14e037c77c414ba835252e82b29dd0d9006724659a7326f03"
   },
   {
     "path": "nodes/__init__.py",
@@ -429,7 +433,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "33fa8de3c8e7f5c4647e45b4d251f7fa1e5bde616cf3f922bb7b6e49d9b54d95"
+    "sha256": "9c4636ee35d223527402748d1830df9228740b421d34a1eb235c9c2aa7751e60"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -776,16 +780,16 @@
     "sha256": "c452300312300f9287ec44914be06cfa1faccb4d6b99daea2a96238d6831e91e"
   },
   {
-    "path": "openspec/changes/fix-api-image-inputs/proposal.md",
+    "path": "openspec/changes/archive/2026-12-15-fix-api-image-inputs/proposal.md",
     "sha256": "9fa2c944506dec674e3917641e91ba051d1dd85dc0b72c817d8faa8f5e756a4d"
   },
   {
-    "path": "openspec/changes/fix-api-image-inputs/specs/api-image-generation/spec.md",
+    "path": "openspec/changes/archive/2026-12-15-fix-api-image-inputs/specs/api-image-generation/spec.md",
     "sha256": "bb7ff2bc2a27d88c14f69246c0e62b8a33b505bcaa92c98b6b94a2bd3e679849"
   },
   {
-    "path": "openspec/changes/fix-api-image-inputs/tasks.md",
-    "sha256": "a24042045e7fdd88b938b4ec909813ec45add827ae7120ac26303bbde7a17a4c"
+    "path": "openspec/changes/archive/2026-12-15-fix-api-image-inputs/tasks.md",
+    "sha256": "fc4a96c800fbcd3891e8f866c45bb4f68d28ba114a71707170e35146e36fd3f8"
   },
   {
     "path": "openspec/project.md",
@@ -817,11 +821,11 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "c70cfe573d0206f7a575750ac1928f461d3c6da6ffa4a80392369bb768dff508"
+    "sha256": "5dc6fd1f05b8bd8391831bbb8204f8f8ce5b5b318449f407309bf6b8fcb99840"
   },
   {
     "path": "requirements.txt",
-    "sha256": "c8d0fbe50e26c78f4bb5b6520f2c0305b045fd9638838c103367e3bef1a363ce"
+    "sha256": "57d075d43240f7242e5d629a2b930d470116a8be90678ac35655b27ef7d3fd8a"
   },
   {
     "path": "resources/color_charts/CC24_sRGB_finlayson2015.npy",
@@ -841,7 +845,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "d167a4f0f5705232ab7f91453374e8b1d98c2e3633de5a58574d558af78d20f7"
+    "sha256": "f3e4453e297108c6c492f443068f384a7946454cb132f13d01611cb036e09bb0"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -858,6 +862,10 @@
   {
     "path": "tools/verify_delivery.py",
     "sha256": "92f6110f96e38e5f3db131bfba7f0c2116c2513020415ad5c51bce9cf95a025d"
+  },
+  {
+    "path": "web/api_key.js",
+    "sha256": "7dd8dc95490c98abb1d5d4f3edd8d43cf2d2af3c8402a630a98d4d4e95089db8"
   },
   {
     "path": "web/media_toolkit_branding.js",

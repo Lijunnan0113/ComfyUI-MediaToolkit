@@ -17,6 +17,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Callable
 
+from .api_credentials import decode_api_key
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://api.apiyi.com"
@@ -163,16 +165,16 @@ def resolve_api_key(api_key, protocol, base_url):
     """IMG-06：直填优先；仅 Gemini 协议 + 精确默认地址 + 空 Key 时回退 APIYI_API_KEY。"""
     filled = api_key.strip() if isinstance(api_key, str) else ""
     if filled:
-        return filled
-    if protocol == "v1beta/models" and base_url == DEFAULT_BASE_URL:
-        from_env = os.environ.get(ENV_API_KEY, "").strip()
-        if from_env:
-            return from_env
-        _reject(
-            "API Key 未提供：请直填 API Key，或设置环境变量 "
-            f"{ENV_API_KEY}（仅默认 API易地址可用）"
-        )
-    _reject("API Key 未提供：请直填 API Key（自定义服务地址不继承环境密钥）")
+        key = decode_api_key(filled, base_url.strip().rstrip("/"))
+    elif protocol == "v1beta/models" and validate_base_url(base_url, protocol) == DEFAULT_BASE_URL:
+        key = os.environ.get(ENV_API_KEY, "").strip()
+        if not key:
+            _reject(f"API Key 未提供：请直填 API Key，或设置环境变量 {ENV_API_KEY}（仅默认 API易地址可用）")
+    else:
+        _reject("API Key 未提供：请直填 API Key（自定义服务地址不继承环境密钥）")
+    if not key or not key.isascii() or not key.isprintable():
+        _reject("API Key 含无效字符，请重新填写")
+    return key
 
 
 def _multipart_body(fields, files):

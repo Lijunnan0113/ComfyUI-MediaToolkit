@@ -33,7 +33,7 @@ def _reject(reason):
 
 
 def _validate_config(
-    api_format,
+    selection,
     api_key,
     base_url,
     model,
@@ -41,17 +41,11 @@ def _validate_config(
     image_count,
     aspect_ratio,
     resolution,
-    thinking_level,
-    response_modalities,
     google_search,
     timeout_seconds,
-    request_format,
-    quality,
-    moderation,
 ):
     """控件级预检（IMG-01）：全部在网络调用前完成，错误指向具体控件。"""
-    if api_format not in protocols.API_FORMATS:
-        _reject("接口协议必须从已声明选项中选择")
+    api_format = selection["api_format"]
     if not isinstance(prompt, str) or not prompt.strip():
         _reject("提示词必填：去除首尾空白后不能为空")
     if isinstance(image_count, bool) or not isinstance(image_count, int):
@@ -64,22 +58,14 @@ def _validate_config(
         _reject("单次超时必须是整数")
     if not TIMEOUT_MIN <= timeout_seconds <= TIMEOUT_MAX:
         _reject(f"单次超时必须在 {TIMEOUT_MIN}～{TIMEOUT_MAX} 秒之间")
-    if response_modalities not in protocols.RESPONSE_MODALITIES:
-        _reject("返回内容必须从已声明选项中选择")
-    if thinking_level not in protocols.THINKING_LEVELS:
-        _reject("思考强度必须从已声明选项中选择")
     if resolution not in protocols.RESOLUTIONS:
         _reject("分辨率必须从已声明选项中选择")
-    if request_format not in ("通用", "GPT Image 2"):
-        _reject("请求格式必须从已声明选项中选择")
-    if quality not in protocols.GPT_IMAGE2_QUALITIES:
-        _reject("质量必须从已声明选项中选择")
-    if moderation not in protocols.GPT_IMAGE2_MODERATIONS:
-        _reject("审核必须从已声明选项中选择")
     protocol_ratios = {
         "v1beta/models": protocols.GEMINI_RATIOS,
         "v1/images": (
-            protocols.GPT_IMAGE2_RATIOS if request_format == "GPT Image 2" else protocols.IMAGES_GENERIC_RATIOS
+            protocols.GPT_IMAGE2_RATIOS
+            if selection.get("request_format") == "GPT Image 2"
+            else protocols.IMAGES_GENERIC_RATIOS
         ),
         "v1/chat/completions": protocols.IMAGES_GENERIC_RATIOS,
         "runninghub-/openapi/v2": protocols.IMAGES_GENERIC_RATIOS,
@@ -88,9 +74,9 @@ def _validate_config(
         _reject("画面比例必须从当前协议支持的选项中选择")
     clean_base_url = validate_base_url(base_url, api_format)
     clean_model = validate_model_id(model)
-    clean_key = resolve_api_key(api_key, api_format, clean_base_url)
+    clean_key = resolve_api_key(api_key, api_format, base_url)
     return {
-        "api_format": api_format,
+        **selection,
         "api_key": clean_key,
         "base_url": clean_base_url,
         "model": clean_model,
@@ -98,13 +84,8 @@ def _validate_config(
         "image_count": image_count,
         "aspect_ratio": aspect_ratio,
         "resolution": resolution,
-        "thinking_level": thinking_level,
-        "response_modalities": response_modalities,
         "google_search": google_search,
         "timeout_seconds": timeout_seconds,
-        "request_format": request_format,
-        "quality": quality,
-        "moderation": moderation,
     }
 
 
@@ -152,8 +133,8 @@ class GenerateImageByAPI(io.ComfyNode):
                 "参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。"
                 "四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、"
                 "Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。"
-                "直接填入的 Key 会随工作流或图片元数据保存：分享前请移除密钥并检查图片元数据。"
-                "默认 API易 Gemini 配置留空 Key 时可使用环境变量 APIYI_API_KEY。"
+                "前端扩展会遮罩并加密直填密钥。上游连线、外部 API 明文输入和旧文件可能保留原文。"
+                "分享前移除密钥并检查图片元数据，密文在同一宿主进程内仍可使用。"
                 "节点不跟随 HTTP 重定向，下载成图不发送鉴权头。失败的请求可能已计费；"
                 "断线时远端可能已计费。线上效果与真实服务行为待用户手动验收。"
             ),
@@ -179,7 +160,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     display_name="提示词",
                     default="",
                     multiline=True,
-                    tooltip="必填；图 1、图 2 按展开后的次序理解。去除首尾空白后不能为空。",
+                    tooltip="多行文本，可直填或连接单个 STRING。保留内部换行，去除首尾空白后不能为空。图 1、图 2 按参考图展开次序理解。",
                 ),
                 io.DynamicCombo.Input(
                     "api_format",
@@ -262,9 +243,10 @@ class GenerateImageByAPI(io.ComfyNode):
                     default="",
                     multiline=False,
                     tooltip=(
-                        "直填原始密钥（无需 Bearer 前缀）；直填值可能随工作流或图片元数据保存，"
-                        "分享前移除密钥并检查图片元数据。仅默认 API易地址 + Gemini 协议 + 本栏留空时"
-                        "回退环境变量 APIYI_API_KEY；自定义地址不继承环境密钥。"
+                        "默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。"
+                        "直填原始密钥（无需 Bearer 前缀，最多 318 字节），请先核对 Base URL。"
+                        "在 localhost 或 HTTPS 下启用本包前端扩展后，普通工作流只保存遮罩，执行时密文绑定首次提交的地址。"
+                        "重新打开工作流、重启宿主或更换地址后请重新填写。未启用扩展时明文可能随工作流或图片元数据保存。"
                     ),
                 ),
                 io.String.Input(
@@ -365,18 +347,11 @@ class GenerateImageByAPI(io.ComfyNode):
         timeout_seconds,
         google_search,
         images=None,
-        response_modalities="IMAGE",
-        thinking_level="medium",
-        request_format="通用",
-        quality="medium",
-        moderation="auto",
     ):
-        """is_input_list 节点：widget 标量以 [值] 包装到达，先解包再校验（node-package 规格）。
-
-        宿主对 is_input_list 节点整批单次执行；本方法一次调度完成全部 N 个并发生成。
-        """
+        """宿主整批调用一次。动态控件按字典嵌套，仅叶子值带列表包装。"""
         prompt = cls._unwrap_scalar(prompt, "提示词", str)
-        api_format = cls._unwrap_scalar(api_format, "接口协议", str)
+        protocol_field = next(field for field in cls.define_schema().inputs if field.id == "api_format")
+        selection = cls._protocol_options(protocol_field, api_format)
         api_key = cls._unwrap_scalar(api_key, "API Key", str)
         base_url = cls._unwrap_scalar(base_url, "Base URL", str)
         model = cls._unwrap_scalar(model, "模型名", str)
@@ -385,16 +360,10 @@ class GenerateImageByAPI(io.ComfyNode):
         resolution = cls._unwrap_scalar(resolution, "分辨率", str)
         timeout_seconds = cls._unwrap_scalar(timeout_seconds, "单次超时", int)
         google_search = cls._unwrap_scalar(google_search, "Google 搜索", bool)
-        response_modalities = cls._unwrap_scalar(response_modalities, "返回内容", str)
-        thinking_level = cls._unwrap_scalar(thinking_level, "思考强度", str)
-        request_format = cls._unwrap_scalar(request_format, "请求格式", str)
-        quality = cls._unwrap_scalar(quality, "画质", str)
-        moderation = cls._unwrap_scalar(moderation, "审核", str)
 
         config = _validate_config(
-            api_format, api_key, base_url, model, prompt, image_count, aspect_ratio,
-            resolution, thinking_level, response_modalities, google_search,
-            timeout_seconds, request_format, quality, moderation,
+            selection, api_key, base_url, model, prompt, image_count, aspect_ratio,
+            resolution, google_search, timeout_seconds,
         )
         validate_parameters(cls, locals())
         references = protocols.collect_reference_images(images)
@@ -431,6 +400,27 @@ class GenerateImageByAPI(io.ComfyNode):
 
     # ── is_input_list 解包 ────────────────────────────────────────────
 
+    @classmethod
+    def _protocol_options(cls, field, values):
+        """DynamicCombo 的同名键保存选择值，其余键仅解析当前分支。"""
+        if not isinstance(values, dict):
+            _reject(f"{field.display_name}缺少动态选项，请重新选择")
+        selected = cls._unwrap_scalar(values.get(field.id), field.display_name, str)
+        option = next((item for item in field.options if item.key == selected), None)
+        if option is None:
+            _reject(f"{field.display_name}必须从已声明选项中选择")
+        result = {field.id: selected}
+        for child in option.inputs:
+            value = values.get(child.id)
+            if isinstance(child, io.DynamicCombo.Input):
+                result.update(cls._protocol_options(child, value))
+            else:
+                choice = cls._unwrap_scalar(value, child.display_name, str)
+                if choice not in child.options:
+                    _reject(f"{child.display_name}必须从已声明选项中选择")
+                result[child.id] = choice
+        return result
+
     @staticmethod
     def _unwrap_scalar(value, label, expected_type):
         """解包宿主 list 包装；多值标量报错（不得静默取首项）。"""
@@ -438,7 +428,7 @@ class GenerateImageByAPI(io.ComfyNode):
             if len(value) == 1:
                 value = value[0]
             elif len(value) == 0:
-                return None
+                _reject(f"{label}收到空列表，请提供一个值")
             else:
                 _reject(f"{label}收到多个值（{len(value)} 个）；标量参数只能有一个值，请检查连线是否误接列表")
         if expected_type is int:

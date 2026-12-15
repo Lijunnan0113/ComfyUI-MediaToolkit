@@ -197,6 +197,7 @@ def test_api_image_generation_native_contract():
     }
     assert expected_scalars.issubset(set(ids))
     by_id = {x.id: x for x in schema.inputs}
+    assert by_id["prompt"].io_type == "STRING" and by_id["prompt"].multiline
     count_field = by_id["image_count"]
     assert (count_field.min, count_field.max, count_field.default) == (1, 16, 1)
     assert by_id["timeout_seconds"].default == 360

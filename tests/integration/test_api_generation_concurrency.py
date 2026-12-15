@@ -13,6 +13,8 @@ import time
 import numpy as np
 import pytest
 import torch
+from comfy_api.internal import make_locked_method_func
+from comfy_api.latest import _io
 from mediatoolkit.core import api_protocols as protocols
 from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
 from PIL import Image
@@ -139,25 +141,59 @@ def node_kwargs(**overrides):
         "resolution": ["2K"],
         "timeout_seconds": [360],
         "google_search": [False],
-        "images": {},
-        "response_modalities": ["IMAGE"],
-        "thinking_level": ["medium"],
-        "request_format": ["通用"],
-        "quality": ["medium"],
-        "moderation": ["auto"],
     }
+    images = overrides.pop("images", {})
+    kwargs.update({f"images.{k}": v for k, v in images.items()})
     kwargs.update(overrides)
+    if kwargs["api_format"] == ["v1beta/models"]:
+        kwargs.setdefault("api_format.response_modalities", ["IMAGE"])
+        kwargs.setdefault("api_format.thinking_level", ["medium"])
     return kwargs
 
 
 def run_node(transport, **overrides):
-    """以注入 transport 执行节点（宿主 list 包装形态）。"""
-    original = GenerateImageByAPI._transport
-    GenerateImageByAPI._transport = classmethod(lambda cls: transport)
-    try:
-        return GenerateImageByAPI.execute(**node_kwargs(**overrides))
-    finally:
-        GenerateImageByAPI._transport = classmethod(original)
+    """按 execution.py 先展开 Schema，再将列表输入组装为 V3 动态字典。"""
+    values = node_kwargs(**overrides)
+    live = {k: v[0] if v else None for k, v in values.items()}
+    node = GenerateImageByAPI
+    node.VALIDATE_CLASS()
+    _, _, data = _io.get_finalized_class_inputs(node.INPUT_TYPES(), live)
+    inputs = _io.build_nested_inputs(values, data, input_is_list=node.INPUT_IS_LIST)
+    data["hidden_inputs"] = {}
+    clone = node.PREPARE_CLASS_CLONE(data)
+    clone._transport = classmethod(lambda cls: transport)
+    return make_locked_method_func(node, node.FUNCTION, clone)(**inputs)
+
+
+@pytest.mark.parametrize(
+    "protocol, selection",
+    [
+        ("v1beta/models", {"response_modalities": "IMAGE+TEXT", "thinking_level": "high"}),
+        ("v1/images", {"request_format": "通用"}),
+        ("v1/images", {"request_format": "GPT Image 2", "request_format.quality": "high",
+                       "request_format.moderation": "low"}),
+        ("v1/chat/completions", {}),
+        ("runninghub-/openapi/v2", {"quality": "high"}),
+    ],
+)
+def test_sdk_dynamic_protocol_and_multiline_prompt(monkeypatch, protocol, selection):
+    requests = []
+
+    def generate(transport, config, prepared):
+        protocols.build_generation_request(config, prepared)
+        requests.append((config, prepared.prompt))
+        return tensor_from_color(RED), ""
+
+    monkeypatch.setattr(protocols, "execute_generation", generate)
+    run_node(
+        InstantTransport([]), prompt=["  第一行\n第二行  "], image_count=[1], aspect_ratio=["1:1"],
+        api_format=[protocol], **{f"api_format.{k}": [v] for k, v in selection.items()},
+    )
+    ((config, prompt),) = requests
+    assert prompt == "第一行\n第二行"
+    assert config["api_format"] == protocol
+    for name, value in selection.items():
+        assert config[name.split(".")[-1]] == value
 
 
 # ── IMG-01：预检在网络调用前完成 ──────────────────────────────────────
@@ -167,7 +203,17 @@ def run_node(transport, **overrides):
     "overrides, match",
     [
         ({"api_key": [""]}, "API Key 未提供"),
+        ({"api_key": ["••••••••"]}, "重新填写"),
+        ({"api_key": ["mtk-rsa1:bad"]}, "重新填写"),
+        ({"api_key": ["test-key\nheader"]}, "无效字符"),
         ({"prompt": ["   "]}, "提示词"),
+        ({"prompt": []}, "提示词"),
+        ({"prompt": [42]}, "提示词必须是文本"),
+        ({"api_format": ["v1beta/models", "v1/images"]}, "接口协议收到多个值"),
+        ({"api_format.thinking_level": ["high", "medium"]}, "思考强度收到多个值"),
+        ({"api_format": ["runninghub-/openapi/v2"], "api_format.quality": ["low"]}, "画质"),
+        ({"api_format": ["v1/images"], "api_format.request_format": ["GPT Image 2"],
+          "api_format.request_format.quality": ["high"], "api_format.request_format.moderation": []}, "审核"),
         ({"model": [""]}, "模型名"),
         ({"base_url": ["http://api.apiyi.com"]}, "HTTPS"),
         ({"image_count": [0]}, "生成张数"),
@@ -177,7 +223,8 @@ def run_node(transport, **overrides):
         ({"timeout_seconds": [10]}, "单次超时"),
     ],
 )
-def test_invalid_configuration_fails_before_any_request(overrides, match):
+def test_invalid_configuration_fails_before_any_request(monkeypatch, overrides, match):
+    monkeypatch.delenv("APIYI_API_KEY", raising=False)
     transport = InstantTransport([])
     with pytest.raises((ValueError, RuntimeError), match=match):
         run_node(transport, **overrides)
