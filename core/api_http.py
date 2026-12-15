@@ -215,7 +215,16 @@ class TransportError(RuntimeError):
     """传输层异常的受控转译：只公开阶段与异常类型，不回显 URL、正文或异常原文（IMG-15）。"""
 
 
-def _post(transport, request, timeout):
+# 阶段标签与费用提示：只有生成创建请求可能已计费；上传/查询失败不附带计费提示（IMG-12）。
+_POST_STAGE_LABELS = {
+    "generation": ("生成请求", "；远端结果未知，可能已计费"),
+    "upload": ("参考图上传", "；未创建任何生成任务"),
+    "query": ("任务查询", "；任务可能仍在远端执行"),
+}
+
+
+def _post(transport, request, timeout, kind="generation"):
+    label, hint = _POST_STAGE_LABELS[kind]
     transport.cancel_check()
     try:
         with transport.opener(request, timeout=timeout) as response:
@@ -224,24 +233,32 @@ def _post(transport, request, timeout):
         if 400 <= error.code < 600:
             # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
             return error.code, b""
-        raise TransportError(f"请求传输失败（HTTP {error.code}）") from None
+        raise TransportError(f"{label}传输失败（HTTP {error.code}）{hint}") from None
     except (TimeoutError, OSError) as error:
         # 超时与断线都不推断远端已撤销；异常链不保留原始异常文本。
-        raise TransportError(f"请求超时或断线（{type(error).__name__}）；远端结果未知，可能已计费") from None
+        raise TransportError(f"{label}超时或断线（{type(error).__name__}）{hint}") from None
+    except TransportError:
+        raise
+    except Exception as error:
+        # opener/响应读取抛出的任意异常（含 ValueError 等）：只公开类型名，不拼接原文（IMG-15）。
+        raise TransportError(f"{label}传输失败（{type(error).__name__}）{hint}") from None
 
 
-def post_json(transport, url, api_key, payload, timeout):
-    """带 Bearer 的 JSON POST；重定向按 HTTPError 上抛（不向新地址发送密钥）。"""
+def post_json(transport, url, api_key, payload, timeout, kind="generation"):
+    """带 Bearer 的 JSON POST；重定向按 HTTPError 上抛（不向新地址发送密钥）。
+
+    kind 标记请求阶段（generation/upload/query），只影响失败诊断的阶段与费用提示。
+    """
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         method="POST",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
     )
-    return _post(transport, request, timeout)
+    return _post(transport, request, timeout, kind)
 
 
-def post_multipart(transport, url, api_key, fields, files, timeout):
+def post_multipart(transport, url, api_key, fields, files, timeout, kind="generation"):
     body, content_type = _multipart_body(fields, files)
     request = urllib.request.Request(
         url,
@@ -249,7 +266,7 @@ def post_multipart(transport, url, api_key, fields, files, timeout):
         method="POST",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": content_type},
     )
-    return _post(transport, request, timeout)
+    return _post(transport, request, timeout, kind)
 
 
 def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
@@ -267,13 +284,16 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
         raise TransportError(f"下载成图失败（HTTP {error.code}）；节点不跟随重定向，请核对服务商结果链接。") from None
     except (TimeoutError, OSError) as error:
         raise TransportError(f"下载成图失败（{type(error).__name__}）") from None
+    except Exception as error:
+        # 读取响应的任意异常：只公开类型名（IMG-15）。
+        raise TransportError(f"下载成图失败（{type(error).__name__}）") from None
     if status != 200:
         raise TransportError(f"下载成图失败（HTTP {status}）；请稍后重试或核对服务商结果链接。")
     if len(data) > DOWNLOAD_MAX_BYTES:
-        raise RuntimeError("下载成图超过本地大小上限，已放弃；请降低分辨率后重试。")
+        raise TransportError("下载成图超过本地大小上限，已放弃；请降低分辨率后重试。")
     if data[:6] not in (b"\x89PNG\r\n", b"GIF89a", b"GIF87a") and not (
         data[:2] == b"\xff\xd8" or data[:4] == b"RIFF" or data[:2] == b"BM"
     ):
-        raise RuntimeError("下载内容不是可识别的图片格式；已放弃（不回显内容）。")
+        raise TransportError("下载内容不是可识别的图片格式；已放弃（不回显内容）。")
     logger.info("成图下载完成：%s 字节（Content-Type=%s）。", len(data), content_type.split(";")[0])
     return data

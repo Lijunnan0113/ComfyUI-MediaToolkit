@@ -143,10 +143,13 @@ def test_a02_schema_ratio_union_matches_capability_table():
     for capability in protocols.PROTOCOL_CAPABILITIES.values():
         expected.update(capability["ratios"])
     assert union == expected
-    metadata = by_id["aspect_ratio"].extra_dict["mediatoolkit"]
-    assert set(metadata["ratios_by_branch"]) == set(protocols.PROTOCOL_CAPABILITIES)
-    for key, capability in protocols.PROTOCOL_CAPABILITIES.items():
-        assert metadata["ratios_by_branch"][key] == list(capability["ratios"])
+    # 第二轮修订：分支比例表只维护在 api_format 元数据（frontend_branches），aspect_ratio 不再重复一份。
+    assert "mediatoolkit" not in by_id["aspect_ratio"].extra_dict
+    api_meta = by_id["api_format"].extra_dict["mediatoolkit"]
+    for formats in api_meta["branches"].values():
+        for entry in formats.values():
+            assert set(entry["ratios"]) <= union
+    assert protocols.frontend_branches() == api_meta["branches"]
 
 
 @pytest.mark.parametrize("branch", list(BRANCHES))
@@ -280,13 +283,18 @@ def decode_first_inline(body):
 
 
 def test_a06_float_dtypes_produce_identical_rgb():
-    pixels = {}
-    for dtype in (torch.float32, torch.float16, torch.bfloat16):
+    """BF16/FP16/FP32 均为合法输入。量化沿用基线截断（不四舍五入）：fp16 对 128/255 的最近表示
+    0.501953×255=127.998 截断为 127；fp32/bfloat16 得 128。四舍五入是 6b22e88 未授权的变化，不恢复。"""
+    expected = {
+        torch.float32: (0, 128, 255),
+        torch.float16: (0, 127, 255),
+        torch.bfloat16: (0, 128, 255),
+    }
+    for dtype, rgb in expected.items():
         transport = RecordingTransport(("generateContent", gemini_ok()))
-        run_node(transport, images={"image_1": [tensor_from_color((12, 200, 34), dtype=dtype)]})
-        pixels[str(dtype)] = np.asarray(decode_first_inline(transport.bodies("generateContent")[0])).copy()
-    assert len({str(value) for value in pixels.values()}) == 1
-    assert tuple(pixels["torch.float32"][0, 0]) == (12, 200, 34)
+        run_node(transport, images={"image_1": [tensor_from_color((0, 128, 255), dtype=dtype)]})
+        decoded = tuple(np.asarray(decode_first_inline(transport.bodies("generateContent")[0]))[0, 0])
+        assert decoded == rgb, dtype
 
 
 @pytest.mark.parametrize("channels, expected", [(1, (7, 7, 7)), (3, (7, 8, 9)), (4, (7, 8, 9))])

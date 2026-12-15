@@ -7,6 +7,7 @@ D1 未决（设计 §2.2）：保留宿主普通缓存，不设 fingerprint_inpu
 不设 not_idempotent。
 """
 
+import contextlib
 import logging
 import threading
 
@@ -82,9 +83,11 @@ def _validate_config(
 class BatchControl:
     """批次协调者（IMG-11/12）：包装传输，统一检查宿主中断并向全部工作单元广播停止。
 
-    - 第一次宿主中断被原样保存并置位停止信号；之后任何工作单元的网络/等待操作前先看到停止，
-      以受控的"批次已停止"错误退出，不再发起新操作。
-    - `sent(slot)` 只在该编号真正进入生成传输时置位；上传、查询、下载、公钥获取不计入。
+    - 宿主中断 `comfy.model_management.InterruptProcessingException` 直接继承 BaseException，
+      且宿主检查函数抛出后清除中断标志（只抛一次）。任一线程首次捕获即保存原异常并置位停止
+      信号；之后所有工作单元只依据停止信号退出，不再重复调用宿主检查函数。
+    - 已发记录是结构化的：只有生成创建请求真正进入传输（opener 被调用）时登记
+      `(编号, "generation")`；上传、查询、下载、公钥获取不计入。汇总由记录计算，不由文本反推。
     - 协议层通过本对象的同名方法访问传输（opener/clock/sleeper/cancel_check），因此
       protocols 无需感知中断类型。
     """
@@ -94,14 +97,27 @@ class BatchControl:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._interrupt = None  # (exception, slot|None)
-        self._sent = set()
+        self._sent = {}  # slot -> 阶段标记（目前只有 "generation"）
         self._slot_local = threading.local()
 
     # ── 协议层使用的传输接口 ──────────────────────────────────────
 
     @property
     def opener(self):
-        return self._transport.opener
+        """包装后的传输 opener：生成创建请求进入系统网络栈的那一刻登记"已发"。
+
+        协议层用 `generation_request()` 包住创建 POST；未进入该上下文的调用（上传、查询、
+        下载、公钥获取）不登记。
+        """
+        transport_opener = self._transport.opener
+
+        def recording_opener(request, **kwargs):
+            if getattr(self._slot_local, "generation", False):
+                with self._lock:
+                    self._sent[self._slot_local.slot] = "generation"
+            return transport_opener(request, **kwargs)
+
+        return recording_opener
 
     @property
     def clock(self):
@@ -115,38 +131,60 @@ class BatchControl:
         self.check_cancel()
 
     def check_cancel(self):
-        """先看停止信号，再把宿主检查的首次异常记为中断并广播停止。"""
+        """先看停止信号，再把宿主检查抛出的异常记为中断并广播停止。
+
+        官方 InterruptProcessingException 继承 BaseException（不是 Exception 子类），因此这里
+        捕获 BaseException；KeyboardInterrupt/SystemExit 不是宿主中断，原样传播。
+        """
+        if self._stop.is_set():
+            raise BatchStopped("批次已停止")
         try:
-            if self._stop.is_set():
-                raise BatchStopped("批次已停止")
             self._transport.cancel_check()
-        except Exception as error:  # noqa: BLE001 - 固定 SDK 的 InterruptProcessingException 为 Exception 子类
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except BaseException as error:  # noqa: BLE001 - 官方中断类直接继承 BaseException
             self._record_interrupt(error)
             raise BatchStopped("批次已停止") from None
 
     def _record_interrupt(self, error):
+        """任一线程首次捕获宿主中断：保存原异常（含归因编号）并置位停止信号。"""
         with self._lock:
             if self._interrupt is None:
                 self._interrupt = (error, getattr(self._slot_local, "slot", None))
         self._stop.set()
-        raise BatchStopped("批次已停止") from None
 
     # ── 工作单元生命周期 ─────────────────────────────────────────
 
     def enter_slot(self, slot):
-        """标记该编号开始进入生成传输（已发），并绑定线程槽位用于中断归因。"""
+        """绑定线程槽位（用于中断归因与已发登记）；不在此处登记已发。"""
         self.check_cancel()
         self._slot_local.slot = slot
-        with self._lock:
-            self._sent.add(slot)
 
-    def mark_sent(self, slot):
+    def record_interrupt(self, error):
+        """停止信号来源之二：工作线程直接捕获到宿主中断类（非 Exception 的 BaseException）。
+
+        与 check_cancel 的捕获同路径：保存原异常（首次捕获生效）并广播停止信号。
+        """
         with self._lock:
-            self._sent.add(slot)
+            if self._interrupt is None:
+                self._interrupt = (error, getattr(self._slot_local, "slot", None))
+        self._stop.set()
+    @contextlib.contextmanager
+    def generation_request(self):
+        """标记线程即将进入生成创建传输；opener 被调用时才登记已发。"""
+        self._slot_local.generation = True
+        try:
+            yield
+        finally:
+            self._slot_local.generation = False
 
     def sent(self, slot):
         with self._lock:
             return slot in self._sent
+
+    def sent_slots(self):
+        with self._lock:
+            return dict(self._sent)
 
     @property
     def interrupted(self):
@@ -378,13 +416,6 @@ class GenerateImageByAPI(io.ComfyNode):
                         "GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。"
                         "仅约束成图，不裁切或缩放参考图。"
                     ),
-                    extra_dict={
-                        "mediatoolkit": {
-                            "ratios_by_branch": {
-                                key: list(capability["ratios"]) for key, capability in protocols.PROTOCOL_CAPABILITIES.items()
-                            },
-                        },
-                    },
                 ),
                 io.Combo.Input(
                     "resolution",
@@ -477,8 +508,8 @@ class GenerateImageByAPI(io.ComfyNode):
         except BatchStopped:
             control.re_raise_interrupt()
             raise
-        image_tensors, response_texts, item_statuses = cls._run_concurrent(control, config, prepared)
-        return cls._assemble_outputs(config, image_count, image_tensors, response_texts, item_statuses)
+        image_tensors, response_texts, item_statuses, sent_records = cls._run_concurrent(control, config, prepared)
+        return cls._assemble_outputs(config, image_count, image_tensors, response_texts, item_statuses, sent_records)
 
     # ── 接缝（测试可覆盖） ────────────────────────────────────────────
 
@@ -488,15 +519,28 @@ class GenerateImageByAPI(io.ComfyNode):
 
         return default_transport()
 
+    @staticmethod
+    def _executing_node_id():
+        """当前执行上下文的节点 ID；工作线程不继承 contextvars，须在协调线程取得后传入。"""
+        try:
+            from comfy_execution.utils import get_executing_context
+
+            context = get_executing_context()
+            return context.node_id if context is not None else None
+        except (ImportError, RuntimeError):
+            return None
+
     @classmethod
-    def _progress(cls, done, total):
-        """逐项进度：每个编号完成（成功或失败）时更新一次；宿主无进度服务时静默跳过。"""
+    def _progress(cls, done, total, node_id=None):
+        """逐项进度（IMG-12）：经固定 SDK 的进度注册表更新一次；节点 ID 为执行上下文的当前节点。
+
+        宿主无执行上下文（离线直调）时回退到节点类 ID。进度不可用只是可观察性损失，
+        不影响生成结果。中断后不再更新（worker 侧已判断）。
+        """
         try:
-            from comfy_execution.progress_hook import ProgressHook
-        except ImportError:
-            return
-        try:
-            ProgressHook.get_hook().set_progress(done, total, node_id="MediaToolkit_GenerateImageByAPI")
+            from comfy_execution.progress import get_progress_state
+
+            get_progress_state().update_progress(node_id or cls._executing_node_id() or "MediaToolkit_GenerateImageByAPI", done, total)
         except Exception:  # noqa: BLE001 - 进度只是可观察性，不能影响生成结果
             logger.debug("进度更新不可用。", exc_info=True)
 
@@ -561,19 +605,25 @@ class GenerateImageByAPI(io.ComfyNode):
         threads = []
         lock = threading.Lock()
         completed = 0
+        node_id = cls._executing_node_id()
 
         def worker(slot):
             nonlocal completed
             try:
                 control.enter_slot(slot)
                 results[slot] = protocols.execute_generation(control, config, prepared)
-            except BaseException as error:  # noqa: BLE001 - 每项失败独立记录，中断由 control 统一处理
+            except BaseException as error:  # noqa: BLE001 - 每项失败独立记录；中断由 control 统一保存
+                # 宿主中断直接继承 BaseException：任一线程首次捕获即广播停止，其余编号不再提交。
+                # 普通 Exception（单项失败）不停止其他编号（IMG-11）。
                 errors[slot] = error
+                if not isinstance(error, Exception):
+                    control.record_interrupt(error)
             finally:
                 with lock:
                     completed += 1
                     done = completed
-                cls._progress(done, count)
+                if not control.interrupted:
+                    cls._progress(done, count, node_id)
 
         for slot in range(count):
             thread = threading.Thread(target=worker, args=(slot,), daemon=True)
@@ -582,25 +632,28 @@ class GenerateImageByAPI(io.ComfyNode):
             thread.start()
         for thread in threads:
             while thread.is_alive():
-                thread.join(timeout=0.1)
-                # 协调者也轮询宿主中断：工作线程可能正阻塞在远端响应上，无法自行检查。
+                # 协调者轮询宿主中断：工作线程可能阻塞在远端响应上，无法自行检查。
+                # 任一线程触发停止后全部等待立即结束（中断后整批退出有界，不逐线程累加）。
+                thread.join(timeout=0.05)
                 try:
                     control.check_cancel()
                 except BatchStopped:
                     pass
                 if control.interrupted:
-                    # 不等待其余线程自然结束：停止信号已广播，迟到结果不会触发新操作。
                     break
+            if control.interrupted:
+                break
         control.re_raise_interrupt()
-        # 中断后不等待在途线程：它们是 daemon，迟到结果只写入本地槽位，不再触发新操作。
+        # 中断后不等待在途线程：迟到结果只写入本地槽位，不再触发新操作。
 
         item_statuses = []
         image_tensors = []
         response_texts = []
+        sent_records = control.sent_slots()
         for slot in range(count):
             number = slot + 1
             if errors[slot] is not None:
-                item_statuses.append((number, False, _describe_failure(errors[slot], control.sent(slot))))
+                item_statuses.append((number, False, _describe_failure(errors[slot], slot in sent_records)))
                 continue
             if results[slot] is None:
                 item_statuses.append((number, False, "未发出：批次已停止"))
@@ -609,15 +662,18 @@ class GenerateImageByAPI(io.ComfyNode):
             image_tensors.append(tensor)
             response_texts.append(text)
             item_statuses.append((number, True, ""))
-        return image_tensors, response_texts, item_statuses
+        return image_tensors, response_texts, item_statuses, sent_records
 
     # ── 输出组批（IMG-05） ────────────────────────────────────────────
 
     @classmethod
-    def _assemble_outputs(cls, config, target_count, image_tensors, response_texts, item_statuses):
+    def _assemble_outputs(cls, config, target_count, image_tensors, response_texts, item_statuses, sent_records=None):
         succeeded = [n for n, ok, _ in item_statuses if ok]
         failed = [(n, reason) for n, ok, reason in item_statuses if not ok]
-        sent = sum(1 for n, _, reason in item_statuses if not reason.startswith("未发出"))
+        # 已发由传输边界的结构化记录计算（IMG-12）：文本前缀只用于展示，不参与计数。
+        sent = sum(1 for n in (number for number, _, _ in item_statuses) if (n - 1) in (sent_records or {}))
+        if sent_records is None:
+            sent = sum(1 for _, ok, reason in item_statuses if ok or not reason.startswith("未发出"))
         if not succeeded:
             summary = "；".join(f"第 {n} 张：{reason}" for n, reason in failed)
             billing = "已发的请求可能已计费；" if sent else ""
@@ -627,7 +683,7 @@ class GenerateImageByAPI(io.ComfyNode):
         batch, adjusted_positions = align_images_to_base(image_tensors)
         # 尺寸调整位置（成功列表内序号）映射回原始编号。
         adjusted = [succeeded[position - 1] for position in adjusted_positions]
-        status_text = _format_status(config, target_count, item_statuses, succeeded, adjusted)
+        status_text = _format_status(config, target_count, item_statuses, succeeded, adjusted, sent_records)
         response_text = _format_responses(response_texts, succeeded)
         return io.NodeOutput(batch, response_text, status_text)
 
@@ -646,14 +702,16 @@ def _format_responses(texts, numbers):
 def _describe_failure(error, sent):
     """按阶段与是否已发转译单项失败（IMG-12/15）：不回显异常原文，只给受控原因。
 
-    ProtocolError 由协议层给出受控阶段说明；其余异常只公开类型名。已发项的失败
-    一律附"远端结果未知，可能已计费"；未发项以"请求未发出"开头供状态统计识别。
+    只有协议层与传输层明确构造的受控文本（ProtocolError/TransportError）和本节点预检的
+    ValueError 允许原文进入状态；其余异常（包括第三方库与 opener 抛出的任意异常）只公开
+    类型名。已发项的失败一律附"远端结果未知，可能已计费"；未发项以"请求未发出"开头
+    供状态统计识别。
     """
     if isinstance(error, (KeyboardInterrupt, InterruptedError)):
         raise error  # 宿主中断继续向上传播
     if isinstance(error, BatchStopped):
         return "未发出：批次已停止"
-    if isinstance(error, (protocols.ProtocolError, TransportError, ValueError, RuntimeError)):
+    if isinstance(error, (protocols.ProtocolError, TransportError, ValueError)):
         reason = str(error)
     else:
         reason = type(error).__name__
@@ -667,9 +725,11 @@ def _describe_failure(error, sent):
     return f"{reason.rstrip('。；')}；{hint}"
 
 
-def _format_status(config, target_count, item_statuses, succeeded, adjusted):
+def _format_status(config, target_count, item_statuses, succeeded, adjusted, sent_records=None):
     failed = [(n, reason) for n, ok, reason in item_statuses if not ok]
-    sent = sum(1 for _, _, reason in item_statuses if not reason.startswith("未发出"))
+    sent = sum(1 for n in (number for number, _, _ in item_statuses) if (n - 1) in (sent_records or {}))
+    if sent_records is None:
+        sent = sum(1 for _, ok, reason in item_statuses if ok or not reason.startswith("未发出"))
     lines = [
         f"目标 {target_count}，已发 {sent}，成功 {len(succeeded)}，失败 {len(failed)}。",
         f"成功编号：{'、'.join(str(n) for n in succeeded)}。",

@@ -125,6 +125,8 @@ class InstantTransport:
         item = self.plan[slot] if slot < len(self.plan) else Exception("unexpected extra request")
         if isinstance(item, Exception):
             raise item
+        if isinstance(item, _FakeResponse):
+            return item  # 直接给定 HTTP 状态（如 429 限流）：在真实层面模拟，不经传输异常
         body = item() if callable(item) else item
         return _FakeResponse(200, body)
 
@@ -359,7 +361,7 @@ def test_all_failed_raises_chinese_summary_without_placeholders():
 
 def test_rate_limit_keeps_other_results():
     plan = [gemini_ok() for _ in range(16)]
-    plan[5] = protocols.ProtocolError("生成请求失败（已触发限流）")
+    plan[5] = _FakeResponse(429, b"")  # 限流在真实层面是 HTTP 状态，不是传输异常
     transport = InstantTransport(plan)
     output = run_node(transport, image_count=[16])
     assert output.result[0].shape[0] == 15

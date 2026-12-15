@@ -1,79 +1,99 @@
-// IMG-08 前端联动：用最小 LiteGraph stub 加载 web/api_linkage.js，验证比例子集、无效旧值重置、字段显隐与实例隔离。
+// IMG-08 前端联动（第二轮修订）：用固定 SDK 的真实节点定义结构加载 web/api_linkage.js。
+// 验证：元数据路径 nodeData.input.required.api_format[1].mediatoolkit、官方 ComboWidget options.values、
+// 无效比例保留原值并标记待重选、协议子控件延迟创建、工作流重载重新应用、多实例隔离、零服务调用。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const linkage = JSON.parse(fs.readFileSync(0, 'utf8'));
 const source = fs.readFileSync('web/api_linkage.js', 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
 let extension;
 let services = 0;
+let warnings = 0;
+const originalWarn = console.warn;
+console.warn = (...args) => { if (String(args[0]).includes('画面比例')) warnings++; };
 globalThis.fetch = () => { services++; throw new Error('联动不得发请求'); };
 new Function('app', 'fetch', source)({ registerExtension: (ext) => { extension = ext; } }, globalThis.fetch);
 
-function makeNode(comfyClass = 'MediaToolkit_GenerateImageByAPI') {
-  const widget = (name, value, options) => ({
-    name, value, options: options ? [...options] : undefined, type: 'combo',
+function widget(name, value, values) {
+  return {
+    name, value, type: 'combo',
+    options: values === undefined ? undefined : { values: [...values] },
     computeSize() { this.sized = (this.sized ?? 0) + 1; },
-  });
+  };
+}
+
+function makeNode(comfyClass = 'MediaToolkit_GenerateImageByAPI', widgets) {
   const node = {
     comfyClass,
-    widgets: [
+    widgets: widgets ?? [
       widget('api_format', 'v1beta/models'),
       widget('aspect_ratio', '4:5', linkage.allRatios),
       widget('resolution', '2K', ['1K', '2K', '4K']),
       widget('google_search', false),
-      widget('api_format.response_modalities', 'IMAGE'),
-      widget('api_format.thinking_level', 'medium'),
-      widget('api_format.request_format', '通用'),
-      widget('api_format.request_format.quality', 'high'),
-      widget('api_format.request_format.moderation', 'low'),
       widget('api_key', ''),
       widget('prompt', ''),
     ],
   };
-  node.constructor = { nodeData: { input: { api_format: { mediatoolkit: linkage.meta } } } };
+  // 固定 SDK GET_NODE_INFO_V1 的扁平形态：required.api_format = ["COMBO", {values, mediatoolkit, ...}]。
+  node.constructor = { nodeData: { input: { required: { api_format: ['COMBO', { values: ['v1beta/models', 'v1/images', 'v1/chat/completions', 'runninghub-/openapi/v2'], mediatoolkit: linkage.meta }] } } } };
   extension.nodeCreated(node);
   return node;
 }
 const w = (node, name) => node.widgets.find((x) => x.name === name);
+const ratioValues = (node) => w(node, 'aspect_ratio').options.values;
 const hidden = (node, name) => w(node, name).type === 'hidden';
+const addWidget = (node, ...args) => { const created = widget(...args); node.widgets.push(created); node.onWidgetAdded?.(created.name); return created; };
 
 const a = makeNode();
 const b = makeNode();
-// Gemini：比例子集为 Gemini 比例，搜索可见，Images 子控件隐藏。
-assert.deepEqual(w(a, 'aspect_ratio').options, linkage.gemini);
+// 真实 ComboWidget 结构：绑定回调生效，比例子集写入 options.values，4:5 在 Gemini 内合法保持。
+assert.equal(typeof w(a, 'api_format').callback, 'function');
+assert.deepEqual(ratioValues(a), linkage.gemini);
+assert.equal(w(a, 'aspect_ratio').value, '4:5');
 assert.equal(hidden(a, 'google_search'), false);
-assert.equal(hidden(a, 'api_format.request_format'), true);
 assert.equal(hidden(a, 'resolution'), false);
 // 实例互不影响。
 w(b, 'api_format').value = 'v1/chat/completions';
 w(b, 'api_format').callback();
 assert.equal(hidden(b, 'google_search'), true);
 assert.equal(hidden(b, 'resolution'), true);
-assert.equal(hidden(a, 'google_search'), false);
-assert.deepEqual(w(a, 'aspect_ratio').options, linkage.gemini);
-// Images 通用 → GPT Image 2：比例含 1:3，质量字段显隐随请求格式切换。
+assert.deepEqual(ratioValues(a), linkage.gemini);
+// Images 通用 → GPT Image 2：比例含 1:3；GPT 字段按分支显隐。
 w(a, 'api_format').value = 'v1/images';
 w(a, 'api_format').callback();
-assert.equal(hidden(a, 'api_format.request_format'), false);
-assert.equal(hidden(a, 'api_format.request_format.quality'), true);
-assert.ok(!w(a, 'aspect_ratio').options.includes('1:3'));
-w(a, 'api_format.request_format').value = 'GPT Image 2';
-w(a, 'api_format.request_format').callback();
-assert.ok(w(a, 'aspect_ratio').options.includes('1:3'));
+assert.ok(!ratioValues(a).includes('1:3'));
+const requestFormat = addWidget(a, 'api_format.request_format', 'GPT Image 2', ['通用', 'GPT Image 2']);
+const quality = addWidget(a, 'api_format.request_format.quality', 'high', ['low', 'medium', 'high']);
+assert.ok(ratioValues(a).includes('1:3'));
 assert.equal(hidden(a, 'api_format.request_format.quality'), false);
-assert.equal(hidden(a, 'api_format.request_format.moderation'), false);
-// 旧工作流残留的无效比例（GPT 1:3 带回 Gemini）被重置为分支首个比例。
+// 延迟创建的协议子控件：nodeCreated 之后挂上，onWidgetAdded 绑定回调并重新应用显隐（GPT 分支不显示 thinking_level）。
+const thinking = addWidget(a, 'api_format.thinking_level', 'medium', ['minimal', 'medium', 'high']);
+assert.equal(hidden(a, 'api_format.thinking_level'), true);
+// 旧工作流残留的无效比例（GPT 1:3 带回 Gemini）：保留原值并标记待重选，禁止静默改为 auto 或其他比例。
 w(a, 'aspect_ratio').value = '1:3';
 w(a, 'api_format').value = 'v1beta/models';
 w(a, 'api_format').callback();
-assert.equal(w(a, 'aspect_ratio').value, linkage.gemini[0]);
-assert.equal(w(a, 'aspect_ratio').value === '1:3', false);
-// 重载：模拟宿主用序列化值重建节点（4:5 在 Gemini 内合法，保持）。
+assert.equal(w(a, 'aspect_ratio').value, '1:3');
+assert.equal(w(a, 'aspect_ratio').__mtkPendingReselect, true);
+assert.ok(warnings >= 1);
+// 序列化守卫：无效值原样提交（服务端预检拒绝），不改写。
+const serialized = w(a, 'aspect_ratio').serializeValue();
+assert.equal(serialized === '1:3', true);
+// 切回 Gemini 后：延迟创建的 thinking_level 按分支显示，GPT 专有 quality 隐藏。
+assert.equal(hidden(a, 'api_format.thinking_level'), false);
+assert.equal(hidden(a, 'api_format.request_format.quality'), true);
+// 工作流重载：onConfigure 恢复序列化值后重新应用；1:3 在 Gemini 下保留并标记待重选，4:5 无标记。
 const reloaded = makeNode();
+w(reloaded, 'aspect_ratio').value = '1:3';
+w(reloaded, 'api_format').value = 'v1beta/models';
+reloaded.onConfigure();
+assert.equal(w(reloaded, 'aspect_ratio').__mtkPendingReselect, true);
 w(reloaded, 'aspect_ratio').value = '4:5';
-w(reloaded, 'api_format').callback();
-assert.equal(w(reloaded, 'aspect_ratio').value, '4:5');
+reloaded.onConfigure();
+assert.equal(w(reloaded, 'aspect_ratio').__mtkPendingReselect, undefined);
+assert.deepEqual(ratioValues(reloaded), linkage.gemini);
 // 其他节点不受影响。
 const other = makeNode('OtherNode');
 assert.equal(w(other, 'api_format').callback, undefined);
 assert.equal(services, 0);
+console.warn = originalWarn;
 process.stdout.write('ok');

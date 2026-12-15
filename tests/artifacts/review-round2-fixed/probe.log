@@ -1,0 +1,42 @@
+sdk+combo callback function ratio 4:5
+[MediaToolkit] 画面比例在当前协议分支不可用，请重新选择；提交时服务端将拒绝。
+invalid ratio after refresh 1:3 true
+sdk+array callback function ratio 4:5
+[MediaToolkit] 画面比例在当前协议分支不可用，请重新选择；提交时服务端将拒绝。
+invalid ratio after refresh 1:3 true
+interrupt propagated
+mixed list with zero batch
+ValueError 参考图端口 1 第 2 张收到空批次：请检查上游输出
+opener count 0
+RH upload timeout
+ValueError 参考图准备失败，已发 0，整批未提交：参考图上传超时或断线（TimeoutError）；未创建任何生成任务
+opener count 1
+transport ValueError
+RuntimeError API 图像生成全部失败：目标 1，已发 1，成功 0。已发的请求可能已计费；第 1 张：生成请求传输失败（ValueError）；远端结果未知，可能已计费
+opener count 1
+pre-transport failure via injected construction failure
+RuntimeError API 图像生成全部失败：目标 1，已发 0，成功 0。第 1 张：请求未发出：local construction failed
+opener count 0
+progress
+output: 目标 2，已发 2，成功 2，失败 0。
+成功编号：1、2。
+opener count 2
+SDK progress events 2
+mixed chat images ('\n', ['https://cdn.example/first.png', 'https://cdn.example/second.png'])
+oversize image
+['pixel rejection']
+blocked RH upload
+alive after 350 ms before release: False
+after release ['InterruptProcessingException']
+one-shot coordinator interrupt and late image download
+coordinator interrupted, calls so far 1
+download after cancellation False calls 1
+upload bad JSON top-level
+ValueError 参考图准备失败，已发 0，整批未提交：参考图 1上传响应形态不符合预期；已转译为本地错误（不回显正文）。
+opener count 1
+raw response diagnostics
+RuntimeError API 图像生成全部失败：目标 1，已发 1，成功 0。已发的请求可能已计费；第 1 张：Images 响应的结果图片地址不合法：已拒绝下载；远端结果未知，可能已计费
+opener count 1
+bare chat link whose query contains an image name
+('https://cdn.example/help?example=demo.png', [])
+input 0.5 quantized to [127, 127, 127]

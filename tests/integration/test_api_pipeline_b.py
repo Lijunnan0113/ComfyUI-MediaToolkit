@@ -9,7 +9,6 @@ import io
 import json
 import threading
 import time
-import types
 
 import pytest
 from mediatoolkit.core import api_protocols as protocols
@@ -187,11 +186,13 @@ def test_b04_rate_limit_and_timeout_do_not_resubmit():
 
 
 def install_one_shot_interrupt(monkeypatch, transport, after_calls=None):
+    """注入一次性宿主中断：官方 InterruptProcessingException 直接继承 BaseException，
+    且 throw_exception_if_processing_interrupted 抛出后清除标志（ComfyUI 08ff3c11）。"""
     import comfy.model_management as mm
 
     fired = threading.Event()
 
-    class InterruptProcessingException(Exception):
+    class InterruptProcessingException(BaseException):
         pass
 
     mm.InterruptProcessingException = InterruptProcessingException
@@ -209,7 +210,7 @@ def install_one_shot_interrupt(monkeypatch, transport, after_calls=None):
 def test_b05_interrupt_before_preparation_makes_zero_network_calls(monkeypatch):
     import comfy.model_management as mm
 
-    class InterruptProcessingException(Exception):
+    class InterruptProcessingException(BaseException):
         pass
 
     mm.InterruptProcessingException = InterruptProcessingException
@@ -254,7 +255,7 @@ def test_b06_interrupt_exits_while_response_is_still_blocked(monkeypatch):
     def run_and_capture():
         try:
             results.append(run_node(transport, image_count=[2]))
-        except Exception as error:  # noqa: BLE001 - 捕获线程内的中断用于断言类型
+        except BaseException as error:  # noqa: BLE001 - 官方中断直接继承 BaseException，用于断言类型
             results.append(error)
 
     # 中断只在两个请求都已进入传输（响应仍被 gate 阻塞）后才触发。
@@ -410,19 +411,27 @@ def test_b09_first_fails_later_sizes_differ_base_is_second_number():
     assert output.result[1] == ""  # RunningHub 纯图无正文
 
 
-def test_b09_progress_updates_once_per_number_including_failures():
+def test_b09_progress_updates_once_per_number_including_failures(monkeypatch):
+    """IMG-12 SDK 进度：经真实入口 comfy_execution.progress.get_progress_state().update_progress
+    观察更新；不替换被测进度实现。更新以 (value, max) 记录，每个编号完成一次。"""
+    import comfy_execution.progress as sdk_progress
+
     updates = []
-    progress = types.SimpleNamespace(update=lambda value, maximum: updates.append((value, maximum)))
+
+    class RecordingRegistry:
+        node_ids = []
+
+        def update_progress(self, node_id, value, max_value):
+            updates.append((value, max_value))
+            self.node_ids.append(node_id)
+
+    monkeypatch.setattr(sdk_progress, "get_progress_state", lambda: RecordingRegistry())
     transport = RecordingTransport(("generateContent", [gemini_ok(), FakeResponse(429, b""), gemini_ok()]))
-    import mediatoolkit.nodes.image.generate_image_by_api as module
-    original = module.GenerateImageByAPI._progress
-    module.GenerateImageByAPI._progress = classmethod(lambda cls, done, total: progress.update(done, total))
-    try:
-        run_node(transport, image_count=[3])
-    finally:
-        module.GenerateImageByAPI._progress = original
+    run_node(transport, image_count=[3])
     assert updates[-1] == (3, 3)
     assert sorted(v for v, _ in updates) == [1, 2, 3]
+    assert len(set(RecordingRegistry.node_ids)) == 1
+    assert RecordingRegistry.node_ids[0]
 
 
 def test_b09_out_of_order_completion_keeps_existing_regression():

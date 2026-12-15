@@ -14,14 +14,16 @@ import io
 import json
 import logging
 import re
+import threading
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import numpy as np
 import torch
 from PIL import Image
 
 from . import api_http
-from .api_http import download_image_bytes, post_json, post_multipart
+from .api_http import TransportError, download_image_bytes, post_json, post_multipart
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +70,6 @@ RH_UPLOAD_TIMEOUT_SECONDS = 60
 RH_QUERY_TIMEOUT_SECONDS = 30
 # 解码像素上限（设计 §3.1 实现边界：限制响应体和解码像素）。
 DECODE_MAX_PIXELS = 100_000_000
-# 单次执行中参考图总上限之外的单图编码上限（Pillow 解码前的像素护栏）。
-REFERENCE_MAX_PIXELS = 50_000_000
 
 # 协议能力表（IMG-08 唯一来源）：Schema 选项、前端联动元数据、服务端预检与请求映射
 # 均由此派生。`ratios` 为当前分支允许的画面比例；`active_fields` 为该分支实际消费的
@@ -184,9 +184,10 @@ def prepare_batch_media(control, config, references):
         for reference in references:
             control.cancel_check()
             try:
-                uploaded.append(runninghub_upload(control, config, reference))
-            except (ProtocolError, ValueError) as error:
-                raise PreparationError(str(error)) from error
+                uploaded.append(_run_stoppable(control, runninghub_upload, control, config, reference))
+            except (ProtocolError, TransportError, ValueError) as error:
+                # 受控文本已并入 PreparationError；可见异常链不携带原始异常（IMG-15）。
+                raise PreparationError(str(error)) from None
         references = tuple(
             ReferenceImage(reference.index, reference.pixels, remote_url=url)
             for reference, url in zip(references, uploaded)
@@ -218,6 +219,31 @@ def _reject(reason):
     raise ValueError(reason)
 
 
+def _run_stoppable(control, function, *args, poll_seconds=0.05):
+    """在工作线程执行阻塞调用，协调者在等待期间轮询停止信号（IMG-11：本地等待可停止）。
+
+    已交给系统网络栈的请求本身无法中断（文档化边界）；但取消后不再等待它返回：停止信号触发
+    即退出并传播中断，迟到结果丢弃。
+    """
+    outcome = {}
+
+    def target():
+        try:
+            outcome["value"] = function(*args)
+        except BaseException as error:  # noqa: BLE001 - 原样交给调用线程分类
+            outcome["error"] = error
+
+    worker = threading.Thread(target=target, daemon=True)
+    worker.start()
+    while worker.is_alive():
+        worker.join(timeout=poll_seconds)
+        if worker.is_alive():
+            control.cancel_check()  # 停止信号已置位时抛 BatchStopped，由调用方传播中断
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["value"]
+
+
 # ── 素材准备 ──────────────────────────────────────────────────────────
 
 
@@ -241,9 +267,6 @@ def frame_uint8_rgb(tensor, label):
     channels = tensor.shape[2]
     if channels not in (1, 3, 4):
         raise ValueError(f"{label}有 {channels} 个通道；仅支持 1（灰度）、3（RGB）或 4（RGBA）通道")
-    height, width = tensor.shape[:2]
-    if height * width > REFERENCE_MAX_PIXELS:
-        raise ValueError(f"{label}像素数超过单图上限 {REFERENCE_MAX_PIXELS}；请降低素材分辨率")
     if not tensor.is_floating_point() or tensor.layout != torch.strided:
         raise ValueError(f"{label}必须是稠密浮点张量。")
     if tensor.device.type == "meta":
@@ -259,7 +282,8 @@ def frame_uint8_rgb(tensor, label):
         array = array[..., :3]
     elif channels == 1:
         array = np.repeat(array, 3, axis=-1)
-    return (array * 255.0 + 0.5).astype(np.uint8).clip(0, 255)
+    # 量化沿用节点原始行为（85aaa35/0965545）：clip 到 [0,1] 后乘 255 截断为 uint8，不四舍五入。
+    return (np.clip(array, 0.0, 1.0) * 255).astype(np.uint8)
 
 
 def collect_reference_images(images_nesting):
@@ -289,15 +313,22 @@ def collect_reference_images(images_nesting):
     references = []
 
     def expand_frames(value):
-        """宿主 list 包装 → 单帧张量序列；批次张量 [B,H,W,C] 逐帧展开。"""
+        """宿主 list 包装 → 单帧张量序列；批次张量 [B,H,W,C] 逐帧展开。
+
+        空批次张量（shape[0]==0）保留为 None 占位：位置存在但没有帧，由逐项校验拒绝，
+        不静默消失（IMG-09：混合批次也整批拒绝）。
+        """
         frames = value if isinstance(value, (list, tuple)) else [value]
         expanded = []
         for frame in frames:
             if isinstance(frame, (list, tuple)):
                 expanded.extend(expand_frames(frame))
             elif isinstance(frame, torch.Tensor) and frame.dim() == 4:
-                for position in range(frame.shape[0]):
-                    expanded.append(frame[position])
+                if frame.shape[0] == 0:
+                    expanded.append(None)
+                else:
+                    for position in range(frame.shape[0]):
+                        expanded.append(frame[position])
             elif frame is None:
                 expanded.append(None)
             else:
@@ -306,11 +337,13 @@ def collect_reference_images(images_nesting):
 
     for port, value in rows:
         expanded = expand_frames(value)
-        if not expanded or all(frame is None for frame in expanded):
+        if not expanded:
             _reject(f"参考图端口 {port} 为空批次：不能跳过已连接端口，请检查上游输出")
+        # 同一端口内有效帧与空批次混合时逐项校验（IMG-09）：空批次项先于编码被拒绝，
+        # 整批零上传零生成，不允许静默丢弃后继续。
         for position, frame in enumerate(expanded, start=1):
             if frame is None:
-                _reject(f"参考图端口 {port} 第 {position} 帧为空；请检查上游输出")
+                _reject(f"参考图端口 {port} 第 {position} 张收到空批次：请检查上游输出")
             try:
                 pixels = frame_uint8_rgb(frame, f"参考图 {port} 第 {position} 张")
             except ValueError as error:
@@ -521,11 +554,15 @@ def build_generation_request(config, prepared):
 # ── RunningHub 上传与轮询 ─────────────────────────────────────────────
 
 
-def _parse_json(body, label):
+def _parse_json(body, label, as_dict=False):
     try:
-        return json.loads(body.decode("utf-8"))
+        parsed = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError, binascii.Error) as error:
         raise ProtocolError(f"{label}响应不是有效 JSON；已转译为本地错误（不回显正文）。") from error
+    if as_dict and not isinstance(parsed, dict):
+        # 顶层非对象（数组、标量等）不能再用对象访问并泄漏 AttributeError 原文（IMG-15）。
+        raise ProtocolError(f"{label}响应形态不符合预期；已转译为本地错误（不回显正文）。")
+    return parsed
 
 
 def runninghub_upload(control, config, reference):
@@ -533,10 +570,12 @@ def runninghub_upload(control, config, reference):
     label = f"参考图 {reference.index}"
     data = reference.encoded or encode_png(reference.pixels)
     url = config["base_url"] + "/openapi/v2/media/upload/binary"
-    status, body = post_multipart(control, url, config["api_key"], [], [("file", "image.png", data, "image/png")], RH_UPLOAD_TIMEOUT_SECONDS)
+    status, body = post_multipart(
+        control, url, config["api_key"], [], [("file", "image.png", data, "image/png")], RH_UPLOAD_TIMEOUT_SECONDS, kind="upload"
+    )
     if status != 200:
         raise ProtocolError(f"{label}上传失败（HTTP {status}）；未创建任何生成任务。")
-    parsed = _parse_json(body, f"{label}上传")
+    parsed = _parse_json(body, f"{label}上传", as_dict=True)
     code = parsed.get("code")
     if code != 0:
         # 不回显服务端 code 原文或 message（IMG-15）。
@@ -574,7 +613,7 @@ def runninghub_poll(control, config, task_id):
             break
         status, body = post_json(
             control, url, config["api_key"], {"taskId": task_id},
-            timeout=max(1, min(RH_QUERY_TIMEOUT_SECONDS, int(remaining))),
+            timeout=max(1, min(RH_QUERY_TIMEOUT_SECONDS, int(remaining))), kind="query",
         )
         if status != 200:
             logger.warning("RunningHub 查询返回 HTTP %s，继续等待。", status)
@@ -627,14 +666,19 @@ def runninghub_extract_image_url(poll_data):
 
 
 def decode_image_bytes(data, label):
-    """字节 → float32 RGB 张量 [1,H,W,3]；校验解码像素上限。"""
+    """字节 → float32 RGB 张量 [1,H,W,3]；像素上限在读取头部尺寸后、格式转换与像素分配前检查。"""
     try:
-        image = Image.open(io.BytesIO(data)).convert("RGB")
+        image = Image.open(io.BytesIO(data))
+        width, height = image.size
     except Exception as error:
         raise ProtocolError(f"{label}不是可解码图片；已放弃（不回显内容）。") from error
-    width, height = image.size
     if width * height > DECODE_MAX_PIXELS:
+        # 先拒绝再 convert：超限图不执行格式转换，不分配完整像素（IMG-14）。
         raise ProtocolError(f"{label}像素数超过本地解码上限；请降低分辨率。")
+    try:
+        image = image.convert("RGB")
+    except Exception as error:
+        raise ProtocolError(f"{label}不是可解码图片；已放弃（不回显内容）。") from error
     array = np.asarray(image, dtype=np.float32) / 255.0
     return torch.from_numpy(array).unsqueeze(0)
 
@@ -727,8 +771,9 @@ def _extract_images_item(item):
     if isinstance(url, str) and url.strip():
         try:
             return ("url", api_http.validate_download_url(url.strip())), ""
-        except ValueError as error:
-            raise ProtocolError(f"Images 响应的结果图片地址不合法：{error}") from None
+        except ValueError:
+            # URL 解析器的原文（含敏感主机信息）不进入诊断（IMG-15）。
+            raise ProtocolError("Images 响应的结果图片地址不合法：已拒绝下载。") from None
     if isinstance(b64, str):
         raise ProtocolError("Images 响应的 b64_json 为空且无图片地址。")
     raise ProtocolError("Images 响应项既无 b64_json 也无图片地址。")
@@ -738,37 +783,57 @@ def _extract_images_item(item):
 # Base64 载荷只允许同一行内的空白，行尾即终止，避免吞掉下一行英文正文。
 _CHAT_DATA_URI = re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/= \t]+")
 _CHAT_MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*(https?://[^\s)]+)\s*\)")
-_CHAT_BARE_IMAGE_LINE = re.compile(r"^\s*(https?://[^\s]+\.(?:png|jpe?g|webp|gif))(?:\?[^\s]*)?\s*$", re.IGNORECASE)
 
 
 def _scan_chat_text(text):
-    """把一段文本拆成 (正文片段列表, 图片来源列表)；图片来源按出现顺序，可为 data URI 或 URL。
+    """把一段文本拆成 (正文, 图片来源列表)；来源按文本偏移排序（IMG-14）。
 
-    data URI 的 Base64 匹配不得吞掉下一行英文正文：以空白、右括号或行尾为终止。
-    裸 URL 仅接受整行独立且路径以支持扩展名结尾的地址；查询串保留供下载使用。
+    data URI、Markdown 图片先按偏移合并（重叠时先出现者优先），剩余文本再逐行识别
+    独立成行的裸 URL。裸 URL 只检查 URL 路径的扩展名（查询串不参与判断），保留完整
+    URL 供下载。
     """
-    bodies = []
-    sources = []
-    cursor = 0
-    for match in _CHAT_MARKDOWN_IMAGE.finditer(text):
-        bodies.append(text[cursor : match.start()])
-        sources.append(match.group(1))
-        cursor = match.end()
-    text = "".join(bodies) + text[cursor:]
-    bodies = []
-    cursor = 0
+    spans = []
     for match in _CHAT_DATA_URI.finditer(text):
-        bodies.append(text[cursor : match.start()])
-        sources.append(match.group(0))
-        cursor = match.end()
-    text = "".join(bodies) + text[cursor:]
-    lines = []
+        spans.append((match.start(), match.end(), match.group(0)))
+    for match in _CHAT_MARKDOWN_IMAGE.finditer(text):
+        spans.append((match.start(), match.end(), match.group(1)))
+    # 裸 URL 按行独立识别：记下有效行在原文中的偏移区间，与其他标记合并排序（IMG-14）。
+    line_offset = 0
     for line in text.split("\n"):
-        if _CHAT_BARE_IMAGE_LINE.match(line):
-            sources.append(line.strip())
-            continue
-        lines.append(line)
-    return "\n".join(lines), sources
+        stripped = line.strip()
+        if _looks_like_bare_image_url(stripped):
+            start = line_offset + line.index(stripped)
+            spans.append((start, start + len(stripped), stripped))
+        line_offset += len(line) + 1
+    spans.sort(key=lambda item: item[0])
+    deduplicated = []
+    last_end = -1
+    for start, end, source in spans:
+        if start >= last_end:
+            deduplicated.append((start, end, source))
+            last_end = end
+    pieces = []
+    last = 0
+    for start, end, _ in deduplicated:
+        pieces.append(text[last:start])
+        last = end
+    pieces.append(text[last:])
+    body = "".join(pieces)
+    sources = [source for _, _, source in deduplicated]
+    return "\n".join(line for line in body.split("\n") if not _looks_like_bare_image_url(line.strip())), sources
+
+_BARE_URL_SCHEME = re.compile(r"^https?://", re.IGNORECASE)
+_BARE_URL_PATH_IMAGE = re.compile(r"\.(?:png|jpe?g|webp|gif)$", re.IGNORECASE)
+
+
+def _looks_like_bare_image_url(line):
+    """整行独立且 URL 路径以已支持图片扩展名结尾才成立；查询串与片段不参与扩展名判断。"""
+    if not line or not _BARE_URL_SCHEME.match(line):
+        return False
+    if re.search(r"\s", line):
+        return False
+    path = urlsplit(line).path
+    return bool(_BARE_URL_PATH_IMAGE.search(path))
 
 
 def _extract_chat_image(result):
@@ -814,8 +879,9 @@ def _extract_chat_image(result):
         return decode_image_bytes(base64.b64decode(_clean_base64(first)), "Chat 图片"), text
     try:
         return ("url", api_http.validate_download_url(first)), text
-    except ValueError as error:
-        raise ProtocolError(f"Chat 响应的图片地址不合法：{error}") from None
+    except ValueError:
+        # URL 解析器的原文（含敏感主机信息）不进入诊断（IMG-15）。
+        raise ProtocolError("Chat 响应的图片地址不合法：已拒绝。") from None
 
 
 def parse_generation_response(api_format, status, body):
@@ -867,15 +933,18 @@ def execute_generation(control, config, prepared):
     url, body = build_generation_request(config, prepared)
     timeout = config["timeout_seconds"]
     control.cancel_check()
-    if isinstance(body, dict):
-        status, raw = post_json(control, url, config["api_key"], body, timeout)
-    elif body[0] == "json":
-        status, raw = post_json(control, url, config["api_key"], body[1], timeout)
-    else:
-        _, fields, files = body
-        status, raw = post_multipart(control, url, config["api_key"], fields, files, timeout)
+    # 生成创建请求才登记"已发"（IMG-12）：构造在本地完成、不进入传输的失败记为未发。
+    with control.generation_request():
+        if isinstance(body, dict):
+            status, raw = post_json(control, url, config["api_key"], body, timeout)
+        elif body[0] == "json":
+            status, raw = post_json(control, url, config["api_key"], body[1], timeout)
+        else:
+            _, fields, files = body
+            status, raw = post_multipart(control, url, config["api_key"], fields, files, timeout)
     image, text = parse_generation_response(fmt, status, raw)
     if isinstance(image, tuple):
+        control.cancel_check()  # 迟到响应不再启动下载（IMG-11）
         data = download_image_bytes(control, image[1])
         image = decode_image_bytes(data, "下载成图")
     return image, text
@@ -888,7 +957,8 @@ def _execute_runninghub(control, config, prepared):
     """
     url, payload = build_generation_request(config, prepared)
     control.cancel_check()
-    status, raw = post_json(control, url, config["api_key"], payload, config["timeout_seconds"])
+    with control.generation_request():
+        status, raw = post_json(control, url, config["api_key"], payload, config["timeout_seconds"])
     if status != 200:
         raise ProtocolError(f"RunningHub 任务创建失败（HTTP {status}）；任务可能未创建，请勿自动重试。")
     result = _parse_json(raw, "RunningHub 创建")

@@ -39,3 +39,7 @@ exclude = [".agents", ".venv"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# 独立复查证据脚本按原样存档（镜像 reviewer 探针），不参与源码风格检查。
+"tests/artifacts/*/*.py" = ["E401", "E402", "E701", "E702", "F401", "F841", "I001", "E731", "E741"]

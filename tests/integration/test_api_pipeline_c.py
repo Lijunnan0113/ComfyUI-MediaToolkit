@@ -209,7 +209,7 @@ def test_c05_b64_preferred_zero_download_url_only_downloads_once():
     ({"data": "not-a-list"}, "data"),
     ({"data": [42]}, "图片项"),
     ({"data": [{"b64_json": BAD_B64}]}, "不是可解码图片"),
-    ({"data": [{"url": "http://cdn.example/x.png"}]}, "HTTPS"),
+    ({"data": [{"url": "http://cdn.example/x.png"}]}, "结果图片地址不合法"),  # 非 HTTPS：受控拒绝，不回显地址
     ({"data": [{"b64_json": b64(FINAL), "url": "https://cdn.example/x.png"}]}, "never"),
 ])
 def test_c05_images_errors_are_controlled_without_alternative_creation(payload, match):
