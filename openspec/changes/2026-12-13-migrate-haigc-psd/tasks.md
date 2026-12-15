@@ -12,7 +12,7 @@
 
 - [x] 2.1 `tools/freeze_legacy_contracts.py` 增加 `--manifest`/`--output` 参数（默认行为不变）
 - [x] 2.2 `resources/node_manifest.json` 追加 9 行（含 `input_id_map`）
-- [x] 2.3 以 HAIGC 源目录冻结 `tests/fixtures/haigc_contracts_extended.json`（包含既有 49 行 + 9 行 HAIGC，或拆分——以工具实现最小改动为准）
+- [x] 2.3 以 HAIGC 源目录冻结 `tests/fixtures/haigc_contracts.json`（实际实现为独立 fixture，9 行 HAIGC，与既有 CHW 基线拆分）
 - [x] 2.4 契约测试改为按 manifest 分组比对两个 fixture
 
 ## 3. 核心与节点实现

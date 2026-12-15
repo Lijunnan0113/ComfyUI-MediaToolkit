@@ -25,7 +25,7 @@
 ## Impact
 
 - **受影响规格**：`node-package`（计数、契约测试覆盖第二冻结源、降级测试屏蔽集）、`canvas-branding`（新分类配色 + E-09 前端范围）、`delivery-verification`（交付清单新增文件）。
-- **新增文件**：`nodes/psd/*.py`（9 个含 `__init__.py`）、`core/psd_*.py`（3 个）、`nodes/workflow/prompt_batch_queue.py`、`web/psd_upload.js`、`tests/fixtures/haigc_contracts_extended.json`、对应单元测试。
+- **新增文件**：`nodes/psd/*.py`（9 个含 `__init__.py`）、`core/psd_*.py`（3 个）、`nodes/workflow/prompt_batch_queue.py`、`web/psd_upload.js`、`tests/fixtures/haigc_contracts.json`、对应单元测试。
 - **修改文件**：`extension.py`、`pyproject.toml`（psd 依赖组）、`web/media_toolkit_branding.js`（新分类色）、`resources/node_manifest.json`、`tools/freeze_legacy_contracts.py`、`tests/integration/test_native_schemas.py`、`tests/integration/test_optional_resources.py`、`tests/unit/test_web_branding.py`、`openspec/project.md`、`README.md`、`docs/重构方案.md`。
 - **待用户宿主验证**：PSD 实际读写效果、上传按钮在真实宿主的可用性、路由在真实 PromptServer 的行为、100GB 限制调整的实际影响。离线验收仅覆盖 Schema/契约/降级/上传路由单元行为（mock aiohttp）。
 - 不实施：HAIGC_MergeLayers（不迁）；已登记缺陷的行为修复（后续 change）；Cyclist 或其他未在清单中的 HAIGC 源文件。

@@ -37,7 +37,7 @@
 #### Scenario: Contract test passes
 
 - **WHEN** 运行 `tests/integration/test_native_schemas.py`
-- **THEN** 49 个 CHW Schema 与 `legacy_contracts.json` 逐字段一致；9 个 HAIGC Schema 与 `haigc_contracts_extended.json` 逐字段一致（input id 经 `input_id_map` 映射），描述与 tooltip 覆盖全部字段
+- **THEN** 49 个 CHW Schema 与 `legacy_contracts.json` 逐字段一致；9 个 HAIGC Schema 与 `haigc_contracts.json` 逐字段一致（input id 经 `input_id_map` 映射），描述与 tooltip 覆盖全部字段
 
 #### Scenario: Runtime input validation
 
@@ -71,7 +71,7 @@ PSD 图层数据协议 SHALL 与旧 HAIGC 实现逐键一致：图层 dict 固�
 
 ### Requirement: HAIGC legacy contracts from second source
 
-冻结契约 SHALL 支持第二来源：`tools/freeze_legacy_contracts.py` 支持 `--manifest` 与 `--output` 参数且默认行为不变；`tests/fixtures/haigc_contracts_extended.json` 冻结 9 个 HAIGC 节点的完整 V1 契约；契约测试按 manifest 分组消费两个 fixture，不改既有 49 条 CHW 冻结值。
+冻结契约 SHALL 支持第二来源：`tools/freeze_legacy_contracts.py` 支持 `--manifest` 与 `--output` 参数且默认行为不变；`tests/fixtures/haigc_contracts.json` 冻结 9 个 HAIGC 节点的完整 V1 契约；契约测试按 manifest 分组消费两个 fixture，不改既有 49 条 CHW 冻结值。
 
 #### Scenario: Freeze from HAIGC source
 

@@ -22,9 +22,14 @@
 
 ### Requirement: Honest verification records
 
-验证报告 SHALL 区分离线执行、模拟 API 与用户宿主待验证项；未实际执行的 GPU、模型、线上服务与 UI 效果不得标记为通过。
+验证报告 SHALL 区分离线执行、模拟 API 与用户宿主待验证项；未实际执行的 GPU、模型、线上服务与 UI 效果不得标记为通过。PSD 实际文件读写、上传按钮与路由在真实 PromptServer 的行为、100GB body 上限的实际影响 SHALL 标注「待用户手动验证」。
 
 #### Scenario: Pending user acceptance
 
 - **WHEN** 实际 ComfyUI 加载、界面渲染或付费 API 未执行
 - **THEN** 对应条目在 `docs/验证报告.md` 中标注"待用户手动验证"
+
+#### Scenario: PSD acceptance boundaries
+
+- **WHEN** 汇总本轮验证证据
+- **THEN** 离线证据包含 Schema/契约/降级/上传路由 mock 测试；PSD 真实读写与前端按钮实际交互标注为用户宿主待验证
