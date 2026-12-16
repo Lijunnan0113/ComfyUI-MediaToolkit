@@ -1060,6 +1060,22 @@
     "sha256": "776ab4e4e00520ad2e9adbf2a259d992e4a0fabd771dd682fec60064bbbffd63"
   },
   {
+    "path": "openspec/changes/refactor-node-responsibilities/design.md",
+    "sha256": "32403498acae7ff55011f0b2f36272d70399c6d7935832723bd2be7a3f0ac719"
+  },
+  {
+    "path": "openspec/changes/refactor-node-responsibilities/proposal.md",
+    "sha256": "d31779cf01f0a2d7b6197d80fc8da68e448b74ef75810744ed1d7024e859a252"
+  },
+  {
+    "path": "openspec/changes/refactor-node-responsibilities/specs/node-package/spec.md",
+    "sha256": "e57647c4eea320128c69cb142b9abcbd2c07f34a6b988e57db3139a2cdf8145c"
+  },
+  {
+    "path": "openspec/changes/refactor-node-responsibilities/tasks.md",
+    "sha256": "5f4a03b31c0e59ea1c42e01569c6918d7f02ce21edb2ffa9e13324c0b122e666"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
