@@ -1,11 +1,11 @@
 [
   {
     "path": "AGENTS.md",
-    "sha256": "81f37d0e34eb07c36d22d535f33ac4672de4560b50b07dc32e89980051e81640"
+    "sha256": "b50d50bafcee6dafdac7d748a709005064eeba813e51002445d72104147592eb"
   },
   {
     "path": "README.md",
-    "sha256": "a5fcdb9aff028dfb4b5d29862608aa590b85ef05cdb3fca7fe805bd8deefb32c"
+    "sha256": "ff1b06c41ebc51a7d0c501b758d4a9844efe89aea72034e3dcc40423055f65e7"
   },
   {
     "path": "__init__.py",
@@ -1016,6 +1016,18 @@
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
   },
   {
+    "path": "openspec/changes/archive/2026-12-16-clarify-node-responsibilities/proposal.md",
+    "sha256": "47f4a1b3a21a31b0df7e07eb2dedd9a193d243449a8c46b551e1612e518216d6"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-16-clarify-node-responsibilities/specs/delivery-verification/spec.md",
+    "sha256": "53343223fd74b5d816f360c2004a27d3496e576330183ff21e3eaea2cf5d344d"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-16-clarify-node-responsibilities/tasks.md",
+    "sha256": "0ca09f96a658cb812e83889087fa11e8fb53210042999ec819f9db392b49ec97"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-16-fix-api-image-credential-and-dispatch-races/proposal.md",
     "sha256": "bdac631d9b75e7488d4c4b0811b85e464cb816e8ee96f1d84db8b7aa6312fef3"
   },
@@ -1046,18 +1058,6 @@
   {
     "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/tasks.md",
     "sha256": "776ab4e4e00520ad2e9adbf2a259d992e4a0fabd771dd682fec60064bbbffd63"
-  },
-  {
-    "path": "openspec/changes/clarify-node-responsibilities/proposal.md",
-    "sha256": "47f4a1b3a21a31b0df7e07eb2dedd9a193d243449a8c46b551e1612e518216d6"
-  },
-  {
-    "path": "openspec/changes/clarify-node-responsibilities/specs/delivery-verification/spec.md",
-    "sha256": "53343223fd74b5d816f360c2004a27d3496e576330183ff21e3eaea2cf5d344d"
-  },
-  {
-    "path": "openspec/changes/clarify-node-responsibilities/tasks.md",
-    "sha256": "1422adcfed444e813d7c9d78eedbde3cd566ab6db306211ed84d8cc752472977"
   },
   {
     "path": "openspec/project.md",

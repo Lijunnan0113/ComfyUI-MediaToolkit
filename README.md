@@ -1,163 +1,67 @@
 # ComfyUI-MediaToolkit
 
-59 个原生 ComfyUI V3 节点，覆盖色彩、图像、掩码、流程、输入输出、分割、视频与 PSD（58 项迁移 + 1 项原生新增「API 图像生成」）。基于 `io.ComfyNode` + `define_schema`，无旧 ID 别名、无 V1 注册层、无运行时依赖第三方节点包。画布上节点按功能分组着色（自包前端扩展，`comfy extension` 可关闭）。
+一组可以在 ComfyUI 画布上组合使用的原生 V3 节点。你可以从灰阶卡计算一次白平衡矩阵，复用到多张照片，也可以把处理好的图像构建成图层，再保存为 PSD。
 
-节点参数说明维护于原生 Schema（中文），并生成到 [docs/nodes/](docs/nodes/)。界面实际渲染、GPU/模型效果等需在真实 ComfyUI 宿主验收的项目见[手动验收清单](docs/手动验收清单.md)。
+在画布中搜索中文节点名，或展开 `MediaToolkit` 分类。[全部节点帮助](docs/nodes/)按 ID 列出每个节点的端口、参数和批处理方式。
 
 ## 安装
 
-1. 将本目录放入 ComfyUI 的 `custom_nodes/ComfyUI-MediaToolkit`。
-2. 用宿主 Python 安装核心依赖：`pip install -r requirements.txt`（NumPy、OpenCV、Pillow；torch 与 ComfyUI SDK 由宿主提供，不重装）。
-3. 可选功能按需安装（见 `pyproject.toml` `[project.optional-dependencies]`）：
-   - `color`（colour-science）：色卡校正求解路径；有/无此库的路径并非透明等价，见[验证报告](docs/验证报告.md)。
-   - `model`（safetensors）：BiRefNet 抠图；仅有权重不能推理，须先读[模型安装说明](docs/BiRefNet模型安装.md)取得配套架构。
-   - `video`（PyAV）：H3 提交/查询节点的视频下载。
-   - `psd`（psd-tools、pytoshop）：PSD 读取与保存节点；缺失时 9 个相关节点注册但执行明确报错。
-   - `dev`（pytest、ruff）：离线测试。
-4. 可运行 `python tools/verify_delivery.py` 校验交付文件与校验清单一致。
+1. 确认 ComfyUI 支持原生 V3 节点，且使用 Python 3.11 或更高版本。将本目录放到 `ComfyUI/custom_nodes/ComfyUI-MediaToolkit/`。
+2. 在节点包目录下，用运行 ComfyUI 的 Python 执行 `python -m pip install -r requirements.txt`。宿主提供 torch 和 ComfyUI SDK，无需安装其他节点包。
+3. 重启 ComfyUI，在画布中搜索「图像或纯色背景」。
 
-可选依赖缺失时，对应功能明确报错，其余节点正常注册执行；无自动 pip、不自动下载模型。
+### 试跑一张纯色图
 
-## 节点一览
+这个示例无需模型或 API 密钥。可以使用[示例文件（API prompt）](examples/纯色与条件透传_API.json)，也可以在画布上手动连线。
 
-按 `resources/schema_manifest.json` 生成；逐节点输入输出与参数说明见 `docs/nodes/MediaToolkit_<功能>.md`。
+[图像或纯色背景](docs/nodes/MediaToolkit_UseImageOrSolidColor.md) → [条件图像透传](docs/nodes/MediaToolkit_ReturnImageWhenEnabled.md) → ComfyUI 自带的 `SaveImage`
 
-### 色彩（8）
+第一个节点留空图像输入，宽高都设为 512，RGB 设为 `200, 210, 220`。第二个节点保持启用，最后把保存前缀设为 `MediaToolkit_example`。运行一次后，输出目录中应出现一张 512 × 512 的浅蓝灰色图片。
 
-| ID | 显示名 |
+关闭「条件图像透传」会输出 `None`，上游仍可能执行。不要用这个开关阻止付费请求。
+
+## 按任务找节点
+
+| 想做的事 | 从这里开始 |
 |---|---|
-| ComputeColorCorrection | 计算色卡校正矩阵 |
-| ApplyColorCorrection | 应用色彩校正 |
-| ComputeWhiteBalance | 计算白平衡矩阵 |
-| ApplyWhiteBalance | 应用白平衡校正 |
-| CalibrateColorsFromReference | 参考图色彩校准 |
-| MatchNeutralColors | 中性区域色彩匹配 |
-| RGBToHex | RGB 转十六进制 |
-| SampleCornerRGB | 左上角采样 RGB |
+| 给照片校正白平衡 | 将灰阶卡送入[计算白平衡矩阵](docs/nodes/MediaToolkit_ComputeWhiteBalance.md)。把矩阵接到[应用白平衡校正](docs/nodes/MediaToolkit_ApplyWhiteBalance.md)，待校正照片接后者的图像输入。 |
+| 把透明 Logo 放到背景上 | 用[加载透明通道图像](docs/nodes/MediaToolkit_LoadRGBAImage.md)读取 Logo，把图像接到[透明度图像合成](docs/nodes/MediaToolkit_BlendImageWithAlpha.md)的 Logo 输入，另接背景图。 |
+| 扩展掩码并生成透明图 | 将[定向扩展掩码](docs/nodes/MediaToolkit_ExpandMaskDirections.md)的结果和原图接到[由掩码生成透明图像](docs/nodes/MediaToolkit_CreateRGBAFromMask.md)。这里的掩码表示不透明度，使用官方 `LoadImage` 的透明通道掩码时先取反再扩展。 |
+| 保存可编辑的图层 | 将[构建PSD图层数据](docs/nodes/MediaToolkit_BuildPSDLayers.md)的图层输出接到[保存PSD文件](docs/nodes/MediaToolkit_SavePSD.md)。指定自定义输出目录时，直接到该目录取文件，不生成 PNG 预览。 |
+| 从多路输入中选图 | 用[按布尔值选择图像](docs/nodes/MediaToolkit_SelectImageByBoolean.md)或[按优先级选择图像](docs/nodes/MediaToolkit_SelectImageByPriority.md)决定传给下游的图像。 |
+| 抠出主体 | 使用 [BiRefNet 主体抠图](docs/nodes/MediaToolkit_RemoveBackgroundBiRefNet.md)前，先核对[模型资源](docs/BiRefNet模型安装.md)。 |
+| 通过 API 生成候选图 | [API 图像生成](docs/nodes/MediaToolkit_GenerateImageByAPI.md)按请求顺序列出成功的图像。多张候选图直接接「保存PSD文件」的图像输入时只会取第一张，请先选出要保存的图像。 |
+| 生成或续查 H3 视频 | 首次运行可将[提交 H3 文本视频再生成](docs/nodes/MediaToolkit_SubmitH3TextRegeneration.md)的 `task_id` 接到[查询并下载 H3 视频](docs/nodes/MediaToolkit_FetchH3Regeneration.md)。已有编号时直接填入查询节点。 |
 
-### 图像（11）
+## 使用前须知
 
-| ID | 显示名 |
+### 可选依赖
+
+版本范围见 [pyproject.toml](pyproject.toml) 的 `project.optional-dependencies`。按需在宿主 Python 环境中安装。节点包不会自动安装依赖或下载模型。
+
+| 功能 | 需要准备 |
 |---|---|
-| BlendImageWithAlpha | 透明度图像合成 |
-| BlendImagesWithMask | 掩码图像合成 |
-| OverlayLogoFromFile | 文件 Logo 叠加 |
-| CreateRGBAFromMask | 由掩码生成透明图像 |
-| AlignImagesByFeatures | 特征匹配对齐 |
-| FuseImageDetails | 金字塔图像融合 |
-| StackImageFocus | 景深堆栈 |
-| StackImagesVertically | 图像纵向拼接 |
-| SharpenImageEdges | 图像边缘锐化 |
-| CropImageByMaskCentroid | 遮罩质心裁剪 |
-| GetImageMaxDimension | 图像最大尺寸 |
+| PSD 读写 | `psd` 组包括 `psd-tools`、`pytoshop` 和 `six`。缺少读写库时仍可搜索节点，执行对应读写操作时会报错。 |
+| 视频处理 | `video` 组提供 PyAV，用于视频解码和下载校验。 |
+| 色卡校正 | `color` 组提供 `colour-science`。安装与否会影响求解路径，详见[验证报告](docs/验证报告.md)。 |
+| BiRefNet | `model` 组只提供 `safetensors`。配套架构和配置尚未随包提供，单独放入权重无法推理。 |
 
-### 掩码（7）
+### 远程请求与密钥
 
-| ID | 显示名 |
-|---|---|
-| CompareMaskSimilarity | 掩码相似度对比 |
-| SharpenMaskEdges | 掩码边缘锐化 |
-| DrawMaskContour | 绘制掩码轮廓 |
-| CreateMaskFromBBoxes | 边界框生成掩码 |
-| DrawBBoxesAndMask | 边界框绘制与掩码 |
-| ExpandMaskDirections | 定向扩展掩码 |
-| DetectWhiteMaskPixel | 检测掩码白色像素 |
+- **API 图像生成**会将提示词和参考图发给配置的服务。失败或断线时也可能已计费，重试前先查看状态输出。即使画布上显示的是遮罩，执行时仍会将直填密钥以明文记入节点包目录的 `api_key_store.json`。请勿分享该文件，分享前检查工作流和图片元数据中是否含有密钥。
+- **H3 视频**的三个提交节点即使没有连接下游也能执行。重启或上游缓存失效后，重新提交可能创建新任务并再次计费。请保留 `task_id`，续查时只运行查询节点。[视频选择与确认](docs/nodes/MediaToolkit_SelectVideoWithConfirmation.md)依赖稳定的工作流身份，无法保证提交只发生一次。详见[视频验证说明](docs/视频验证说明.md)。
 
-### 流程（15）
+## 迁移旧 CHW 工作流
 
-| ID | 显示名 |
-|---|---|
-| SelectPresentImage | 优先选择已连接图像 |
-| SelectImageWithPresence | 图像选择与存在检测 |
-| SelectImageByPriority | 按优先级选择图像 |
-| SelectImageByBoolean | 按布尔值选择图像 |
-| ReturnImageWhenEnabled | 条件图像透传 |
-| SwitchImageWithState | 图像开关与状态 |
-| SwitchLabeledImage | 带组标识的图像开关 |
-| MarkOptionalImage | 可选图像与有效性 |
-| MarkOptionalMask | 可选掩码与有效性 |
-| UseImageOrSolidColor | 图像或纯色背景 |
-| SelectNonemptyText | 优先选择非空文本 |
-| ConcatenateStrings | 拼接文本 |
-| MaxIntegers | 取较大整数 |
-| DelayData | 延迟数据透传 |
-| PromptBatchQueue | 提示词批量队列 |
+旧 ID 不在运行时注册。对固定控件布局的平面 UI 工作流 0.4 / 1.0 或 API prompt，在节点包目录执行以下命令。
 
-### PSD（8）
-
-| ID | 显示名 |
-|---|---|
-| LoadPSD | 加载PSD文件 |
-| BuildPSDLayers | 构建PSD图层数据 |
-| FilterPSDLayers | 过滤PSD图层 |
-| IteratePSDLayers | 迭代PSD图层 |
-| ConnectPSDImages | 多图串联输入 |
-| PSDBackground | 配置PSD背景 |
-| CombinePSDUnits | 合并PSD单元 |
-| SavePSD | 保存PSD文件 |
-
-### 输入输出（3）
-
-| ID | 显示名 |
-|---|---|
-| LoadRGBAImage | 加载透明通道图像 |
-| LoadImageByFolderIndex | 按文件夹索引加载图像 |
-| ListSubfolders | 列出子文件夹 |
-
-### 分割（1）
-
-| ID | 显示名 |
-|---|---|
-| RemoveBackgroundBiRefNet | BiRefNet 主体抠图 |
-
-### 视频（5）
-
-| ID | 显示名 |
-|---|---|
-| SubmitH3TextRegeneration | 提交 H3 文本视频再生成 |
-| SubmitH3FirstFrameRegeneration | 提交 H3 首帧视频再生成 |
-| SubmitH3ReferenceRegeneration | 提交 H3 多模态参考视频再生成 |
-| FetchH3Regeneration | 查询并下载 H3 视频 |
-| SelectVideoWithConfirmation | 视频选择与确认 |
-
-四个 H3 提交/查询节点为输出根（`is_output_node`）；`SelectVideoWithConfirmation` 为两次 Queue 的确认中继，语义见[视频验证说明](docs/视频验证说明.md)。
-
-## 工作流迁移
-
-旧 CHW 节点 ID 不在运行时注册，需用离线工具转换工作流（只写新副本，不改原文件）：
-
-```powershell
+```bash
 python tools/convert_workflow.py 旧工作流.json 新工作流.json
 ```
 
-支持固定布局的平面 UI workflow 0.4/1.0 与 API prompt；子图与无法识别的控件布局明确拒绝。完整 ID 对照见[节点迁移映射](docs/节点迁移映射.md)。E-02/E-05/E-06 节点转换时有语义变化提示，详见[重构方案](docs/重构方案.md)例外表。
+工具只写新副本，目标文件必须尚不存在。子图和无法识别的控件布局不受支持。请核对转换报告和[节点迁移映射](docs/节点迁移映射.md)，特别留意白平衡、延迟透传和掩码生成 RGBA 的变化。
 
-## 离线验证与测试
+## 验证与维护
 
-```powershell
-python -m pytest tests -q
-python -m ruff check .
-```
-
-测试使用 `.agents/sdk-reference/` 中固定官方 SDK（ComfyUI 08ff3c11），HTTP 与模型推理为 mock，禁止真实网络连接。部分新旧对照测试需要仓库外的旧 CHW 源码，未提供时自动跳过——历史测试总数不能视为公开环境的运行结果。验收分界（开发离线验证 vs 用户宿主验收）见[验证报告](docs/验证报告.md)与[手动验收清单](docs/手动验收清单.md)。
-
-## 已知限制与未实施项
-
-- **BiRefNet**：`birefnet.safetensors` 权重已有，配套架构代码未取得；该节点只可验证注册与缺资源错误，数值基线状态为"前置条件未满足"。
-- **H3 组合节点（E-07，拟议）**：Ctrl+B 绕过控制、持久任务 JSON 与跨重启续查为[重设计稿](docs/H3视频节点重设计.md)，未实施；当前三个提交节点 + 一个查询节点按原接口运行。
-- **视频确认中继**：URL 无可信版本不支持确认；工作流身份依赖前端 `workflow.id`，缺失时明确报错而非回退。
-- **未发布 Registry**：`cnr_id` 未填写，不伪造发布归属；仓库不含 LICENSE 文件与图标资源。
-
-## 文档索引
-
-| 文档 | 内容 |
-|---|---|
-| [docs/重构方案.md](docs/重构方案.md) | 规则源：范围、例外（E-01～E-09）、契约与验收约束 |
-| [docs/验证报告.md](docs/验证报告.md) | 离线验证结论与待验证项 |
-| [docs/手动验收清单.md](docs/手动验收清单.md) | 用户宿主验收项目（AC-01～AC-17、E-08） |
-| [docs/视频验证说明.md](docs/视频验证说明.md) | 视频/H3 缓存、确认与支持边界 |
-| [docs/H3视频节点重设计.md](docs/H3视频节点重设计.md) | E-07 拟议设计（未实施） |
-| [docs/BiRefNet模型安装.md](docs/BiRefNet模型安装.md) | 分割模型配套资源说明 |
-| [docs/节点迁移映射.md](docs/节点迁移映射.md) | 旧 ID → 新 ID 对照（生成） |
-| [docs/nodes/](docs/nodes/) | 逐节点参数帮助（Schema 生成） |
-| [docs/代码审查报告-2026-12-11.md](docs/代码审查报告-2026-12-11.md) | ECC 审查记录与修复登记 |
+- 可在节点包目录运行 `python tools/verify_delivery.py` 核对交付文件。实际加载、画布交互、模型和在线服务按[手动验收清单](docs/手动验收清单.md)在自己的环境中验证。
+- 开发与离线测试见 [AGENTS.md](AGENTS.md)。项目范围、例外和验收分工见[重构方案](docs/重构方案.md)。
