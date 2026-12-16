@@ -297,14 +297,14 @@ class PollTransport(RecordingTransport):
         body = request.data
         with self._lock:
             self.calls.append((url, body, timeout))
+            if "to-image" in url:
+                return FakeResponse(200, {"taskId": f"t-{len(self.calls)}"})
         if "query" in url:
             self.tasks.append(json.loads(body)["taskId"])
             state = self.states.pop(0) if self.states else "SUCCESS"
             return FakeResponse(200, {"status": state, "results": [{"url": "https://cdn.example/out.png"}]})
         if "upload" in url:
             return FakeResponse(200, {"code": 0, "data": {"download_url": "https://cdn.example/in.png"}})
-        if "to-image" in url:
-            return FakeResponse(200, {"taskId": f"t-{self.count('to-image')}"})
         return FakeResponse(200, png_bytes())
 
 
@@ -329,24 +329,20 @@ def test_b07_poll_exhausts_budget_without_extra_query_and_never_recreates():
 
 def test_b07_interleaved_tasks_do_not_cross_poll():
     transport = PollTransport([])
-    gate = threading.Event()
+    # 两个创建响应都准备好后再放行。避免通过超时释放屏障造成假通过。
+    ready = threading.Barrier(2, timeout=5)
     original = transport.opener
 
     def gated(request, timeout=None):
+        response = original(request, timeout)
         if "to-image" in request.full_url:
-            gate.wait(timeout=5)
-        return original(request, timeout)
+            ready.wait()
+        return response
+
     transport.opener = gated
-    results = []
-    thread = threading.Thread(target=lambda: results.append(run_rh(transport, count=2, images={})), daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 5
-    while transport.count("to-image") < 2 and time.monotonic() < deadline:
-        time.sleep(0.005)
-    gate.set()
-    thread.join(timeout=10)
-    assert results[0].result[0].shape[0] == 2
-    assert sorted(transport.tasks) == ["t-1", "t-2"] or sorted(set(transport.tasks)) == ["t-1", "t-2"]
+    output = run_rh(transport, count=2, images={})
+    assert output.result[0].shape[0] == 2
+    assert sorted(transport.tasks) == ["t-1", "t-2"]
 
 
 def test_b07_failed_terminal_and_missing_task_id_do_not_recreate():

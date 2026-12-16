@@ -91,6 +91,16 @@ _FULL_ENDPOINT_MARKERS = (
 )
 
 
+def _split_url(raw, label):
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+        # urlsplit 延迟到访问 port 时才验证端口。
+        _ = parsed.port
+        return parsed
+    except ValueError:
+        raise ValueError(f"{label}格式或端口无效") from None
+
+
 def validate_base_url(base_url, protocol):
     """校验服务根地址（IMG-09）：仅 HTTPS，拒绝用户名/密码/查询串/片段/完整请求地址。
 
@@ -103,7 +113,7 @@ def validate_base_url(base_url, protocol):
     raw = base_url.strip()
     if not raw:
         _reject("Base URL 不能为空，请填写服务根地址")
-    parsed = urllib.parse.urlsplit(raw)
+    parsed = _split_url(raw, "Base URL")
     if parsed.scheme != "https":
         _reject("Base URL 必须使用 HTTPS；请填写 https:// 开头的服务根地址")
     if not parsed.hostname:
@@ -151,7 +161,7 @@ def validate_download_url(url):
     if not isinstance(url, str):
         _reject("结果图地址必须是文本")
     raw = url.strip()
-    parsed = urllib.parse.urlsplit(raw)
+    parsed = _split_url(raw, "结果图地址")
     if parsed.scheme != "https":
         _reject("结果图地址必须为 HTTPS")
     if parsed.username or parsed.password:
@@ -228,7 +238,7 @@ def _post(transport, request, timeout, kind="generation"):
     transport.cancel_check()
     try:
         with transport.opener(request, timeout=timeout) as response:
-            return response.status, response.read()
+            result = response.status, response.read()
     except urllib.error.HTTPError as error:
         if 400 <= error.code < 600:
             # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
@@ -237,11 +247,11 @@ def _post(transport, request, timeout, kind="generation"):
     except (TimeoutError, OSError) as error:
         # 超时与断线都不推断远端已撤销；异常链不保留原始异常文本。
         raise TransportError(f"{label}超时或断线（{type(error).__name__}）{hint}") from None
-    except TransportError:
-        raise
     except Exception as error:
         # opener/响应读取抛出的任意异常（含 ValueError 等）：只公开类型名，不拼接原文（IMG-15）。
         raise TransportError(f"{label}传输失败（{type(error).__name__}）{hint}") from None
+    transport.cancel_check()
+    return result
 
 
 def post_json(transport, url, api_key, payload, timeout, kind="generation"):
@@ -277,7 +287,6 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
     try:
         with transport.opener(request, timeout=timeout) as response:
             status = response.status
-            content_type = response.headers.get("Content-Type", "")
             data = response.read(DOWNLOAD_MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         # 重定向与 HTTP 错误均不回显 Location 或正文。
@@ -287,6 +296,7 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
     except Exception as error:
         # 读取响应的任意异常：只公开类型名（IMG-15）。
         raise TransportError(f"下载成图失败（{type(error).__name__}）") from None
+    transport.cancel_check()
     if status != 200:
         raise TransportError(f"下载成图失败（HTTP {status}）；请稍后重试或核对服务商结果链接。")
     if len(data) > DOWNLOAD_MAX_BYTES:
@@ -295,5 +305,5 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
         data[:2] == b"\xff\xd8" or data[:4] == b"RIFF" or data[:2] == b"BM"
     ):
         raise TransportError("下载内容不是可识别的图片格式；已放弃（不回显内容）。")
-    logger.info("成图下载完成：%s 字节（Content-Type=%s）。", len(data), content_type.split(";")[0])
+    logger.info("成图下载完成：%s 字节。", len(data))
     return data

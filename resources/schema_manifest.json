@@ -3390,8 +3390,7 @@
                   "21:9"
                 ],
                 "active_fields": [
-                  "aspect_ratio",
-                  "request_format"
+                  "aspect_ratio"
                 ]
               }
             },

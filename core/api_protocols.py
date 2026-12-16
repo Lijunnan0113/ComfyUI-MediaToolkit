@@ -99,7 +99,7 @@ PROTOCOL_CAPABILITIES = {
     "chat": {
         "protocol": "v1/chat/completions",
         "ratios": IMAGES_GENERIC_RATIOS,
-        "active_fields": ("aspect_ratio", "request_format"),
+        "active_fields": ("aspect_ratio",),
         "endpoint": "/v1/chat/completions",
         "version_segment": "/v1",
     },
@@ -185,34 +185,37 @@ def prepare_batch_media(control, config, references):
             control.cancel_check()
             try:
                 uploaded.append(_run_stoppable(control, runninghub_upload, control, config, reference))
-            except (ProtocolError, TransportError, ValueError) as error:
+            except (ProtocolError, TransportError) as error:
                 # 受控文本已并入 PreparationError；可见异常链不携带原始异常（IMG-15）。
                 raise PreparationError(str(error)) from None
         references = tuple(
             ReferenceImage(reference.index, reference.pixels, remote_url=url)
             for reference, url in zip(references, uploaded)
         )
-    elif fmt == "v1beta/models":
+    else:
         encoded = []
         total = 0
         for reference in references:
-            data = compress_png(reference.pixels, f"参考图 {reference.index}")
+            control.cancel_check()
+            data = _encode_reference(reference, compress=fmt == "v1beta/models")
             total += len(data)
-            encoded.append(data)
-        if total > api_http.GEMINI_REQUEST_MAX_BYTES:
-            raise PreparationError(
-                f"参考图压缩后合计 {total} 字节，超过 Gemini 单请求 6 MB 预算；请减少参考图或降低素材分辨率"
-            )
-        references = tuple(
-            ReferenceImage(reference.index, reference.pixels, encoded=data)
-            for reference, data in zip(references, encoded)
-        )
-    else:
-        references = tuple(
-            ReferenceImage(reference.index, reference.pixels, encoded=encode_png(reference.pixels))
-            for reference in references
-        )
+            if fmt == "v1beta/models" and total > api_http.GEMINI_REQUEST_MAX_BYTES:
+                raise PreparationError("参考图压缩后合计超过 Gemini 单请求 6 MB 预算，请减少参考图或降低分辨率")
+            encoded.append(ReferenceImage(reference.index, reference.pixels, encoded=data))
+        references = tuple(encoded)
     return PreparedRequest(config["prompt"], references, config["image_count"])
+
+
+def _encode_reference(reference, *, compress=False):
+    label = f"参考图 {reference.index}"
+    try:
+        if compress:
+            return compress_png(reference.pixels, label)
+        return encode_png(reference.pixels)
+    except PreparationError:
+        raise
+    except Exception:
+        raise PreparationError(f"{label}编码失败，请检查素材和分辨率") from None
 
 
 def _reject(reason):
@@ -250,7 +253,7 @@ def _run_stoppable(control, function, *args, poll_seconds=0.05):
 def frame_uint8_rgb(tensor, label):
     """单帧张量 → uint8 RGB；批次与列表由调用方展开，本函数只收 3 维。
 
-    先判形状、通道、像素数与值域，再按需转 CPU float32 编码（IMG-09）：
+    先判形状、通道与值域，再按需转 CPU float32 编码（IMG-09）：
     BF16/FP16/FP32 同色块得到相同 RGB；1 通道复制、3 通道保留、4 通道取前三；
     其他通道数、非浮点、非有限或越界在进入 Pillow 前拒绝，不修改原张量。
     """
@@ -286,7 +289,7 @@ def frame_uint8_rgb(tensor, label):
     return (np.clip(array, 0.0, 1.0) * 255).astype(np.uint8)
 
 
-def collect_reference_images(images_nesting):
+def collect_reference_images(images_nesting, *, cancel_check=None):
     """把 Autogrow 嵌套 dict 展开为有序 ReferenceImage 组。
 
     - 端口键必须形如 image_N（N 为 1 起整数），按 N 升序排列（到达序不保证数字序）；
@@ -313,44 +316,29 @@ def collect_reference_images(images_nesting):
     references = []
 
     def expand_frames(value):
-        """宿主 list 包装 → 单帧张量序列；批次张量 [B,H,W,C] 逐帧展开。
-
-        空批次张量（shape[0]==0）保留为 None 占位：位置存在但没有帧，由逐项校验拒绝，
-        不静默消失（IMG-09：混合批次也整批拒绝）。
-        """
-        frames = value if isinstance(value, (list, tuple)) else [value]
-        expanded = []
-        for frame in frames:
-            if isinstance(frame, (list, tuple)):
-                expanded.extend(expand_frames(frame))
-            elif isinstance(frame, torch.Tensor) and frame.dim() == 4:
-                if frame.shape[0] == 0:
-                    expanded.append(None)
-                else:
-                    for position in range(frame.shape[0]):
-                        expanded.append(frame[position])
-            elif frame is None:
-                expanded.append(None)
-            else:
-                expanded.append(frame)
-        return expanded
+        if isinstance(value, (list, tuple)):
+            if not value:
+                yield None
+            for item in value:
+                yield from expand_frames(item)
+        elif isinstance(value, torch.Tensor) and value.dim() == 4:
+            if not value.shape[0]:
+                yield None
+            for position in range(value.shape[0]):
+                yield value[position]
+        else:
+            yield value
 
     for port, value in rows:
-        expanded = expand_frames(value)
-        if not expanded:
-            _reject(f"参考图端口 {port} 为空批次：不能跳过已连接端口，请检查上游输出")
-        # 同一端口内有效帧与空批次混合时逐项校验（IMG-09）：空批次项先于编码被拒绝，
-        # 整批零上传零生成，不允许静默丢弃后继续。
-        for position, frame in enumerate(expanded, start=1):
+        for position, frame in enumerate(expand_frames(value), start=1):
+            if cancel_check is not None:
+                cancel_check()
             if frame is None:
                 _reject(f"参考图端口 {port} 第 {position} 张收到空批次：请检查上游输出")
-            try:
-                pixels = frame_uint8_rgb(frame, f"参考图 {port} 第 {position} 张")
-            except ValueError as error:
-                raise ValueError(f"参考图端口 {port} 第 {position} 张存在坏图：{error}") from error
+            if len(references) >= REFERENCE_MAX:
+                _reject(f"参考图超出本节点上限 {REFERENCE_MAX} 张，请减少输入")
+            pixels = frame_uint8_rgb(frame, f"参考图端口 {port} 第 {position} 张")
             references.append(ReferenceImage(len(references) + 1, pixels))
-    if len(references) > REFERENCE_MAX:
-        _reject(f"参考图共 {len(references)} 张，超出本节点上限 {REFERENCE_MAX} 张；请减少输入")
     return tuple(references)
 
 
@@ -378,7 +366,7 @@ def compress_png(pixels, label):
             height, width = height // 2, width // 2
             data = encode_png(np.array(Image.fromarray(pixels.astype("uint8")).resize((width, height), Image.LANCZOS)))
         if len(data) > api_http.GEMINI_SINGLE_IMAGE_MAX_BYTES:
-            raise ValueError(f"{label}压缩后仍超过单图 1.5 MB 预算，请降低分辨率或改用更小素材")
+            raise PreparationError(f"{label}压缩后仍超过单图 1.5 MB 预算，请降低分辨率或改用更小素材")
     return data
 
 
@@ -554,12 +542,12 @@ def build_generation_request(config, prepared):
 # ── RunningHub 上传与轮询 ─────────────────────────────────────────────
 
 
-def _parse_json(body, label, as_dict=False):
+def _parse_json(body, label):
     try:
         parsed = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError, binascii.Error) as error:
-        raise ProtocolError(f"{label}响应不是有效 JSON；已转译为本地错误（不回显正文）。") from error
-    if as_dict and not isinstance(parsed, dict):
+    except (ValueError, RecursionError):
+        raise ProtocolError(f"{label}响应不是有效 JSON，未回显正文。") from None
+    if not isinstance(parsed, dict):
         # 顶层非对象（数组、标量等）不能再用对象访问并泄漏 AttributeError 原文（IMG-15）。
         raise ProtocolError(f"{label}响应形态不符合预期；已转译为本地错误（不回显正文）。")
     return parsed
@@ -568,20 +556,22 @@ def _parse_json(body, label, as_dict=False):
 def runninghub_upload(control, config, reference):
     """上传单个位置取远端地址；失败抛受控错误（IMG-10：此时不得创建任何生成任务）。"""
     label = f"参考图 {reference.index}"
-    data = reference.encoded or encode_png(reference.pixels)
+    data = reference.encoded or _encode_reference(reference)
     url = config["base_url"] + "/openapi/v2/media/upload/binary"
     status, body = post_multipart(
         control, url, config["api_key"], [], [("file", "image.png", data, "image/png")], RH_UPLOAD_TIMEOUT_SECONDS, kind="upload"
     )
     if status != 200:
         raise ProtocolError(f"{label}上传失败（HTTP {status}）；未创建任何生成任务。")
-    parsed = _parse_json(body, f"{label}上传", as_dict=True)
+    parsed = _parse_json(body, f"{label}上传")
     code = parsed.get("code")
     if code != 0:
         # 不回显服务端 code 原文或 message（IMG-15）。
         raise ProtocolError(f"{label}上传被拒绝；未创建任何生成任务。")
     data_section = parsed.get("data")
-    download_url = data_section.get("download_url") or data_section.get("downloadUrl") or data_section.get("url") if isinstance(data_section, dict) else None
+    if not isinstance(data_section, dict):
+        raise ProtocolError(f"{label}上传响应形态不符合预期，未创建任何生成任务")
+    download_url = data_section.get("download_url") or data_section.get("downloadUrl") or data_section.get("url")
     if not isinstance(download_url, str) or not download_url.strip():
         raise ProtocolError(f"{label}上传响应缺少有效结果地址；未创建任何生成任务。")
     try:
@@ -685,7 +675,7 @@ def decode_image_bytes(data, label):
 
 def _clean_base64(value):
     text = value.strip()
-    if text.startswith("data:"):
+    if text[:5].lower() == "data:":
         comma = text.find(",")
         if comma != -1:
             text = text[comma + 1 :]
@@ -716,29 +706,34 @@ def _extract_gemini_image(result):
     声明为非图片的媒体不能替代图片；无 MIME 的既有有效响应按解码后内容验证。
     """
     candidates = result.get("candidates") or []
-    if not candidates or not isinstance(candidates[0], dict):
+    if not isinstance(candidates, list) or not candidates or not isinstance(candidates[0], dict):
         raise ProtocolError("Gemini 响应没有候选内容；可能是被安全拦截。")
-    parts = (candidates[0].get("content") or {}).get("parts") or []
+    content = candidates[0].get("content") or {}
+    if not isinstance(content, dict):
+        raise ProtocolError("Gemini 响应的 content 形态不符合预期。")
+    parts = content.get("parts") or []
     if not isinstance(parts, list):
         raise ProtocolError("Gemini 响应的 content.parts 形态不符合预期。")
     text_segments = []
-    final_image_data = None
+    final_image = None
     for part in parts:
         if not isinstance(part, dict):
             continue
         if part.get("thought"):
             continue  # 思考段不算正文也不算成图
-        inline = part.get("inlineData") or part.get("inline_data")
-        if isinstance(inline, dict):
-            if not _is_declared_image(inline):
-                continue  # 非图片媒体（如 audio）不占据终稿位置
-            final_image_data = inline.get("data")
+        if "inlineData" in part or "inline_data" in part:
+            inline = part.get("inlineData", part.get("inline_data"))
+            if not isinstance(inline, dict):
+                final_image = {}
+            elif _is_declared_image(inline):
+                final_image = inline
             continue
         text = part.get("text")
         if isinstance(text, str):
             text_segments.append(text)
-    if final_image_data is None:
+    if final_image is None:
         return None, "\n".join(text_segments).strip()
+    final_image_data = final_image.get("data")
     if not isinstance(final_image_data, str) or not final_image_data.strip():
         raise ProtocolError("Gemini 终稿图片段缺少图像数据；不回退草稿。")
     try:
@@ -758,7 +753,9 @@ def _extract_images_item(item):
     if not isinstance(item, dict):
         raise ProtocolError("Images 响应的图片项形态不符合预期。")
     b64 = item.get("b64_json")
-    if isinstance(b64, str) and b64.strip():
+    if b64 is not None and not isinstance(b64, str):
+        raise ProtocolError("Images 响应的 b64_json 类型无效，已停止解析")
+    if b64 and b64.strip():
         try:
             raw = base64.b64decode(_clean_base64(b64), validate=True)
         except (binascii.Error, ValueError) as error:
@@ -779,61 +776,33 @@ def _extract_images_item(item):
     raise ProtocolError("Images 响应项既无 b64_json 也无图片地址。")
 
 
-# Chat 文本中的图片标记（IMG-14）：按出现顺序识别，首项为成图来源，其余全部从正文移除。
-# Base64 载荷只允许同一行内的空白，行尾即终止，避免吞掉下一行英文正文。
-_CHAT_DATA_URI = re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/= \t]+")
-_CHAT_MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*(https?://[^\s)]+)\s*\)")
-
-
-def _scan_chat_text(text):
-    """把一段文本拆成 (正文, 图片来源列表)；来源按文本偏移排序（IMG-14）。
-
-    data URI、Markdown 图片先按偏移合并（重叠时先出现者优先），剩余文本再逐行识别
-    独立成行的裸 URL。裸 URL 只检查 URL 路径的扩展名（查询串不参与判断），保留完整
-    URL 供下载。
-    """
-    spans = []
-    for match in _CHAT_DATA_URI.finditer(text):
-        spans.append((match.start(), match.end(), match.group(0)))
-    for match in _CHAT_MARKDOWN_IMAGE.finditer(text):
-        spans.append((match.start(), match.end(), match.group(1)))
-    # 裸 URL 按行独立识别：记下有效行在原文中的偏移区间，与其他标记合并排序（IMG-14）。
-    line_offset = 0
-    for line in text.split("\n"):
-        stripped = line.strip()
-        if _looks_like_bare_image_url(stripped):
-            start = line_offset + line.index(stripped)
-            spans.append((start, start + len(stripped), stripped))
-        line_offset += len(line) + 1
-    spans.sort(key=lambda item: item[0])
-    deduplicated = []
-    last_end = -1
-    for start, end, source in spans:
-        if start >= last_end:
-            deduplicated.append((start, end, source))
-            last_end = end
-    pieces = []
-    last = 0
-    for start, end, _ in deduplicated:
-        pieces.append(text[last:start])
-        last = end
-    pieces.append(text[last:])
-    body = "".join(pieces)
-    sources = [source for _, _, source in deduplicated]
-    return "\n".join(line for line in body.split("\n") if not _looks_like_bare_image_url(line.strip())), sources
-
-_BARE_URL_SCHEME = re.compile(r"^https?://", re.IGNORECASE)
+# 同一遍扫描保留出现顺序。优先消费完整 Markdown，防止留下空的图片标记。
+_CHAT_IMAGE = re.compile(
+    r"!\[[^\]\n]*\]\(\s*((?:https?://|data:image/)[^\s)]+)\s*\)"
+    r"|(data:image/[a-z0-9.+-]+;base64,[^\s)]*)"
+    r"|^[ \t]*(https?://\S+)[ \t\r]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
 _BARE_URL_PATH_IMAGE = re.compile(r"\.(?:png|jpe?g|webp|gif)$", re.IGNORECASE)
 
 
-def _looks_like_bare_image_url(line):
-    """整行独立且 URL 路径以已支持图片扩展名结尾才成立；查询串与片段不参与扩展名判断。"""
-    if not line or not _BARE_URL_SCHEME.match(line):
-        return False
-    if re.search(r"\s", line):
-        return False
-    path = urlsplit(line).path
-    return bool(_BARE_URL_PATH_IMAGE.search(path))
+def _scan_chat_text(text):
+    """提取明确的图片，保留同一行的其他正文和普通链接。"""
+    sources = []
+
+    def extract(match):
+        markdown, inline, bare = match.groups()
+        if bare:
+            try:
+                path = urlsplit(bare).path
+            except ValueError:
+                raise ProtocolError("Chat 响应的图片地址不合法，已拒绝下载。") from None
+            if not _BARE_URL_PATH_IMAGE.search(path):
+                return match.group(0)
+        sources.append(markdown or inline or bare)
+        return ""
+
+    return _CHAT_IMAGE.sub(extract, text), sources
 
 
 def _extract_chat_image(result):
@@ -843,7 +812,7 @@ def _extract_chat_image(result):
     没有明确图片时返回 (None, text)，由调用方判为失败且不下载。
     """
     choices = result.get("choices") or []
-    if not choices or not isinstance(choices[0], dict):
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
         raise ProtocolError("Chat 响应没有 choices。")
     message = choices[0].get("message")
     if not isinstance(message, dict):
@@ -859,7 +828,6 @@ def _extract_chat_image(result):
                 body, found = _scan_chat_text(item["text"])
                 text_parts.append(body)
                 sources.extend(found)
-                continue
             image_url = item.get("image_url")
             if isinstance(image_url, dict) and isinstance(image_url.get("url"), str) and image_url["url"].strip():
                 sources.append(image_url["url"].strip())
@@ -875,8 +843,14 @@ def _extract_chat_image(result):
     if not sources:
         return None, text
     first = sources[0]
-    if first.startswith("data:"):
-        return decode_image_bytes(base64.b64decode(_clean_base64(first)), "Chat 图片"), text
+    if first[:5].lower() == "data:":
+        try:
+            raw = base64.b64decode(_clean_base64(first), validate=True)
+            if not raw:
+                raise ValueError
+        except (binascii.Error, ValueError):
+            raise ProtocolError("Chat 图片不是有效 Base64。") from None
+        return decode_image_bytes(raw, "Chat 图片"), text
     try:
         return ("url", api_http.validate_download_url(first)), text
     except ValueError:
@@ -904,8 +878,6 @@ def parse_generation_response(api_format, status, body):
             # HTTP 200 但没有任何图片段：纯文本回复不能作为成图输出（IMG-03）。
             raise ProtocolError("响应中没有任何成图；纯文本回复不能作为成图输出。")
     elif api_format == "v1/images":
-        if not isinstance(result, dict):
-            raise ProtocolError("Images 响应形态不符合预期（应为 JSON 对象）。")
         data_list = result.get("data")
         if not isinstance(data_list, list):
             raise ProtocolError("Images 响应的 data 字段形态不符合预期（应为数组）。")
@@ -962,8 +934,6 @@ def _execute_runninghub(control, config, prepared):
     if status != 200:
         raise ProtocolError(f"RunningHub 任务创建失败（HTTP {status}）；任务可能未创建，请勿自动重试。")
     result = _parse_json(raw, "RunningHub 创建")
-    if not isinstance(result, dict):
-        raise ProtocolError("RunningHub 创建响应形态不符合预期；远端结果未知，可能已计费，请勿重复提交。")
     task_id = result.get("taskId") or result.get("task_id") or result.get("id")
     if not isinstance(task_id, (str, int)) or isinstance(task_id, bool) or not str(task_id).strip():
         raise ProtocolError("RunningHub 创建响应缺少 taskId；远端结果未知，可能已计费，请勿重复提交。")

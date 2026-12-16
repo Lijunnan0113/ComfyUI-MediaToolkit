@@ -3,13 +3,16 @@
 // 无效比例保留原值并标记待重选、协议子控件延迟创建、工作流重载重新应用、多实例隔离、零服务调用。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const linkage = JSON.parse(fs.readFileSync(0, 'utf8'));
+const nodeData = JSON.parse(fs.readFileSync(0, 'utf8'));
+const inputs = nodeData.input.required;
+const linkage = {
+  allRatios: inputs.aspect_ratio[1].options,
+  gemini: inputs.api_format[1].mediatoolkit.branches['v1beta/models'][''].ratios,
+};
+assert.equal(inputs.api_format[0], 'COMFY_DYNAMICCOMBO_V3');
 const source = fs.readFileSync('web/api_linkage.js', 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
 let extension;
 let services = 0;
-let warnings = 0;
-const originalWarn = console.warn;
-console.warn = (...args) => { if (String(args[0]).includes('画面比例')) warnings++; };
 globalThis.fetch = () => { services++; throw new Error('联动不得发请求'); };
 new Function('app', 'fetch', source)({ registerExtension: (ext) => { extension = ext; } }, globalThis.fetch);
 
@@ -33,15 +36,14 @@ function makeNode(comfyClass = 'MediaToolkit_GenerateImageByAPI', widgets) {
       widget('prompt', ''),
     ],
   };
-  // 固定 SDK GET_NODE_INFO_V1 的扁平形态：required.api_format = ["COMBO", {values, mediatoolkit, ...}]。
-  node.constructor = { nodeData: { input: { required: { api_format: ['COMBO', { values: ['v1beta/models', 'v1/images', 'v1/chat/completions', 'runninghub-/openapi/v2'], mediatoolkit: linkage.meta }] } } } };
+  node.constructor = { nodeData };
   extension.nodeCreated(node);
   return node;
 }
 const w = (node, name) => node.widgets.find((x) => x.name === name);
 const ratioValues = (node) => w(node, 'aspect_ratio').options.values;
-const hidden = (node, name) => w(node, name).type === 'hidden';
-const addWidget = (node, ...args) => { const created = widget(...args); node.widgets.push(created); node.onWidgetAdded?.(created.name); return created; };
+const hidden = (node, name) => Boolean(w(node, name).hidden);
+const addWidget = (node, ...args) => { const created = widget(...args); node.widgets.push(created); return created; };
 
 const a = makeNode();
 const b = makeNode();
@@ -60,13 +62,17 @@ assert.deepEqual(ratioValues(a), linkage.gemini);
 // Images 通用 → GPT Image 2：比例含 1:3；GPT 字段按分支显隐。
 w(a, 'api_format').value = 'v1/images';
 w(a, 'api_format').callback();
+const requestFormat = addWidget(a, 'api_format.request_format', '通用', ['通用', 'GPT Image 2']);
+w(a, 'api_format').callback();
 assert.ok(!ratioValues(a).includes('1:3'));
-const requestFormat = addWidget(a, 'api_format.request_format', 'GPT Image 2', ['通用', 'GPT Image 2']);
+requestFormat.value = 'GPT Image 2';
+requestFormat.callback?.();
 const quality = addWidget(a, 'api_format.request_format.quality', 'high', ['low', 'medium', 'high']);
 assert.ok(ratioValues(a).includes('1:3'));
 assert.equal(hidden(a, 'api_format.request_format.quality'), false);
-// 延迟创建的协议子控件：nodeCreated 之后挂上，onWidgetAdded 绑定回调并重新应用显隐（GPT 分支不显示 thinking_level）。
+// 延迟创建的协议子控件：在节点变更事件后重新应用显隐（GPT 分支不显示 thinking_level）。
 const thinking = addWidget(a, 'api_format.thinking_level', 'medium', ['minimal', 'medium', 'high']);
+a.onWidgetChanged?.(requestFormat.name, requestFormat.value);
 assert.equal(hidden(a, 'api_format.thinking_level'), true);
 // 旧工作流残留的无效比例（GPT 1:3 带回 Gemini）：保留原值并标记待重选，禁止静默改为 auto 或其他比例。
 w(a, 'aspect_ratio').value = '1:3';
@@ -74,9 +80,10 @@ w(a, 'api_format').value = 'v1beta/models';
 w(a, 'api_format').callback();
 assert.equal(w(a, 'aspect_ratio').value, '1:3');
 assert.equal(w(a, 'aspect_ratio').__mtkPendingReselect, true);
-assert.ok(warnings >= 1);
+assert.match(w(a, "aspect_ratio").label, /重新选择/);
 // 序列化守卫：无效值原样提交（服务端预检拒绝），不改写。
-const serialized = w(a, 'aspect_ratio').serializeValue();
+const ratio = w(a, 'aspect_ratio');
+const serialized = ratio.serializeValue ? ratio.serializeValue() : ratio.value;
 assert.equal(serialized === '1:3', true);
 // 切回 Gemini 后：延迟创建的 thinking_level 按分支显示，GPT 专有 quality 隐藏。
 assert.equal(hidden(a, 'api_format.thinking_level'), false);
@@ -95,5 +102,19 @@ assert.deepEqual(ratioValues(reloaded), linkage.gemini);
 const other = makeNode('OtherNode');
 assert.equal(w(other, 'api_format').callback, undefined);
 assert.equal(services, 0);
-console.warn = originalWarn;
+ratio.value = '1:1';
+ratio.callback?.();
+assert.equal(ratio.__mtkPendingReselect, undefined);
+assert.doesNotMatch(ratio.label ?? '', /重新选择/);
+
+// V3 更新父选项时替换全部子控件，子控件不会沿用之前的回调。
+a.widgets = a.widgets.filter(x => !x.name.startsWith('api_format.'));
+const nextFormat = addWidget(a, 'api_format.request_format', '通用', ['通用', 'GPT Image 2']);
+w(a, 'api_format').value = 'v1/images';
+a.onConfigure();
+nextFormat.value = 'GPT Image 2';
+nextFormat.callback?.();
+assert.ok(ratioValues(a).includes('1:3'));
+assert.equal(nextFormat.type, 'combo');
+assert.equal(services, 0);
 process.stdout.write('ok');

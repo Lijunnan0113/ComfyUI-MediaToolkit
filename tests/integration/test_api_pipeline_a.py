@@ -163,14 +163,38 @@ def test_a02_each_branch_accepts_its_ratios_and_rejects_others(branch):
         with pytest.raises(ValueError, match="画面比例"):
             run_node(transport, api_format=[protocol], **selection, aspect_ratio=[ratio])
     assert transport.calls == []  # 非法值零上传零生成
+    transport.plan = [
+        ("generateContent", gemini_ok()), ("images/generations", images_ok()), ("chat/completions", chat_ok()),
+        ("text-to-image", FakeResponse(200, {"taskId": "t"})),
+        ("query", FakeResponse(200, {"status": "SUCCESS", "url": "https://cdn.example/out.png"})),
+        ("cdn.example/out", FakeResponse(200, png_bytes())),
+    ]
     for ratio in sorted(allowed):
-        try:
-            run_node(transport, api_format=[protocol], **selection, aspect_ratio=[ratio])
-        except ValueError as error:
-            pytest.fail(f"{branch_key} 应接受 {ratio}：{error}")
-        except RuntimeError:
-            pass  # 通过预检后因模拟传输无响应而失败，属预期
         transport.calls.clear()
+        output = run_branch(transport, branch, aspect_ratio=[ratio])
+        assert output.result[0].shape[0] == 1
+        assert len(transport.calls) == (3 if branch == "runninghub" else 1)
+        payload = json.loads(transport.calls[0][1])
+        if branch == "gemini":
+            assert payload["generationConfig"]["imageConfig"].get("aspectRatio", "auto") == ratio
+        elif branch == "images":
+            assert payload.get("aspect_ratio", "auto") == ratio
+        elif branch == "gpt":
+            if ratio == "auto":
+                assert payload["size"] == "auto"
+            else:
+                w, h = map(int, payload["size"].split("x"))
+                x, y = map(int, ratio.split(":"))
+                assert w / h == pytest.approx(x / y, rel=0.05)
+        elif branch == "chat":
+            text = payload["messages"][0]["content"][0]["text"]
+            assert text.endswith("第一行\n第二行")
+            if ratio == "auto":
+                assert text == "第一行\n第二行"
+            else:
+                assert ratio in text
+        else:
+            assert payload["aspectRatio"] == ("1:1" if ratio == "auto" else ratio)
 
 
 def test_a02_gemini_extreme_ratios_not_exposed_to_other_branches():
@@ -366,11 +390,8 @@ def test_a03_js_linkage_subsets_ratios_and_isolates_instances():
     node = shutil.which("node")
     if not node:
         pytest.skip("需要 Node.js 验证前端联动")
-    payload = {
-        "meta": {x.id: x for x in GenerateImageByAPI.define_schema().inputs}["api_format"].extra_dict["mediatoolkit"],
-        "allRatios": list(protocols.ALL_RATIOS),
-        "gemini": list(protocols.GEMINI_RATIOS),
-    }
-    result = subprocess.run([node, "tests/verify_api_linkage_js.js"], check=True, capture_output=True, text=True,
+    payload = GenerateImageByAPI.GET_NODE_INFO_V1()
+    result = subprocess.run([node, "tests/verify_api_linkage_js.js"], capture_output=True, text=True,
                             input=json.dumps(payload), cwd=str(Path(__file__).resolve().parents[2]))
+    assert result.returncode == 0, result.stderr
     assert result.stdout == "ok"
