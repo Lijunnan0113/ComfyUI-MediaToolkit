@@ -20,12 +20,16 @@
     "sha256": "9f779c2d441bd14031cb3eb6549b18a39171e958c9a99e2f62f192ccc00369f3"
   },
   {
+    "path": "core/api_diagnostics.py",
+    "sha256": "cd79ac6dc0c601a8c1c4394e3cfe717e2a737fec69264838a0e4086302cc3ed3"
+  },
+  {
     "path": "core/api_http.py",
-    "sha256": "c70cdf25d97017a7db9731cec9836c4d3f56362dcff9f380cad509d62b633692"
+    "sha256": "ca4132996b23124c4ec119a0339c430035ac8c3feb23c1ba962f8c56d7bf8829"
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "a5ed038bab594bac8a5f6fc6f859b8c732344bff2c593d2b16d084caee83a375"
+    "sha256": "3eaa30ba75604ff7dfb3bb525b73ca2f4c331f098e11f2cc84b2ed47c94bf658"
   },
   {
     "path": "core/color.py",
@@ -353,7 +357,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "1d02f2eb4a3380e3878fc696e8e84d377e7135cf77b29b8d18b0976916919f09"
+    "sha256": "95738dd3c87516c659471c1494b7c3c388960b8fe0586743b87b432be4b137f4"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -433,7 +437,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "7ba1ba3980861439b2991fb3dc8241a85b7b6e4acaf47c5b63ab983cb133445f"
+    "sha256": "979d910472f5bcdecfd58f9546bb143496bee7f069482eb3929ff3a1d1cb2965"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -940,6 +944,18 @@
     "sha256": "2a417318ba801acd636bbf589e85ed5bf384e78cf80048873f04ce76769e6d05"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-redesign-api-image-logs/proposal.md",
+    "sha256": "09fd6cd63521907db7cc6a0290ad379455d4aa473ab8edd28e190f0f4d19d0bb"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-redesign-api-image-logs/specs/api-image-generation/spec.md",
+    "sha256": "9fa5ac70473385a353ab8e89e41ca5d8fc3a1487a671c65a40ebaf2ee6c05198"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-redesign-api-image-logs/tasks.md",
+    "sha256": "49e7d9acf0b3119eb183bca3e57fab50a766e39a3b9b2fd3abb5f3dd01e8b732"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-15-remove-api-dns-precheck/proposal.md",
     "sha256": "c63b8891718880358db1980d375f26a24627b121565b9752b3cda1f5707888cf"
   },
@@ -962,18 +978,6 @@
   {
     "path": "openspec/changes/archive/2026-12-15-support-empty-reference-batches/tasks.md",
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
-  },
-  {
-    "path": "openspec/changes/redesign-api-image-logs/proposal.md",
-    "sha256": "09fd6cd63521907db7cc6a0290ad379455d4aa473ab8edd28e190f0f4d19d0bb"
-  },
-  {
-    "path": "openspec/changes/redesign-api-image-logs/specs/api-image-generation/spec.md",
-    "sha256": "9fa5ac70473385a353ab8e89e41ca5d8fc3a1487a671c65a40ebaf2ee6c05198"
-  },
-  {
-    "path": "openspec/changes/redesign-api-image-logs/tasks.md",
-    "sha256": "3261e8c471f37a1e98fa9945dfdf2161da13b1b17f0bb5d67b6def253b0bb36e"
   },
   {
     "path": "openspec/project.md",

@@ -16,6 +16,7 @@ import torch
 from comfy_api.latest import io
 
 from ...core import api_protocols as protocols
+from ...core.api_diagnostics import BatchLog, ImageTrace
 from ...core.api_http import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
@@ -91,6 +92,7 @@ class BatchControl:
 
     def __init__(self, transport):
         self._transport = transport
+        self.log = BatchLog()
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._interrupt = None  # (exception, slot|None)
@@ -134,8 +136,18 @@ class BatchControl:
 
     def enter_slot(self, slot):
         """绑定线程槽位（用于中断归因与已发登记）；不在此处登记已发。"""
-        self.cancel_check()
         self._slot_local.slot = slot
+        self.log.items[slot] = ImageTrace()
+        self.cancel_check()
+
+    @property
+    def current_trace(self):
+        slot = getattr(self._slot_local, "slot", None)
+        return self.log.preparation if slot is None else self.log.items[slot]
+
+    @property
+    def log_prefix(self):
+        return f"{self.log.prefix} #{self._slot_local.slot + 1}"
 
     def record_interrupt(self, error):
         with self._lock:
@@ -160,7 +172,11 @@ class BatchControl:
         """中断优先于部分成功：向宿主重新抛出原中断（一次性）。"""
         if self._interrupt is not None:
             error, slot = self._interrupt
-            logger.info("API 图像生成被宿主中断（编号 %s 之后停止新请求）。", (slot + 1) if slot is not None else "准备阶段")
+            prefix = self.log.prefix if slot is None else f"{self.log.prefix} #{slot + 1}"
+            sent = len(self.sent_slots())
+            logger.warning(
+                "%s 宿主中断 | 已发 %d | 已停止新请求%s", prefix, sent, "，远端状态未知" if sent else ""
+            )
             raise error
 
 
@@ -464,27 +480,28 @@ class GenerateImageByAPI(io.ComfyNode):
             selection, capability, api_key, base_url, model, prompt, image_count, aspect_ratio,
             resolution, google_search, timeout_seconds, node_id=node_id,
         )
-        logger.info(
-            "API 图像生成开始：节点 %s，协议 %s，模型 %s，地址 %s，目标 %d 张。",
-            node_id or "-", config["api_format"], config["model"], config["base_url"], config["image_count"],
-        )
         control = BatchControl(cls._transport())
         # IMG-10：整批先校验和备料（编码一次 / RunningHub 逐位置上传一次），成功后才并发创建。
         # 准备阶段任何失败都是"已发 0、整批未提交"，不降级、不重传。
         try:
             control.cancel_check()
-            prepared = protocols.prepare_batch_media(
-                control, config, protocols.collect_reference_images(images, cancel_check=control.cancel_check)
-            )
+            references = protocols.collect_reference_images(images, cancel_check=control.cancel_check)
+            control.log.start(config, node_id, len(references), active)
+            prepared = protocols.prepare_batch_media(control, config, references)
+            del references
             control.cancel_check()
         except protocols.PreparationError as error:
-            logger.warning("API 图像生成准备失败：已发 0，整批未提交：%s", error)
+            upload = control.log.preparation.requests.get("upload")
+            logger.warning(
+                "%s 准备失败 | 已发 0，整批未提交 | %s%s",
+                control.log.prefix, upload.describe() + " | " if upload else "", error,
+            )
             raise ValueError(f"参考图准备失败，已发 0，整批未提交：{error}") from None
         except BatchStopped:
             control.re_raise_interrupt()
             raise
-        image_tensors, response_texts, item_statuses, sent_records = cls._run_concurrent(control, config, prepared)
-        return cls._assemble_outputs(config, image_count, image_tensors, response_texts, item_statuses, sent_records)
+        results = cls._run_concurrent(control, config, prepared)
+        return cls._assemble_outputs(config, image_count, *results, control.log)
 
     # ── 接缝（测试可覆盖） ────────────────────────────────────────────
 
@@ -582,21 +599,22 @@ class GenerateImageByAPI(io.ComfyNode):
         """
         count = config["image_count"]
         results = [None] * count
-        errors = [None] * count
+        reasons = [""] * count
         finished = SimpleQueue()
         node_id = cls._executing_node_id()
 
         def worker(slot):
             try:
                 control.enter_slot(slot)
-                logger.info("API 图像生成第 %d 张：开始请求。", slot + 1)
                 results[slot] = protocols.execute_generation(control, config, prepared)
             except BaseException as error:
-                errors[slot] = error
                 if not isinstance(error, Exception) or isinstance(error, InterruptedError):
                     control.record_interrupt(error)
+                else:
+                    reasons[slot] = _describe_failure(error, slot in control.sent_slots())
             finally:
-                finished.put(None)
+                control.current_trace.complete()
+                finished.put(slot)
 
         # 等待完成事件而非按编号 join。只有协调线程接触宿主进度注册表。
         try:
@@ -607,10 +625,11 @@ class GenerateImageByAPI(io.ComfyNode):
             while done < count:
                 control.cancel_check()
                 try:
-                    finished.get(timeout=0.05)
+                    slot = finished.get(timeout=0.05)
                 except Empty:
                     continue
                 control.cancel_check()
+                control.log.result(slot, results[slot][0] if results[slot] else None, reasons[slot])
                 done += 1
                 cls._progress(done, count, node_id)
         except BatchStopped:
@@ -623,22 +642,19 @@ class GenerateImageByAPI(io.ComfyNode):
         sent_records = control.sent_slots()
         for slot in range(count):
             number = slot + 1
-            if errors[slot] is not None:
-                reason = _describe_failure(errors[slot], slot in sent_records)
-                item_statuses.append((number, False, reason))
-                logger.warning("API 图像生成第 %d 张失败：%s", number, reason)
+            if reasons[slot]:
+                item_statuses.append((number, False, reasons[slot]))
                 continue
             tensor, text = results[slot]
             image_tensors.append(tensor)
             response_texts.append(text)
             item_statuses.append((number, True, ""))
-            logger.info("API 图像生成第 %d 张成功。", number)
         return image_tensors, response_texts, item_statuses, sent_records
 
     # ── 输出逐张列表（IMG-05） ────────────────────────────────────────
 
     @classmethod
-    def _assemble_outputs(cls, config, target_count, image_tensors, response_texts, item_statuses, sent_records):
+    def _assemble_outputs(cls, config, target_count, image_tensors, response_texts, item_statuses, sent_records, log):
         succeeded = [n for n, ok, _ in item_statuses if ok]
         failed = [(n, reason) for n, ok, reason in item_statuses if not ok]
         # 已发由传输边界的结构化记录计算（IMG-12）：文本前缀只用于展示，不参与计数。
@@ -646,7 +662,7 @@ class GenerateImageByAPI(io.ComfyNode):
         if not succeeded:
             summary = "；".join(f"第 {n} 张：{reason}" for n, reason in failed)
             billing = "已发的请求可能已计费；" if sent else ""
-            logger.warning("API 图像生成全部失败：目标 %d，已发 %d。%s", target_count, sent, summary)
+            log.finish(target_count, sent, failed)
             raise RuntimeError(
                 f"API 图像生成全部失败：目标 {target_count}，已发 {sent}，成功 0。{billing}{summary}"
             )
@@ -654,10 +670,7 @@ class GenerateImageByAPI(io.ComfyNode):
         # 尺寸调整位置（成功列表内序号）映射回原始编号。
         adjusted = [succeeded[position - 1] for position in adjusted_positions]
         status_text = _format_status(config, target_count, failed, succeeded, adjusted, sent_records)
-        logger.info(
-            "API 图像生成完成：目标 %d，已发 %d，成功 %d，失败 %d。",
-            target_count, sent, len(succeeded), len(failed),
-        )
+        log.finish(target_count, sent, failed, adjusted)
         response_text = _format_responses(response_texts, succeeded)
         return io.NodeOutput(images, response_text, status_text)
 

@@ -6,9 +6,9 @@ Copyright (c) 2026 ComfyUI-RelayAPI），按 add-api-image-generation
 传输层（POST/下载/时钟/取消）作为接缝注入以便离线模拟。
 """
 
+import http.client
 import ipaddress
 import json
-import logging
 import os
 import time
 import urllib.error
@@ -18,8 +18,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .api_credentials import forget_key, resolve_submitted_key
-
-logger = logging.getLogger(__name__)
+from .api_diagnostics import HttpTrace
 
 DEFAULT_BASE_URL = "https://api.apiyi.com"
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
@@ -296,12 +295,39 @@ _POST_STAGE_LABELS = {
 }
 
 
+def _receive(transport, request, timeout, kind):
+    """共享 POST 和有上限的成图读取。保留原有 read 方式与异常类型。"""
+    trace = HttpTrace(kind)
+    item = getattr(transport, "current_trace", None)
+    if item is not None:
+        item.requests[kind] = trace
+    private = transport.log.private if item is not None else ()
+    try:
+        response = transport.opener(request, timeout=timeout)
+    except urllib.error.HTTPError as error:
+        trace.headers_received(error.code, error, private)
+        raise
+    with response as stream:
+        trace.headers_received(stream.status, stream, private)
+        try:
+            data = stream.read(DOWNLOAD_MAX_BYTES + 1) if kind == "download" else stream.read()
+            trace.size = len(data)
+        except http.client.IncompleteRead as error:
+            # 分块传输的 partial 可能只含完整块，expected 为 None 时不能推算缺口。
+            trace.truncated = True
+            trace.size = len(error.partial)
+            trace.missing = error.expected
+            raise
+        finally:
+            trace.read_finished()
+    return trace.status, data
+
+
 def _post(transport, request, timeout, kind="generation"):
     label, hint = _POST_STAGE_LABELS[kind]
     transport.cancel_check()
     try:
-        with transport.opener(request, timeout=timeout) as response:
-            result = response.status, response.read()
+        result = _receive(transport, request, timeout, kind)
     except urllib.error.HTTPError as error:
         if 400 <= error.code < 600:
             # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
@@ -348,9 +374,7 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
     request = urllib.request.Request(safe_url, method="GET")
     transport.cancel_check()
     try:
-        with transport.opener(request, timeout=timeout) as response:
-            status = response.status
-            data = response.read(DOWNLOAD_MAX_BYTES + 1)
+        status, data = _receive(transport, request, timeout, "download")
     except urllib.error.HTTPError as error:
         # 重定向与 HTTP 错误均不回显 Location 或正文。
         raise TransportError(f"下载成图失败（HTTP {error.code}）；节点不跟随重定向，请核对服务商结果链接。") from None
@@ -366,5 +390,4 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
         data[:2] == b"\xff\xd8" or data[:4] == b"RIFF" or data[:2] == b"BM"
     ):
         raise TransportError("下载内容不是可识别的图片格式；已放弃（不回显内容）。")
-    logger.info("成图下载完成：%s 字节。", len(data))
     return data

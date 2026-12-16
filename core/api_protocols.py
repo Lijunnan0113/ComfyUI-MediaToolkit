@@ -549,6 +549,7 @@ def runninghub_poll(control, config, task_id):
     预算不足时不再发起请求。FAILED 终止且不回显 errorMessage；超时不重建任务。
     """
     url = config["base_url"] + "/openapi/v2/query"
+    prefix = getattr(control, "log_prefix", "RunningHub")
     start = control.clock()
     interval = RH_POLL_START_INTERVAL
     while True:
@@ -568,16 +569,16 @@ def runninghub_poll(control, config, task_id):
                 control, url, config["api_key"], {"taskId": task_id},
                 timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
             )
-        except TransportError:
-            logger.warning("RunningHub 查询传输失败，继续等待。")
+        except TransportError as error:
+            logger.warning("%s %s，继续等待。", prefix, error)
             continue
         if status != 200:
-            logger.warning("RunningHub 查询返回 HTTP %s，继续等待。", status)
+            logger.warning("%s 查询返回 HTTP %s，继续等待。", prefix, status)
             continue
         try:
             parsed = _parse_json(body, "RunningHub 查询")
         except ProtocolError:
-            logger.warning("RunningHub 查询响应无法解析，继续等待。")
+            logger.warning("%s 查询响应无法解析，继续等待。", prefix)
             continue
         data_section = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
         state = str(parsed.get("status") or data_section.get("status") or "").upper()
