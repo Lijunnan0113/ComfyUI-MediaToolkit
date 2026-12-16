@@ -365,7 +365,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "cf0fa2895f8e601f6af29bd9fa25ab7ccc3532b039ade9ed388e2577e9d23917"
+    "sha256": "699165cb4d75efce18e873acac711ac66f62a674abe46902ccf135be57d1683a"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -1016,6 +1016,18 @@
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
   },
   {
+    "path": "openspec/changes/archive/2026-12-16-fix-api-image-credential-and-dispatch-races/proposal.md",
+    "sha256": "bdac631d9b75e7488d4c4b0811b85e464cb816e8ee96f1d84db8b7aa6312fef3"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-16-fix-api-image-credential-and-dispatch-races/specs/api-image-generation/spec.md",
+    "sha256": "d6758b8a74ecd2321450057056593372a10fe6c9f511eb4b558559fbea3ea403"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-16-fix-api-image-credential-and-dispatch-races/tasks.md",
+    "sha256": "3081dbc0d135ab6a149b1f67666c2bde0cf5d77dd26458aa19ac18de8789e575"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/acceptance.md",
     "sha256": "de49a25c4a943ff17160c5b9f15bd47926608a1b0ac067c8fdd44f5c5909af4a"
   },
@@ -1034,18 +1046,6 @@
   {
     "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/tasks.md",
     "sha256": "776ab4e4e00520ad2e9adbf2a259d992e4a0fabd771dd682fec60064bbbffd63"
-  },
-  {
-    "path": "openspec/changes/fix-api-image-credential-and-dispatch-races/proposal.md",
-    "sha256": "bdac631d9b75e7488d4c4b0811b85e464cb816e8ee96f1d84db8b7aa6312fef3"
-  },
-  {
-    "path": "openspec/changes/fix-api-image-credential-and-dispatch-races/specs/api-image-generation/spec.md",
-    "sha256": "d6758b8a74ecd2321450057056593372a10fe6c9f511eb4b558559fbea3ea403"
-  },
-  {
-    "path": "openspec/changes/fix-api-image-credential-and-dispatch-races/tasks.md",
-    "sha256": "4fa6fa5ed9802ced00aee3c749993e35232559304494e02417cfa934ba890d4f"
   },
   {
     "path": "openspec/project.md",
