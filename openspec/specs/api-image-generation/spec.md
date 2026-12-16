@@ -208,7 +208,7 @@
 #### Scenario: Unchanged quantization and limits
 
 - **WHEN** 参考图像素为 0.5（或任意 [0,1] 内值）送入编码
-- **THEN** 量化沿用基线行为：裁剪到 [0,1] 后乘 255 并截断为 uint8（0.5 得 127），不改为四舍五入。除既有 Gemini 组预算与参考图张数上限外，不新增单图像素数上限
+- **THEN** 量化沿用基线行为：裁剪到 [0,1] 后乘 255 并截断为 uint8（0.5 得 127），不改为四舍五入。保留 14 张参考图上限，不按单张像素数或编码字节数拒绝合法输入
 
 #### Scenario: Nested empty list
 
@@ -228,7 +228,13 @@
 #### Scenario: Immutable media across concurrent requests
 
 - **WHEN** Gemini、Images 或 Chat 使用相同参考图生成多张
-- **THEN** 各位置的最终图片编码在并发提交前完成。每份请求包含相同有序素材且可独立读取，不能共享可被耗尽的文件流。Gemini 既有单图压缩及组预算仍在提交前生效
+- **THEN** 各位置的最终图片编码在并发提交前完成。每份请求包含相同有序素材且可独立读取，不能共享可被耗尽的文件流。每张参考图 SHALL 按输入宽高编码为 PNG，保留既有 RGB 量化后的全部像素，不自动缩小、裁切或补边
+
+#### Scenario: Gemini references without a local byte budget
+
+- **WHEN** 默认或自定义地址的 Gemini 请求含单张超过 1.5 MiB 且长边超过 2048 的 PNG，或多张 PNG 合计超过 6 MiB
+- **THEN** 节点 SHALL 按原尺寸和次序发送全部参考图，不按单图或整组字节数拦截，不改变输入张量。编码失败仍在生成前整批停止
+- **AND** 当生成端返回 HTTP 413 时，报告 HTTP 413 和请求体过大，按已发计数，不回显服务端正文，不自动缩图重试
 
 ### Requirement: IMG-11 Interrupt and deadline handling
 
