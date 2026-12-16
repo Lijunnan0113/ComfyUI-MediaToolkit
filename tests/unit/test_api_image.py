@@ -6,6 +6,8 @@
 import base64
 import io
 import json
+import socket
+import urllib.request
 
 import numpy as np
 import pytest
@@ -390,6 +392,57 @@ def test_download_url_rejects_private_and_non_https():
     ):
         with pytest.raises(ValueError):
             validate_download_url(bad)
+
+
+def test_literal_private_and_reserved_hosts_rejected_without_dns(monkeypatch):
+    def fail_resolve(*args, **kwargs):
+        raise AssertionError("地址预检不应解析 DNS")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fail_resolve)
+    for bad in ("https://198.18.0.7", "https://[fc00::1]", "https://100.64.0.1", "https://127.1", "https://localhost"):
+        with pytest.raises(ValueError):
+            validate_base_url(bad, "v1beta/models")
+        with pytest.raises(ValueError):
+            validate_download_url(bad + "/x.png")
+
+
+def test_transport_does_not_resolve_dns_before_connect(monkeypatch):
+    from mediatoolkit.core import api_http
+
+    def fail_resolve(*args, **kwargs):
+        raise AssertionError("连接前不应解析 DNS")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fail_resolve)
+    monkeypatch.setattr(urllib.request, "getproxies", lambda: {})
+    opened = []
+
+    class StubResponse:
+        status = 200
+        code = 200
+        msg = "OK"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def info(self):
+            return {}
+
+        def read(self, amount=None):
+            return b"{}"
+
+    def stub_https_open(self, request):
+        opened.append(request.full_url)
+        return StubResponse()
+
+    monkeypatch.setattr(urllib.request.HTTPSHandler, "https_open", stub_https_open)
+    transport = api_http.default_transport()
+    url = "https://api.apiyi.com/v1beta/models/gemini-nano-banana-2.1:generateContent"
+    status, body = api_http.post_json(transport, url, "test-key", {"contents": []}, 10)
+    assert status == 200 and body == b"{}"
+    assert opened == [url]
 
 
 # ── RunningHub 上传/轮询接缝 ─────────────────────────────────────────

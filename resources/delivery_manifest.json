@@ -21,7 +21,7 @@
   },
   {
     "path": "core/api_http.py",
-    "sha256": "d3b3d2e258e576be60663db5d44017883c322c5f73ab12104efcdf76d2dae8bd"
+    "sha256": "c70cdf25d97017a7db9731cec9836c4d3f56362dcff9f380cad509d62b633692"
   },
   {
     "path": "core/api_protocols.py",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "bd4adbce46bbaecb10c8b54f45238c8d9ccc145fcb532e98d757d0cd2ed4ad92"
+    "sha256": "1d02f2eb4a3380e3878fc696e8e84d377e7135cf77b29b8d18b0976916919f09"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -940,6 +940,18 @@
     "sha256": "2a417318ba801acd636bbf589e85ed5bf384e78cf80048873f04ce76769e6d05"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-remove-api-dns-precheck/proposal.md",
+    "sha256": "c63b8891718880358db1980d375f26a24627b121565b9752b3cda1f5707888cf"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-remove-api-dns-precheck/specs/api-image-generation/spec.md",
+    "sha256": "174bb1a0d89f4532e0ef352a79e86d35bb5dd4d7f6805827cba938f28cce4e5e"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-remove-api-dns-precheck/tasks.md",
+    "sha256": "7db59202cc2b43be5f1c01ed6601da4777ec6cbcbcb4ca1e0b7b665be69d178a"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-15-support-empty-reference-batches/proposal.md",
     "sha256": "20881b1249239297acb43ecde151f8b7caf62ef93735b08d8e12d7117fd0f916"
   },
@@ -957,7 +969,7 @@
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "f00b590f495dd72d06a1b95fd460bcb785a109589d40f0fa3798d6547d222bad"
+    "sha256": "1a04ebe1bbd30779e3802369dadc98c46d79f43abe88d60326b1e5d14546166b"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
