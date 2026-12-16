@@ -482,8 +482,17 @@ class GenerateImageByAPI(io.ComfyNode):
             control.cancel_check()
             references = protocols.collect_reference_images(images, cancel_check=control.cancel_check)
             control.log.start(config, node_id, len(references), capability)
-            prepared = protocols.prepare_batch_media(control, config, references)
+            media = protocols.prepare_batch_media(control, config, references)
             del references
+            control.cancel_check()
+            try:
+                prepared = protocols.run_stoppable(control, protocols.build_generation_request, config, media)
+            except BatchStopped:
+                raise
+            except Exception:
+                logger.warning("%s 构造生成请求失败 | 已发 0，整批未提交", control.log.prefix)
+                raise RuntimeError("构造生成请求失败，已发 0，整批未提交，请检查输入。") from None
+            del media
             control.cancel_check()
         except protocols.PreparationError as error:
             upload = control.log.preparation.requests.get("upload")

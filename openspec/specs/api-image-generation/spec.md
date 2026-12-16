@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、原尺寸输出与凭据隔离（IMG-01 至 IMG-07），以及参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-16），以及地址绑定、完整下载、查询归因和生效参数（IMG-17 至 IMG-20）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
+定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、原尺寸输出与凭据隔离（IMG-01 至 IMG-07）、参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-16），以及地址绑定、完整下载、查询归因、生效参数与单批请求复用（IMG-17 至 IMG-21）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
 
 ## Requirements
 
@@ -436,3 +436,18 @@ Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdo
 
 - **WHEN** 仍有待启动编号且部分创建请求已进入传输，宿主发出一次中断
 - **THEN** 传播该宿主中断，无需等待远端响应即可停止本地等待。取消后不得再提交、更新进度或交付迟到结果。普通传输错误不能作为宿主取消成功的证据
+
+### Requirement: IMG-21 Reuse immutable request bodies within a batch
+
+节点 SHALL 在单批内对相同的生成载荷只构造一次最终请求体。每次调用仍独立创建请求对象并按 IMG-04 和 IMG-12 调度与计数。本要求补充 IMG-10。
+
+#### Scenario: Same content with independent calls
+
+- **WHEN** 使用同组素材和相同设置请求多张图
+- **THEN** Gemini、Images、Chat、RunningHub 的每一种相同创建载荷仅序列化一次。需要 Base64 的协议每个参考图位置只转换一次。各编号独立传输、独立计时且不共享可变请求状态
+- **AND** 不跨批复用，不复用不同 taskId 的查询内容。图片次序、像素、协议字段、任务数量、进度、已发与失败归因保持不变
+
+#### Scenario: Preparation fails or is cancelled
+
+- **WHEN** 生成创建的共享载荷无法构造，或在首次创建前发生宿主中断
+- **THEN** 不发出任何生成请求。构造失败明确已发 0，不提示生成计费。中断按 IMG-11 传播，准备结束的迟到结果不得启动提交

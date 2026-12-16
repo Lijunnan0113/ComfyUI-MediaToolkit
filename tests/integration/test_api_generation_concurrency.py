@@ -160,8 +160,8 @@ def test_sdk_dynamic_protocol_and_multiline_prompt(monkeypatch, protocol, select
     requests = []
 
     def generate(transport, config, prepared):
-        protocols.build_generation_request(config, prepared)
-        requests.append((config, prepared.prompt))
+        assert isinstance(prepared.data, bytes)
+        requests.append((config, config["prompt"]))
         return tensor_from_color(RED), ""
 
     monkeypatch.setattr(protocols, "execute_generation", generate)

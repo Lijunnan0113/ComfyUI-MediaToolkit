@@ -23,7 +23,7 @@ import torch
 from PIL import Image
 
 from . import api_http
-from .api_http import TransportError, download_image_bytes, post_json, post_multipart
+from .api_http import PostBody, TransportError, download_image_bytes, send_post
 
 logger = logging.getLogger(__name__)
 
@@ -140,8 +140,8 @@ class ReferenceImage:
 
 
 @dataclass(frozen=True)
-class PreparedRequest:
-    """并发请求共享的素材。RunningHub 只需要上传地址，其他协议只需要 PNG。"""
+class PreparedMedia:
+    """构造最终请求体前的临时素材。RunningHub 只需要上传地址，其他协议只需要 PNG。"""
 
     prompt: str
     encoded: tuple[bytes, ...] = ()
@@ -161,9 +161,9 @@ class PreparationError(RuntimeError):
 
 
 def prepare_batch_media(control, config, references):
-    """IMG-10：整批只读素材在并发前准备一次，供 N 个请求共享。
+    """IMG-10：按原始次序准备构造正文所需的素材。
 
-    - Gemini / Images / Chat：每张参考图按原尺寸编码为 PNG，所有请求复用；
+    - Gemini / Images / Chat：每张参考图按原尺寸编码为 PNG；
     - RunningHub：每个位置上传一次，按位置保存远端地址；任一失败抛 PreparationError，
       此时还没有任何创建请求发出。
     """
@@ -172,17 +172,17 @@ def prepare_batch_media(control, config, references):
         for reference in references:
             control.cancel_check()
             try:
-                uploaded.append(_run_stoppable(control, runninghub_upload, control, config, reference))
+                uploaded.append(run_stoppable(control, runninghub_upload, control, config, reference))
             except (ProtocolError, TransportError) as error:
                 # 受控文本已并入 PreparationError；可见异常链不携带原始异常（IMG-15）。
                 raise PreparationError(str(error)) from None
-        return PreparedRequest(config["prompt"], remote_urls=tuple(uploaded))
+        return PreparedMedia(config["prompt"], remote_urls=tuple(uploaded))
 
     encoded = []
     for reference in references:
         control.cancel_check()
         encoded.append(_encode_reference(reference))
-    return PreparedRequest(config["prompt"], encoded=tuple(encoded))
+    return PreparedMedia(config["prompt"], encoded=tuple(encoded))
 
 
 def _encode_reference(reference):
@@ -196,7 +196,7 @@ def _reject(reason):
     raise ValueError(reason)
 
 
-def _run_stoppable(control, function, *args, poll_seconds=0.05):
+def run_stoppable(control, function, *args, poll_seconds=0.05):
     """在工作线程执行阻塞调用，协调者在等待期间轮询停止信号（IMG-11：本地等待可停止）。
 
     已交给系统网络栈的请求本身无法中断（文档化边界）；但取消后不再等待它返回：停止信号触发
@@ -385,7 +385,7 @@ def build_gemini_request(config, prepared):
     payload = {"contents": [{"role": "user", "parts": parts}], "generationConfig": generation_config}
     if config["google_search"]:
         payload["tools"] = [{"googleSearch": {}}]
-    return config["base_url"] + f"/v1beta/models/{config['model']}:generateContent", payload
+    return PostBody.json(config["base_url"] + f"/v1beta/models/{config['model']}:generateContent", payload)
 
 
 def build_images_request(config, prepared):
@@ -409,7 +409,7 @@ def build_images_request(config, prepared):
         field = "image[]" if config["request_format"] == "GPT Image 2" else "image"
         for index, png in enumerate(prepared.encoded, start=1):
             files.append((field, f"image_{index}.png", png, "image/png"))
-        return config["base_url"] + "/v1/images/edits", ("multipart", fields, files)
+        return PostBody.multipart(config["base_url"] + "/v1/images/edits", fields, files)
     payload = {"model": config["model"], "prompt": prepared.prompt, "n": 1}
     if config["request_format"] == "GPT Image 2":
         payload["size"] = gpt_image2_size_from_ratio(config["aspect_ratio"], config["resolution"])
@@ -420,7 +420,7 @@ def build_images_request(config, prepared):
         payload["image_size"] = config["resolution"]
         if config["aspect_ratio"] != "auto":
             payload["aspect_ratio"] = config["aspect_ratio"]
-    return config["base_url"] + "/v1/images/generations", ("json", payload)
+    return PostBody.json(config["base_url"] + "/v1/images/generations", payload)
 
 
 def build_chat_request(config, prepared):
@@ -439,7 +439,7 @@ def build_chat_request(config, prepared):
         "stream": False,
         "n": 1,
     }
-    return config["base_url"] + "/v1/chat/completions", payload
+    return PostBody.json(config["base_url"] + "/v1/chat/completions", payload)
 
 
 def build_runninghub_submit(config, prepared):
@@ -455,14 +455,11 @@ def build_runninghub_submit(config, prepared):
         endpoint = f"/openapi/v2/{config['model']}/image-to-image"
     else:
         endpoint = f"/openapi/v2/{config['model']}/text-to-image"
-    return config["base_url"] + endpoint, payload
+    return PostBody.json(config["base_url"] + endpoint, payload)
 
 
-def build_generation_request(config, prepared):
-    """按协议分派；返回 (url, body)，body 形态随协议不同。
-
-    素材已由 prepare_batch_media 编码一次；此处不再编码，只组装请求体。
-    """
+def build_generation_request(config, prepared: PreparedMedia) -> PostBody:
+    """按批构造一次生成正文，上传和查询另行构造。"""
     fmt = config["api_format"]
     if fmt == "v1beta/models":
         return build_gemini_request(config, prepared)
@@ -494,9 +491,8 @@ def runninghub_upload(control, config, reference):
     label = f"参考图 {reference.index}"
     data = _encode_reference(reference)
     url = config["base_url"] + "/openapi/v2/media/upload/binary"
-    status, body = post_multipart(
-        control, url, config["api_key"], [], [("file", "image.png", data, "image/png")], RH_UPLOAD_TIMEOUT_SECONDS, kind="upload"
-    )
+    upload = PostBody.multipart(url, [], [("file", "image.png", data, "image/png")])
+    status, body = send_post(control, upload, config["api_key"], RH_UPLOAD_TIMEOUT_SECONDS, kind="upload")
     if status != 200:
         raise ProtocolError(f"{label}上传失败（HTTP {status}）；未创建任何生成任务。")
     parsed = _parse_json(body, f"{label}上传")
@@ -540,8 +536,8 @@ def runninghub_poll(control, config, task_id):
         if remaining < 1:
             break
         try:
-            status, body = post_json(
-                control, url, config["api_key"], {"taskId": task_id},
+            status, body = send_post(
+                control, PostBody.json(url, {"taskId": task_id}), config["api_key"],
                 timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
             )
         except TransportError as error:
@@ -851,27 +847,14 @@ def parse_generation_response(api_format, status, body):
     return image, text
 
 
-def execute_generation(control, config, prepared):
-    """单个生成请求的完整执行：构造 → 发送 → 解析 →（URL 时）隔离下载。
-
-    control 为 BatchControl：发送前最后一次取消检查并登记"已发"；返回 (image_tensor,
-    response_text)。网络/协议异常按该项失败上抛，不补发。
-    """
+def execute_generation(control, config, prepared: PostBody):
+    """每个编号单独发送，解析并下载。不得重发创建请求。"""
     fmt = config["api_format"]
-    if fmt == "runninghub-/openapi/v2":
-        return _execute_runninghub(control, config, prepared)
-    url, body = build_generation_request(config, prepared)
-    timeout = config["timeout_seconds"]
     control.cancel_check()
-    # 生成创建请求才登记"已发"（IMG-12）：构造在本地完成、不进入传输的失败记为未发。
     with control.generation_request():
-        if isinstance(body, dict):
-            status, raw = post_json(control, url, config["api_key"], body, timeout)
-        elif body[0] == "json":
-            status, raw = post_json(control, url, config["api_key"], body[1], timeout)
-        else:
-            _, fields, files = body
-            status, raw = post_multipart(control, url, config["api_key"], fields, files, timeout)
+        status, raw = send_post(control, prepared, config["api_key"], config["timeout_seconds"])
+    if fmt == "runninghub-/openapi/v2":
+        return _finish_runninghub(control, config, status, raw)
     image, text = parse_generation_response(fmt, status, raw)
     if isinstance(image, tuple):
         control.cancel_check()  # 迟到响应不再启动下载（IMG-11）
@@ -880,15 +863,8 @@ def execute_generation(control, config, prepared):
     return image, text
 
 
-def _execute_runninghub(control, config, prepared):
-    """RunningHub 创建 → 轮询 → 提取 URL → 下载。上传已在准备阶段按位置完成一次。
-
-    创建响应缺少 taskId 或状态未知时提示"远端结果未知"，绝不重建任务。
-    """
-    url, payload = build_generation_request(config, prepared)
-    control.cancel_check()
-    with control.generation_request():
-        status, raw = post_json(control, url, config["api_key"], payload, config["timeout_seconds"])
+def _finish_runninghub(control, config, status, raw):
+    """解析创建结果，只轮询已取得的 taskId，不重建任务。"""
     _check_creation(status, "RunningHub 任务创建")
     result = _parse_json(raw, "RunningHub 创建")
     task_id = result.get("taskId") or result.get("task_id") or result.get("id")

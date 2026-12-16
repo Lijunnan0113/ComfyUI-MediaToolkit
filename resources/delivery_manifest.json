@@ -25,11 +25,11 @@
   },
   {
     "path": "core/api_http.py",
-    "sha256": "fea13207e6a3b2bb8548d55718a4bf03ddf06b01a2a424b451a2e77a2ee41737"
+    "sha256": "2049cb86092a3936c44ff471889cbd451561abb4482dc09919ce3ce7c2c1a3ff"
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "e4d01d15caa4b18fbebbfef6e6c853d4723a5d5a5f1e8b3185b13a4f74baa9db"
+    "sha256": "ad2364f7d0ad1350faf4099c1ff96d33c8754caf34358ce927662897e48022ad"
   },
   {
     "path": "core/color.py",
@@ -357,7 +357,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "5ba974736bc990994dbea0b892890229cd3f68cffa59966ee5783a1b724794c9"
+    "sha256": "6d4fa509a3d14bdb3e4d984e576967c567a45adbf11979f785643061a4e6a70e"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -437,7 +437,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "661ade1b70d9153c38b297c105c66fe12f9c07ae8398e293106aa3ab1e6abbb8"
+    "sha256": "784c7c7a8dd2808656ce9eb8f10d5ea5b883eaabe0915b2ada68ed18e4277929"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -1025,7 +1025,7 @@
   },
   {
     "path": "openspec/changes/improve-api-image-reliability/tasks.md",
-    "sha256": "9af74f9142e268c5312c4c50fc8f3ef6b842f1bd77d68630588c6f6164c2315f"
+    "sha256": "5412da068d01d198b38db760858f77fafc7cb9ac2e1f324ccb1c09423df66a47"
   },
   {
     "path": "openspec/project.md",
@@ -1033,7 +1033,7 @@
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "d34eac50923fb01069b57b7f92ee69e5dc2c26fa40c22856350f8737e3e99a50"
+    "sha256": "f188aa15c5ee1208e436d41dfbfe500c6000c40141e80222e9c553f88b6b7636"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",

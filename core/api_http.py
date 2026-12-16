@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from .api_credentials import forget_key, resolve_submitted_key
@@ -274,7 +274,7 @@ def _multipart_body(fields, files):
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field_name}\"; "
             f"filename=\"{filename}\"\r\nContent-Type: {mime}\r\n\r\n"
         ).encode()
-        lines.append(header + data + b"\r\n")
+        lines.extend((header, data, b"\r\n"))
     lines.append(f"--{boundary}--\r\n".encode())
     return b"".join(lines), f"multipart/form-data; boundary={boundary}"
 
@@ -329,12 +329,35 @@ def _receive(transport, request, timeout, kind):
     return trace.status, data
 
 
-def _post(transport, request, timeout, kind="generation"):
+@dataclass(frozen=True)
+class PostBody:
+    """同一次执行内可共享的最终正文。不保存鉴权头、请求对象或流。"""
+
+    url: str = field(repr=False)
+    data: bytes = field(repr=False)
+    content_type: str
+
+    @classmethod
+    def json(cls, url, payload):
+        return cls(url, json.dumps(payload).encode("utf-8"), "application/json")
+
+    @classmethod
+    def multipart(cls, url, fields, files):
+        data, content_type = _multipart_body(fields, files)
+        return cls(url, data, content_type)
+
+
+def send_post(transport, body: PostBody, api_key, timeout, kind="generation"):
+    request = urllib.request.Request(
+        body.url, data=body.data, method="POST",
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": body.content_type},
+    )
     label, hint = _POST_STAGE_LABELS[kind]
     transport.cancel_check()
     try:
         result = _receive(transport, request, timeout, kind)
     except urllib.error.HTTPError as error:
+        transport.cancel_check()
         if 400 <= error.code < 600:
             # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
             return error.code, b""
@@ -347,31 +370,6 @@ def _post(transport, request, timeout, kind="generation"):
         raise TransportError(f"{label}传输失败（{type(error).__name__}）{hint}") from None
     transport.cancel_check()
     return result
-
-
-def post_json(transport, url, api_key, payload, timeout, kind="generation"):
-    """带 Bearer 的 JSON POST；重定向按 HTTPError 上抛（不向新地址发送密钥）。
-
-    kind 标记请求阶段（generation/upload/query），只影响失败诊断的阶段与费用提示。
-    """
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        method="POST",
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-    )
-    return _post(transport, request, timeout, kind)
-
-
-def post_multipart(transport, url, api_key, fields, files, timeout, kind="generation"):
-    body, content_type = _multipart_body(fields, files)
-    request = urllib.request.Request(
-        url,
-        data=body,
-        method="POST",
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": content_type},
-    )
-    return _post(transport, request, timeout, kind)
 
 
 def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):

@@ -3,6 +3,7 @@
 import json
 import logging
 import threading
+import urllib.request
 from types import SimpleNamespace
 
 import pytest
@@ -138,15 +139,15 @@ def test_untrusted_response_headers_not_logged(caplog):
 
 
 def test_partial_local_failure_does_not_report_failed_request_charges(monkeypatch):
-    original = protocols.build_generation_request
+    original = urllib.request.Request
     attempts = iter([True, False])
 
-    def build(config, prepared):
+    def build(*args, **kwargs):
         if next(attempts):
             raise ValueError(SENSITIVE)
-        return original(config, prepared)
+        return original(*args, **kwargs)
 
-    monkeypatch.setattr(protocols, "build_generation_request", build)
+    monkeypatch.setattr(urllib.request, "Request", build)
     transport = RecordingTransport(("generateContent", gemini_ok()))
     status = run_node(transport, image_count=[2]).result[2]
     assert "已发 1，成功 1，失败 1" in status and len(transport.calls) == 1

@@ -8,6 +8,8 @@ import io
 import json
 import socket
 import urllib.request
+from email import policy
+from email.parser import BytesParser
 
 import numpy as np
 import pytest
@@ -124,7 +126,8 @@ def test_gemini_request_carries_all_references_in_order():
     top_ref = tensor_from_color(GREEN, size=(4, 4))  # 1:1 上衣
     pants_ref = tensor_from_color(BLUE, size=(6, 8))  # 3:4 裤子
     prepared = prepared_with([model_ref, top_ref, pants_ref])
-    url, payload = protocols.build_generation_request(gemini_config(), prepared)
+    body = protocols.build_generation_request(gemini_config(), prepared)
+    url, payload = body.url, json.loads(body.data)
     assert url == f"{DEFAULT_BASE_URL}/v1beta/models/{DEFAULT_MODEL}:generateContent"
     parts = payload["contents"][0]["parts"]
     assert parts[0]["text"].startswith(prepared.prompt)
@@ -139,12 +142,12 @@ def test_gemini_request_carries_all_references_in_order():
 
 
 def test_gemini_request_controls_mapping_and_search():
-    prepared = protocols.PreparedRequest("p")
+    prepared = protocols.PreparedMedia("p")
     config = gemini_config(
         aspect_ratio="auto", resolution="4K", thinking_level="high",
         response_modalities="IMAGE+TEXT", google_search=True,
     )
-    _, payload = protocols.build_gemini_request(config, prepared)
+    payload = json.loads(protocols.build_gemini_request(config, prepared).data)
     gen = payload["generationConfig"]
     assert "aspectRatio" not in gen["imageConfig"]  # auto 省略比例
     assert gen["imageConfig"]["imageSize"] == "4K"
@@ -154,7 +157,7 @@ def test_gemini_request_controls_mapping_and_search():
 
 
 def test_gemini_request_single_version_segment_for_custom_url():
-    prepared = protocols.PreparedRequest("p")
+    prepared = protocols.PreparedMedia("p")
     # 节点路径先经 validate_base_url 规范化（去尾斜杠与 /v1beta 段）再构造请求。
     from mediatoolkit.core.api_http import validate_base_url
 
@@ -162,59 +165,70 @@ def test_gemini_request_single_version_segment_for_custom_url():
         base_url=validate_base_url("https://relay.example/v1beta/", "v1beta/models"),
         model=validate_model_id("my-image"),
     )
-    url, _ = protocols.build_gemini_request(config, prepared)
+    url = protocols.build_gemini_request(config, prepared).url
     assert url == "https://relay.example/v1beta/models/my-image:generateContent"
 
 
 # ── IMG-03：Images / Chat / RunningHub 请求 ───────────────────────────
 
 
+def multipart_parts(body):
+    header = f"Content-Type: {body.content_type}\r\n\r\n".encode()
+    message = BytesParser(policy=policy.default).parsebytes(header + body.data)
+    return [(part.get_param("name", header="content-disposition"), part.get_filename(),
+             part.get_payload(decode=True)) for part in message.iter_parts()]
+
+
 def test_images_generations_and_edits_field_split():
-    prepared = protocols.PreparedRequest("p")
+    prepared = protocols.PreparedMedia("p")
     config = gemini_config(api_format="v1/images", request_format="通用", aspect_ratio="4:5", resolution="2K")
-    url, body = protocols.build_images_request(config, prepared)
-    assert url.endswith("/v1/images/generations")
-    assert body[0] == "json"
-    payload = body[1]
+    body = protocols.build_images_request(config, prepared)
+    assert body.url.endswith("/v1/images/generations")
+    assert body.content_type == "application/json"
+    payload = json.loads(body.data)
     assert payload["response_format"] == "url" and payload["image_size"] == "2K"
     assert payload["aspect_ratio"] == "4:5" and payload["n"] == 1
     # 带图走 edits，M 份文件按序进入同一份 multipart。
     red = tensor_from_color(RED)
     green = tensor_from_color(GREEN)
     prepared2 = prepared_with([red, green])
-    url2, body2 = protocols.build_images_request(config, prepared2)
-    assert url2.endswith("/v1/images/edits")
-    _, fields, files = body2
+    body2 = protocols.build_images_request(config, prepared2)
+    assert body2.url.endswith("/v1/images/edits")
+    parts = multipart_parts(body2)
+    files = [part for part in parts if part[1]]
+    assert [f[2] for f in files] == list(prepared2.encoded)
     assert [f[0] for f in files] == ["image", "image"]
     assert [f[1] for f in files] == ["image_1.png", "image_2.png"]
-    names = [name for name, _ in fields]
+    names = [name for name, filename, _ in parts if not filename]
     assert "response_format" in names and "image_size" in names and "aspect_ratio" in names
 
 
 def test_images_gpt_image2_fields_and_size_mapping():
-    prepared = protocols.PreparedRequest("p")
+    prepared = protocols.PreparedMedia("p")
     config = gemini_config(api_format="v1/images", request_format="GPT Image 2", aspect_ratio="1:1", resolution="1K")
-    url, body = protocols.build_images_request(config, prepared)
-    assert body[0] == "json"
-    payload = body[1]
+    body = protocols.build_images_request(config, prepared)
+    assert body.content_type == "application/json"
+    payload = json.loads(body.data)
     assert payload["size"] == "1248x1248"  # 1K 档固定表
     assert payload["quality"] == "medium" and payload["moderation"] == "auto"
     assert "aspect_ratio" not in payload and "image_size" not in payload
     # 2K 换算：4:3 → 最接近 16 倍数且面积不超标的像素尺寸。
     config2 = gemini_config(api_format="v1/images", request_format="GPT Image 2", aspect_ratio="4:3", resolution="2K")
-    _, body2 = protocols.build_images_request(config2, prepared)
-    size = body2[1]["size"]
+    body2 = protocols.build_images_request(config2, prepared)
+    size = json.loads(body2.data)["size"]
     w, h = (int(x) for x in size.split("x"))
     assert w % 16 == 0 and h % 16 == 0
     assert w / h == pytest.approx(4 / 3, rel=0.05)
     assert w * h <= 8294400 and max(w, h) <= 3840
     # multipart 的 image[] 字段名。
     prepared3 = prepared_with([tensor_from_color(RED)])
-    url3, body3 = protocols.build_images_request(config2, prepared3)
-    assert url3.endswith("/v1/images/edits")
-    _, fields, files = body3
+    body3 = protocols.build_images_request(config2, prepared3)
+    assert body3.url.endswith("/v1/images/edits")
+    parts = multipart_parts(body3)
+    files = [part for part in parts if part[1]]
+    assert [f[2] for f in files] == list(prepared3.encoded)
     assert [f[0] for f in files] == ["image[]"]
-    names = [name for name, _ in fields]
+    names = [name for name, filename, _ in parts if not filename]
     assert "size" in names and "quality" in names and "moderation" in names
 
 
@@ -223,7 +237,8 @@ def test_chat_request_single_message_text_then_images_in_order():
     green = tensor_from_color(GREEN)
     prepared = prepared_with([red, green])
     config = gemini_config(api_format="v1/chat/completions", aspect_ratio="9:16")
-    url, payload = protocols.build_generation_request(config, prepared)
+    body = protocols.build_generation_request(config, prepared)
+    url, payload = body.url, json.loads(body.data)
     assert url.endswith("/v1/chat/completions")
     content = payload["messages"][0]["content"]
     assert content[0]["type"] == "text"
@@ -239,19 +254,20 @@ def test_chat_request_single_message_text_then_images_in_order():
 
 
 def test_runninghub_submit_requires_uploaded_urls_in_order():
-    prepared = protocols.PreparedRequest(
+    prepared = protocols.PreparedMedia(
         "p", remote_urls=("https://cdn.example/u1.png", "https://cdn.example/u2.png")
     )
     config = gemini_config(
         api_format="runninghub-/openapi/v2", model="rhart-image", resolution="2K", aspect_ratio="16:9"
     )
-    url, payload = protocols.build_generation_request(config, prepared)
+    body = protocols.build_generation_request(config, prepared)
+    url, payload = body.url, json.loads(body.data)
     assert url.endswith("/openapi/v2/rhart-image/image-to-image")
     assert payload["imageUrls"] == ["https://cdn.example/u1.png", "https://cdn.example/u2.png"]  # 完整数组按引用顺序
     assert payload["aspectRatio"] == "16:9" and payload["resolution"] == "2k"
     # 无图走 text-to-image。
-    url2, payload2 = protocols.build_runninghub_submit(config, protocols.PreparedRequest("p"))
-    assert url2.endswith("/text-to-image") and "imageUrls" not in payload2
+    body2 = protocols.build_runninghub_submit(config, protocols.PreparedMedia("p"))
+    assert body2.url.endswith("/text-to-image") and "imageUrls" not in json.loads(body2.data)
 
 
 # ── IMG-03：响应解析（终稿、中间稿、损坏） ─────────────────────────────
@@ -440,7 +456,7 @@ def test_transport_does_not_resolve_dns_before_connect(monkeypatch):
     monkeypatch.setattr(urllib.request.HTTPSHandler, "https_open", stub_https_open)
     transport = api_http.default_transport()
     url = "https://api.apiyi.com/v1beta/models/gemini-nano-banana-2.1:generateContent"
-    status, body = api_http.post_json(transport, url, "test-key", {"contents": []}, 10)
+    status, body = api_http.send_post(transport, api_http.PostBody.json(url, {"contents": []}), "test-key", 10)
     assert status == 200 and body == b"{}"
     assert opened == [url]
 
