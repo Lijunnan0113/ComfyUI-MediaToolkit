@@ -17,7 +17,7 @@
   },
   {
     "path": "core/api_credentials.py",
-    "sha256": "d68743c0f5665eec8ebf64512d152e43fe707c69ac252b2cd5abd52688a33ee4"
+    "sha256": "4099373a7bcdcf06d96f786743291c5a04845ec5630524fd8cf5976e37e0ceca"
   },
   {
     "path": "core/api_http.py",
@@ -433,7 +433,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "491c75feaadc92093af7d508323b5a1793e4adc96c81fed318d1236ff19a36bc"
+    "sha256": "647815013d366539b78ccc56fe3f030782b14e99199c2ada380b185b073dbc1f"
   },
   {
     "path": "nodes/image/image_max_dimension.py",

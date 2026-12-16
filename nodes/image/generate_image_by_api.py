@@ -455,9 +455,14 @@ class GenerateImageByAPI(io.ComfyNode):
         timeout_seconds = cls._unwrap_scalar(timeout_seconds, "单次超时", int)
         google_search = cls._unwrap_scalar(google_search, "Google 搜索", bool) if "google_search" in active else False
 
+        node_id = cls._hidden_node_id()
         config = _validate_config(
             selection, capability, api_key, base_url, model, prompt, image_count, aspect_ratio,
-            resolution, google_search, timeout_seconds, node_id=cls._hidden_node_id(),
+            resolution, google_search, timeout_seconds, node_id=node_id,
+        )
+        logger.info(
+            "API 图像生成开始：节点 %s，协议 %s，模型 %s，地址 %s，目标 %d 张。",
+            node_id or "-", config["api_format"], config["model"], config["base_url"], config["image_count"],
         )
         control = BatchControl(cls._transport())
         # IMG-10：整批先校验和备料（编码一次 / RunningHub 逐位置上传一次），成功后才并发创建。
@@ -469,6 +474,7 @@ class GenerateImageByAPI(io.ComfyNode):
             )
             control.cancel_check()
         except protocols.PreparationError as error:
+            logger.warning("API 图像生成准备失败：已发 0，整批未提交：%s", error)
             raise ValueError(f"参考图准备失败，已发 0，整批未提交：{error}") from None
         except BatchStopped:
             control.re_raise_interrupt()
@@ -579,6 +585,7 @@ class GenerateImageByAPI(io.ComfyNode):
         def worker(slot):
             try:
                 control.enter_slot(slot)
+                logger.info("API 图像生成第 %d 张：开始请求。", slot + 1)
                 results[slot] = protocols.execute_generation(control, config, prepared)
             except BaseException as error:
                 errors[slot] = error
@@ -613,12 +620,15 @@ class GenerateImageByAPI(io.ComfyNode):
         for slot in range(count):
             number = slot + 1
             if errors[slot] is not None:
-                item_statuses.append((number, False, _describe_failure(errors[slot], slot in sent_records)))
+                reason = _describe_failure(errors[slot], slot in sent_records)
+                item_statuses.append((number, False, reason))
+                logger.warning("API 图像生成第 %d 张失败：%s", number, reason)
                 continue
             tensor, text = results[slot]
             image_tensors.append(tensor)
             response_texts.append(text)
             item_statuses.append((number, True, ""))
+            logger.info("API 图像生成第 %d 张成功。", number)
         return image_tensors, response_texts, item_statuses, sent_records
 
     # ── 输出组批（IMG-05） ────────────────────────────────────────────
@@ -632,6 +642,7 @@ class GenerateImageByAPI(io.ComfyNode):
         if not succeeded:
             summary = "；".join(f"第 {n} 张：{reason}" for n, reason in failed)
             billing = "已发的请求可能已计费；" if sent else ""
+            logger.warning("API 图像生成全部失败：目标 %d，已发 %d。%s", target_count, sent, summary)
             raise RuntimeError(
                 f"API 图像生成全部失败：目标 {target_count}，已发 {sent}，成功 0。{billing}{summary}"
             )
@@ -639,6 +650,10 @@ class GenerateImageByAPI(io.ComfyNode):
         # 尺寸调整位置（成功列表内序号）映射回原始编号。
         adjusted = [succeeded[position - 1] for position in adjusted_positions]
         status_text = _format_status(config, target_count, failed, succeeded, adjusted, sent_records)
+        logger.info(
+            "API 图像生成完成：目标 %d，已发 %d，成功 %d，失败 %d。",
+            target_count, sent, len(succeeded), len(failed),
+        )
         response_text = _format_responses(response_texts, succeeded)
         return io.NodeOutput(batch, response_text, status_text)
 

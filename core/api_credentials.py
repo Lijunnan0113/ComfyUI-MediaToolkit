@@ -82,6 +82,7 @@ def save_key(node_id, api_key, base_url):
             return
         nodes[node_key] = {"api_key": api_key, "base_url": base_url}
         _write_nodes(nodes)
+        logger.info("API Key 已按节点 %s 写入本机记录。", node_key)
 
 
 def forget_key(node_id):
@@ -101,6 +102,7 @@ def resolve_submitted_key(value, base_url, node_id=None):
         stored = lookup_saved_key(node_id)
         if stored is None:
             raise ValueError("API Key 仅剩遮罩且本机无保存记录，请重新填写完整密钥")
+        logger.info("API Key 按节点 %s 从本机记录恢复。", _node_key(node_id))
         return stored
     if value.startswith(LEGACY_CIPHER_PREFIX):
         raise ValueError("旧版 API Key 密文占位已失效，请重新填写完整密钥")

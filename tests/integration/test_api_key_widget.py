@@ -1,6 +1,7 @@
 """API Key 遮罩与本机记录：离线验证前端控件、宿主解析和节点执行。"""
 
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -118,3 +119,22 @@ def test_execute_saves_plain_key_and_reload_mask_reuses_it(monkeypatch):
         run_node(RecordingTransport(), hidden_node_id="139", api_key=[""])
     with pytest.raises(ValueError, match="重新填写"):
         resolve_api_key("••••••••", "v1beta/models", BASE, node_id="139")
+
+
+def test_execution_emits_safe_progress_logs(monkeypatch, caplog):
+    monkeypatch.delenv("APIYI_API_KEY", raising=False)
+
+    def generate(transport, config, prepared):
+        return tensor_from_color((255, 0, 0)), ""
+
+    monkeypatch.setattr(protocols, "execute_generation", generate)
+    secret = "log-check-secret-value-123456"
+    with caplog.at_level(logging.INFO):
+        run_node(RecordingTransport(), hidden_node_id="139", api_key=[secret])
+        run_node(RecordingTransport(), hidden_node_id="139", api_key=["••••••••"])
+    assert "API 图像生成开始" in caplog.text
+    assert "第 1 张：开始请求" in caplog.text
+    assert "第 1 张成功" in caplog.text
+    assert "API 图像生成完成" in caplog.text
+    assert "从本机记录恢复" in caplog.text
+    assert secret not in caplog.text
