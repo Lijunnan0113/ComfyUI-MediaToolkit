@@ -243,7 +243,7 @@ def test_barrier_release_keeps_total_submissions_at_n():
     transport = BarrierTransport([gemini_ok() for _ in range(4)])
     output = run_node(transport, image_count=[4])
     assert len(transport.submitted) == 4  # 放行后总提交数仍为 N
-    assert output.result[0].shape[0] == 4
+    assert len(output.result[0]) == 4
 
 
 def test_each_request_carries_full_reference_group():
@@ -303,7 +303,7 @@ def test_out_of_order_completion_aligns_by_number():
     transport = OrderedTransport()
     output = run_node(transport, image_count=[4])
     images = output.result[0]
-    assert images.shape == (3, 8, 6, 3)  # 基准为编号 1（6×8），成功 3 张
+    assert len(images) == 3 and all(image.shape == (1, 8, 6, 3) for image in images)  # 基准为编号 1（6×8），成功 3 张
     status = output.result[2]
     assert "目标 4，已发 4，成功 3，失败 1" in status
     assert "第 3 张失败" in status and "超时" in status
@@ -317,14 +317,30 @@ def test_size_alignment_pixel_check_identity_markers():
     transport = InstantTransport([gemini_ok(RED, (6, 8)), gemini_ok(GREEN, (4, 4))])
     output = run_node(transport, image_count=[2])
     images = output.result[0]
-    assert images.shape == (2, 8, 6, 3)
-    second = images[1]
+    assert len(images) == 2 and all(image.shape == (1, 8, 6, 3) for image in images)
+    second = images[1][0]
     # 等比：scale = min(6/4, 8/4) = 1.5 → 6×6；居中 → 上下黑边各 1 行，左右黑边各 0 列。
     assert (second[0:1].numpy() == 0).all()
     assert (second[7:8].numpy() == 0).all()
     center = second[1:7].numpy()
     green = np.array(GREEN, dtype="float32") / 255.0
     assert ((center == green).all(axis=2)).sum() == 6 * 6  # 全部为绿（无变形）
+
+
+def test_images_output_is_per_image_list_selectable_by_index():
+    """IMG-05：images 为 is_output_list 逐张列表；按索引取项只得到那一张，而非全部成图。"""
+    transport = InstantTransport([gemini_ok(RED, (4, 3)), gemini_ok(BLUE, (4, 3))])
+    output = run_node(transport, image_count=[2])
+    images = output.result[0]
+    assert isinstance(images, list) and len(images) == 2
+    assert all(image.shape == (1, 3, 4, 3) for image in images)
+    assert np.allclose(images[0][0, 0, 0].numpy(), np.array(RED, dtype="float32") / 255.0)
+    assert np.allclose(images[1][0, 0, 0].numpy(), np.array(BLUE, dtype="float32") / 255.0)
+    # 宿主列表选择节点按索引取项：索引 0 是单张 [1,H,W,3]，不是整批。
+    assert images[0].shape == (1, 3, 4, 3)
+    schema = GenerateImageByAPI.define_schema()
+    assert [x.is_output_list for x in schema.outputs] == [True, False, False]
+    assert GenerateImageByAPI.GET_NODE_INFO_V1()["output_is_list"] == [True, False, False]
 
 
 def test_all_failed_raises_chinese_summary_without_placeholders():
@@ -341,7 +357,7 @@ def test_rate_limit_keeps_other_results():
     plan[5] = _FakeResponse(429, b"")  # 限流在真实层面是 HTTP 状态，不是传输异常
     transport = InstantTransport(plan)
     output = run_node(transport, image_count=[16])
-    assert output.result[0].shape[0] == 15
+    assert len(output.result[0]) == 15
     assert len(transport.submitted) == 16  # 无第 17 个请求
     assert "已触发限流" in output.result[2]
 
@@ -389,7 +405,7 @@ def test_host_list_image_input_single_batch_not_per_item():
 def test_text_to_image_zero_references():
     transport = InstantTransport([gemini_ok() for _ in range(2)])
     output = run_node(transport, image_count=[2])
-    assert output.result[0].shape[0] == 2
+    assert len(output.result[0]) == 2
 
 
 def test_d1_ordinary_cache_no_fingerprint_or_not_idempotent():

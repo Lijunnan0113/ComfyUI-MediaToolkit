@@ -183,6 +183,7 @@ def test_api_image_generation_native_contract():
     assert schema.description and "待用户手动验收" in schema.description
     assert [x.io_type for x in schema.outputs] == ["IMAGE", "STRING", "STRING"]
     assert [x.id for x in schema.outputs] == ["images", "response", "status"]
+    assert [x.is_output_list for x in schema.outputs] == [True, False, False]
     assert all(x.tooltip for x in schema.inputs + schema.outputs)
     assert not any(x.lazy for x in schema.inputs)
 

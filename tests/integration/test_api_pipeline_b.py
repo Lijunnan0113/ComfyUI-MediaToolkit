@@ -169,14 +169,14 @@ def test_b04_creates_visible_before_first_response_and_no_resubmission(count):
     gate.set()
     thread.join(timeout=30)
     assert not thread.is_alive() and transport.count("generateContent") == count
-    assert results[0].result[0].shape[0] == count
+    assert len(results[0].result[0]) == count
 
 
 def test_b04_rate_limit_and_timeout_do_not_resubmit():
     transport = RecordingTransport(("generateContent", [gemini_ok(), FakeResponse(429, b""), TimeoutError(SENSITIVE), gemini_ok()]))
     output = run_node(transport, image_count=[4])
     assert transport.count("generateContent") == 4
-    assert output.result[0].shape[0] == 2
+    assert len(output.result[0]) == 2
     assert "限流" in output.result[2] and "超时" in output.result[2]
     assert output.result[2].count("远端结果未知") <= 2
 
@@ -327,7 +327,7 @@ def test_b07_interleaved_tasks_do_not_cross_poll():
 
     transport.opener = gated
     output = run_rh(transport, count=2, images={})
-    assert output.result[0].shape[0] == 2
+    assert len(output.result[0]) == 2
     assert sorted(transport.tasks) == ["t-1", "t-2"]
 
 
@@ -387,7 +387,7 @@ def test_b09_first_fails_later_sizes_differ_base_is_second_number():
     transport.opener = sized
     output = run_node(transport, image_count=[3])
     images = output.result[0]
-    assert images.shape == (2, 4, 4, 3)
+    assert len(images) == 2 and all(image.shape == (1, 4, 4, 3) for image in images)
     status = output.result[2]
     assert "成功编号：2、3" in status and "基准为编号 2" in status and "第 3 张" in status and "缩放" in status
     assert output.result[1] == ""

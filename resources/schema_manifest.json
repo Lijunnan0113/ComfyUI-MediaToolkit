@@ -3645,9 +3645,9 @@
     ],
     "outputs": [
       {
-        "display_name": "图像批次",
-        "tooltip": "成功图按原请求编号升序组成的 CPU float32 RGB 张量 [B,H,W,3]，值域 0–1；B 为成功数。",
-        "is_output_list": false,
+        "display_name": "图像列表",
+        "tooltip": "成功图按原请求编号升序逐张组成的列表，每项为 CPU float32 RGB 张量 [1,H,W,3]，值域 0–1；项数等于成功数，可按索引取单张。",
+        "is_output_list": true,
         "id": "images",
         "io_type": "IMAGE"
       },

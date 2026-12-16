@@ -185,7 +185,7 @@ def test_a02_each_branch_accepts_its_ratios_and_rejects_others(branch):
     for ratio in sorted(allowed):
         transport.calls.clear()
         output = run_branch(transport, branch, aspect_ratio=[ratio])
-        assert output.result[0].shape[0] == 1
+        assert len(output.result[0]) == 1 and output.result[0][0].shape[0] == 1
         assert len(transport.calls) == (3 if branch == "runninghub" else 1)
         payload = json.loads(transport.calls[0][1])
         if branch == "gemini":

@@ -2,7 +2,7 @@
 
 并发编排与输出组批按 add-api-image-generation 设计 §2.2/§3.3 实现：
 生成张数 N 即并发请求数，素材一组供 N 个请求复用；成功图按原请求编号
-升序组批，以编号最小的成功图为尺寸基准等比缩放居中补黑边。
+升序逐张组成列表（is_output_list），每张以编号最小的成功图为尺寸基准等比缩放居中补黑边。
 D1 未决（设计 §2.2）：保留宿主普通缓存，不设 fingerprint_inputs、
 不设 not_idempotent。
 """
@@ -171,7 +171,7 @@ class BatchStopped(RuntimeError):
 def align_images_to_base(tensors):
     """以编号最小的成功图为尺寸基准，等比缩放并居中补黑边（设计 §3.3）。
 
-    返回 (组批张量, 尺寸被调整的编号列表，1 起)。
+    返回 (逐张张量列表，每项 [1,H,W,3]；尺寸被调整的编号列表，1 起)。
     """
     base = tensors[0]
     _, base_h, base_w, _ = base.shape
@@ -194,7 +194,7 @@ def align_images_to_base(tensors):
         canvas[:, top : top + new_h, left : left + new_w, :] = resized
         aligned.append(canvas)
         adjusted.append(position)
-    return torch.cat(aligned, dim=0), adjusted
+    return aligned, adjusted
 
 
 class GenerateImageByAPI(io.ComfyNode):
@@ -407,8 +407,12 @@ class GenerateImageByAPI(io.ComfyNode):
             outputs=[
                 io.Image.Output(
                     "images",
-                    display_name="图像批次",
-                    tooltip="成功图按原请求编号升序组成的 CPU float32 RGB 张量 [B,H,W,3]，值域 0–1；B 为成功数。",
+                    display_name="图像列表",
+                    is_output_list=True,
+                    tooltip=(
+                        "成功图按原请求编号升序逐张组成的列表，每项为 CPU float32 RGB 张量 [1,H,W,3]，"
+                        "值域 0–1；项数等于成功数，可按索引取单张。"
+                    ),
                 ),
                 io.String.Output(
                     "response",
@@ -631,7 +635,7 @@ class GenerateImageByAPI(io.ComfyNode):
             logger.info("API 图像生成第 %d 张成功。", number)
         return image_tensors, response_texts, item_statuses, sent_records
 
-    # ── 输出组批（IMG-05） ────────────────────────────────────────────
+    # ── 输出逐张列表（IMG-05） ────────────────────────────────────────
 
     @classmethod
     def _assemble_outputs(cls, config, target_count, image_tensors, response_texts, item_statuses, sent_records):
@@ -646,7 +650,7 @@ class GenerateImageByAPI(io.ComfyNode):
             raise RuntimeError(
                 f"API 图像生成全部失败：目标 {target_count}，已发 {sent}，成功 0。{billing}{summary}"
             )
-        batch, adjusted_positions = align_images_to_base(image_tensors)
+        images, adjusted_positions = align_images_to_base(image_tensors)
         # 尺寸调整位置（成功列表内序号）映射回原始编号。
         adjusted = [succeeded[position - 1] for position in adjusted_positions]
         status_text = _format_status(config, target_count, failed, succeeded, adjusted, sent_records)
@@ -655,7 +659,7 @@ class GenerateImageByAPI(io.ComfyNode):
             target_count, sent, len(succeeded), len(failed),
         )
         response_text = _format_responses(response_texts, succeeded)
-        return io.NodeOutput(batch, response_text, status_text)
+        return io.NodeOutput(images, response_text, status_text)
 
 
 def _format_responses(texts, numbers):
