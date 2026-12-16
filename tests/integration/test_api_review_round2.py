@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import pytest
 import torch
+from mediatoolkit.core import api_media
 from mediatoolkit.core import api_protocols as protocols
 
 from tests.integration.api_pipeline_support import RED, RecordingTransport
@@ -251,9 +252,9 @@ def test_r6_pixel_limit_checked_before_convert(monkeypatch):
             steps.append("convert")
             return self
 
-    monkeypatch.setattr(protocols.Image, "open", lambda *_: StubImage())
+    monkeypatch.setattr(api_media.Image, "open", lambda *_: StubImage())
     with pytest.raises(protocols.ProtocolError, match="像素数超过本地解码上限"):
-        protocols.decode_image_bytes(b"", "test")
+        api_media.decode_image_bytes(b"", "test")
     assert steps == []
 
 
@@ -316,11 +317,11 @@ def test_r8_progress_uses_executing_context_node_id(monkeypatch):
 
 
 def test_r9_quantization_keeps_baseline_truncation():
-    assert protocols.frame_uint8_rgb(torch.full((1, 1, 3), 0.5), "mock")[0, 0].tolist() == [127, 127, 127]
+    assert api_media.frame_uint8_rgb(torch.full((1, 1, 3), 0.5), "mock")[0, 0].tolist() == [127, 127, 127]
 
 
 def test_r9_no_single_image_pixel_cap():
-    assert not hasattr(protocols, "REFERENCE_MAX_PIXELS")
+    assert not hasattr(api_media, "REFERENCE_MAX_PIXELS")
     # 大图不被编码前像素上限拒绝（只受参考图张数上限约束）。
     frame = torch.zeros(1, 3000, 3000, 3)
-    assert protocols.frame_uint8_rgb(frame, "mock").shape == (3000, 3000, 3)
+    assert api_media.frame_uint8_rgb(frame, "mock").shape == (3000, 3000, 3)

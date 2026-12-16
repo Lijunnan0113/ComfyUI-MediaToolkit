@@ -28,14 +28,14 @@
 
 ## 3. 阶段 C · 结构
 
-- [ ] 3.1 C01–C02。先检查 `tests/fixtures/legacy_contracts.json`、`resources/node_manifest.json`、`resources/delivery_manifest.json`，记录 B 阶段接口与行为快照。
-- [ ] 3.2 按设计提取媒体处理和批次调度。统一使用 B 阶段的请求表示和显式结果记录，减少隐式元组及多组同步数组。
-- [ ] 3.3 C01–C03。复查依赖、打包、帮助、旧工作流兼容和取消边界。核对与 B 的差异，独立验收 C 并提交。
+- [x] 3.1 C01–C02。先检查 `tests/fixtures/legacy_contracts.json`、`resources/node_manifest.json`、`resources/delivery_manifest.json`，记录 B 阶段接口与行为快照。
+- [x] 3.2 按设计提取媒体处理和批次调度。统一使用 B 阶段的请求表示和显式结果记录，减少隐式元组及多组同步数组。
+- [x] 3.3 C01–C03。复查依赖、打包、帮助、旧工作流兼容和取消边界。核对与 B 的差异，独立验收 C 并提交。
 
 ## 4. 每阶段检查与最终交付
 
-- [ ] 4.1 各阶段验收后仅将已落实的需求同步至 `openspec/specs/api-image-generation/spec.md`。本变更完成前保持活动状态，未定策略不写成现行要求。
-- [ ] 4.2 将按阶段的基线、复现、测试及未验证项写入验证报告，按需更新手动验收清单。不手工编辑生成帮助和 Schema 清单。
+- [x] 4.1 各阶段验收后仅将已落实的需求同步至 `openspec/specs/api-image-generation/spec.md`。本变更完成前保持活动状态，未定策略不写成现行要求。
+- [x] 4.2 将按阶段的基线、复现、测试及未验证项写入验证报告，按需更新手动验收清单。不手工编辑生成帮助和 Schema 清单。
 - [ ] 4.3 全部阶段完成后归档至 `openspec/changes/archive/YYYY-MM-DD-improve-api-image-reliability/`。按实际日期修正归档后相对链接，重新生成交付清单，再做最终检查。按文件名暂存。不自动推送。
 
 在仓库根目录使用以下检查。Schema 或帮助变化时先跑导出。JS 语法检查不能替代 stub 行为测试。交付清单覆盖 OpenSpec 文档，任务勾选、归档和报告变化后也要重新生成。
@@ -62,5 +62,5 @@ git status -sb
 |---|---|---|
 | 规格 | 已提交 | 6d0b4ce 与 DEC-01 ac3b83d |
 | A | 已验证 | cdc84be，A01–A10 |
-| B | 已验证 | B01–B03，五轮数据见验证报告 |
-| C | 待实施 | 依赖 B 的行为快照 |
+| B | 已验证 | ff71a0f，B01–B03，五轮数据见验证报告 |
+| C | 已验证 | C01–C03，10 组快照一致 |

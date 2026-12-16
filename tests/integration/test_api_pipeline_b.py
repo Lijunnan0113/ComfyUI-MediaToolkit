@@ -11,6 +11,7 @@ import threading
 import time
 
 import pytest
+from mediatoolkit.core import api_media
 from mediatoolkit.core import api_protocols as protocols
 from PIL import Image
 
@@ -124,17 +125,17 @@ def test_b03_each_request_carries_same_complete_media(branch):
     transport = RecordingTransport(
         ("generateContent", gemini_ok()), ("images/edits", images_ok()), ("chat/completions", chat_ok()),
     )
-    original = protocols.encode_png
+    original = api_media.encode_png
     encoded = []
     def counting(pixels):
         data = original(pixels)
         encoded.append(len(data))
         return data
-    protocols.encode_png = counting
+    api_media.encode_png = counting
     try:
         run_branch(transport, branch, image_count=[4], images=three_references(), model=["m"])
     finally:
-        protocols.encode_png = original
+        api_media.encode_png = original
     assert transport.count("generateContent") + transport.count("images/edits") + transport.count("chat/completions") == 4
     assert len(encoded) == 3, "三张图各编码一次"
     for body in transport.bodies("generateContent") + transport.bodies("images/edits") + transport.bodies("chat/completions"):

@@ -14,6 +14,7 @@ from email.parser import BytesParser
 import numpy as np
 import pytest
 import torch
+from mediatoolkit.core import api_media
 from mediatoolkit.core import api_protocols as protocols
 from mediatoolkit.core.api_http import (
     DEFAULT_BASE_URL,
@@ -74,7 +75,7 @@ class _NoNetworkControl:
 
 def prepared_with(images_tensors):
     """按节点路径备料：collect -> prepare_batch_media（编码一次，Gemini 不上传）。"""
-    references = protocols.collect_reference_images(
+    references = api_media.collect_reference_images(
         {f"image_{i + 1}": [t] for i, t in enumerate(images_tensors)}
     )
     return protocols.prepare_batch_media(_NoNetworkControl(), gemini_config(), references)
@@ -87,7 +88,7 @@ def test_collect_references_orders_by_port_number_not_arrival():
     red = tensor_from_color(RED)
     blue = tensor_from_color(BLUE)
     # 到达序为 10、2（宿主 dict 顺序不保证数字序）。
-    references = protocols.collect_reference_images({"image_10": [blue], "image_2": [red]})
+    references = api_media.collect_reference_images({"image_10": [blue], "image_2": [red]})
     assert [r.index for r in references] == [1, 2]
     assert (references[0].pixels == np.asarray(Image.new("RGB", (3, 2), RED))).all()
     assert (references[1].pixels == np.asarray(Image.new("RGB", (3, 2), BLUE))).all()
@@ -98,7 +99,7 @@ def test_collect_references_expands_batch_frames_red_and_green():
     red = tensor_from_color(RED)
     green = tensor_from_color(GREEN)
     batch = torch.cat([red, green], dim=0)  # 端口 1 接红绿两帧批次
-    references = protocols.collect_reference_images({"image_1": [batch]})
+    references = api_media.collect_reference_images({"image_1": [batch]})
     assert len(references) == 2
     assert (references[0].pixels[0, 0] == np.array(RED)).all()
     assert (references[1].pixels[0, 0] == np.array(GREEN)).all()
@@ -106,18 +107,18 @@ def test_collect_references_expands_batch_frames_red_and_green():
 
 def test_collect_references_keeps_duplicates_skips_empty_and_rejects_extra():
     red = tensor_from_color(RED)
-    dup = protocols.collect_reference_images({"image_1": [red], "image_2": [red]})
+    dup = api_media.collect_reference_images({"image_1": [red], "image_2": [red]})
     assert len(dup) == 2 and dup[0].pixels.shape == dup[1].pixels.shape
-    assert protocols.collect_reference_images({"image_1": []}) == ()
-    assert protocols.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3)]}) == ()
-    assert protocols.collect_reference_images({"image_1": None}) == ()
-    mixed = protocols.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3), red], "image_2": [None, red]})
+    assert api_media.collect_reference_images({"image_1": []}) == ()
+    assert api_media.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3)]}) == ()
+    assert api_media.collect_reference_images({"image_1": None}) == ()
+    mixed = api_media.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3), red], "image_2": [None, red]})
     assert len(mixed) == 2
     fifteen = {f"image_{i}": [red] for i in range(1, 16)}
     with pytest.raises(ValueError, match="超出本节点上限"):
-        protocols.collect_reference_images(fifteen)
+        api_media.collect_reference_images(fifteen)
     with pytest.raises(ValueError, match="image_N"):
-        protocols.collect_reference_images({"port_x": [red]})
+        api_media.collect_reference_images({"port_x": [red]})
 
 
 def test_gemini_request_carries_all_references_in_order():
@@ -328,7 +329,7 @@ def test_images_parse_prefers_b64_then_url():
     assert image.shape[0] == 1
     url_result = {"data": [{"url": "https://cdn.example/out.png"}]}
     kind, _ = protocols.parse_generation_response("v1/images", 200, json.dumps(url_result).encode())
-    assert kind == ("url", "https://cdn.example/out.png")
+    assert kind == protocols.RemoteImage("https://cdn.example/out.png")
     with pytest.raises(protocols.ProtocolError, match="没有 data 项"):
         protocols.parse_generation_response("v1/images", 200, json.dumps({"data": []}).encode())
 
@@ -345,7 +346,7 @@ def test_chat_parse_data_uri_markdown_and_pure_text():
     assert text == "画好了"
     markdown_result = {"choices": [{"message": {"content": "![图](https://cdn.example/x.png) 完成"}}]}
     kind, _ = protocols.parse_generation_response("v1/chat/completions", 200, json.dumps(markdown_result).encode())
-    assert kind == ("url", "https://cdn.example/x.png")
+    assert kind == protocols.RemoteImage("https://cdn.example/x.png")
     pure_text = {"choices": [{"message": {"content": "抱歉我无法生成图片"}}]}
     with pytest.raises(protocols.ProtocolError, match="没有任何成图"):
         protocols.parse_generation_response("v1/chat/completions", 200, json.dumps(pure_text).encode())
@@ -504,7 +505,7 @@ class FakeTransport:
 
 def test_runninghub_upload_extracts_download_url_and_failure_blocks():
     config = gemini_config(api_format="runninghub-/openapi/v2")
-    reference = protocols.ReferenceImage(1, np.asarray(Image.new("RGB", (2, 2), RED)))
+    reference = api_media.ReferenceImage(1, np.asarray(Image.new("RGB", (2, 2), RED)))
     ok = FakeTransport([FakeResponse(200, {"code": 0, "data": {"download_url": "https://cdn.example/a.png"}})])
     url = protocols.runninghub_upload(ok, config, reference)
     assert url == "https://cdn.example/a.png"

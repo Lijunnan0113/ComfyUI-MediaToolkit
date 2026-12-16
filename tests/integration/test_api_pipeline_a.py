@@ -14,6 +14,7 @@ import pytest
 import torch
 from comfy_api.internal import make_locked_method_func
 from comfy_api.latest import _io
+from mediatoolkit.core import api_media
 from mediatoolkit.core import api_protocols as protocols
 from mediatoolkit.core.api_http import validate_base_url
 from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
@@ -387,12 +388,12 @@ def test_a07_empty_batch_port_is_treated_as_no_reference():
 def test_a07_fourteen_references_kept_fifteen_rejected_duplicates_kept():
     red = tensor_from_color(RED)
     fourteen = {f"image_{i}": [red] for i in range(1, 15)}
-    prepared = protocols.collect_reference_images(fourteen)
+    prepared = api_media.collect_reference_images(fourteen)
     assert len(prepared) == 14
     fifteen = {**fourteen, "image_15": [red]}
     with pytest.raises(ValueError, match="上限"):
-        protocols.collect_reference_images(fifteen)
-    duplicates = protocols.collect_reference_images({"image_1": [red], "image_2": [red]})
+        api_media.collect_reference_images(fifteen)
+    duplicates = api_media.collect_reference_images({"image_1": [red], "image_2": [red]})
     assert [r.index for r in duplicates] == [1, 2]
 
 

@@ -4,7 +4,7 @@ import json
 import logging
 
 import pytest
-from mediatoolkit.core import api_http
+from mediatoolkit.core import api_http, api_media
 
 from .api_pipeline_support import SENSITIVE, FakeResponse, RecordingTransport
 from .test_api_diagnostics import wire_response
@@ -26,13 +26,15 @@ def download_transport(response):
     return RecordingTransport(("generations", FakeResponse(200, {"data": [{"url": url}]})), ("cdn.example", response))
 
 
-def test_short_download_rejected_before_decode(caplog):
+def test_short_download_rejected_before_decode(caplog, monkeypatch):
+    decoded = []
+    monkeypatch.setattr(api_media, "decode_image_bytes", lambda *args: decoded.append(True))
     png = png_bytes()
     response = wire_response(f"Content-Length: {len(png)}\r\n\r\n".encode() + png[:-12])
     transport = download_transport(response)
     with pytest.raises(RuntimeError, match="下载.*未收全") as exc:
         run_branch(transport, "images")
-    assert len(transport.calls) == 2 and SENSITIVE not in str(exc.value) + caplog.text
+    assert not decoded and len(transport.calls) == 2 and SENSITIVE not in str(exc.value) + caplog.text
     assert f"已收 {len(png)-12} / {len(png)} B，缺 12 B" in caplog.text
 
 

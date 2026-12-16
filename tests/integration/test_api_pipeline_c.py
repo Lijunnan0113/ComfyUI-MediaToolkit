@@ -10,6 +10,7 @@ import json
 import logging
 
 import pytest
+from mediatoolkit.core import api_media
 from mediatoolkit.core import api_protocols as protocols
 from mediatoolkit.core.api_http import resolve_api_key
 from PIL import Image
@@ -43,11 +44,11 @@ def gemini(parts):
 
 def decode_calls(monkeypatch):
     calls = []
-    original = protocols.decode_image_bytes
+    original = api_media.decode_image_bytes
     def counting(data, label):
         calls.append(len(data))
         return original(data, label)
-    monkeypatch.setattr(protocols, "decode_image_bytes", counting)
+    monkeypatch.setattr(api_media, "decode_image_bytes", counting)
     return calls
 
 

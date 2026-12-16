@@ -7,8 +7,9 @@ import urllib.request
 from types import SimpleNamespace
 
 import pytest
+from mediatoolkit.core import api_media
 from mediatoolkit.core import api_protocols as protocols
-from mediatoolkit.nodes.image.generate_image_by_api import BatchControl, BatchStopped
+from mediatoolkit.core.api_batch import BatchControl, BatchStopped
 
 from .api_pipeline_support import RED, SENSITIVE, FakeResponse, RecordingTransport
 from .test_api_pipeline_a import chat_ok, gemini_ok, run_branch, run_node, tensor_from_color
@@ -109,7 +110,7 @@ def test_untrusted_diagnostics_do_not_echo(stage, monkeypatch, caplog):
     elif stage == "construction":
         monkeypatch.setattr(protocols, "build_generation_request", fail)
     elif stage == "encode":
-        monkeypatch.setattr(protocols, "encode_png", fail)
+        monkeypatch.setattr(api_media, "encode_png", fail)
         overrides["images"] = {"image_1": [tensor_from_color(RED)]}
     elif stage == "chat":
         branch = "chat"

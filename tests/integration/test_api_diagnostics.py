@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 from mediatoolkit.core import api_diagnostics
-from mediatoolkit.nodes.image.generate_image_by_api import BatchControl
+from mediatoolkit.core.api_batch import BatchControl
 
 from .api_pipeline_support import SENSITIVE, FakeResponse, RecordingTransport
 from .test_api_pipeline_a import gemini_ok, run_branch, run_node, three_references

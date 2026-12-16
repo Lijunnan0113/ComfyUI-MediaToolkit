@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、原尺寸输出与凭据隔离（IMG-01 至 IMG-07）、参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-16），以及地址绑定、完整下载、查询归因、生效参数与单批请求复用（IMG-17 至 IMG-21）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
+定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、原尺寸输出与凭据隔离（IMG-01 至 IMG-07）、参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-16），以及地址绑定、完整下载、查询归因、生效参数与单批请求复用（IMG-17 至 IMG-21）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_batch.py`、`core/api_media.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
 
 ## Requirements
 

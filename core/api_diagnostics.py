@@ -34,6 +34,22 @@ _SSL_REASONS = {
 }
 
 
+class ProtocolError(RuntimeError):
+    """协议响应不符合预期（不含原始正文）。"""
+
+
+class PreparationError(RuntimeError):
+    """素材准备阶段失败（上传/编码）；消息只含受控原因，整批未提交。"""
+
+
+def query_warning(transport, reason):
+    """临时查询错误只关联当前查询的观测记录。"""
+    prefix = getattr(transport, "log_prefix", "RunningHub")
+    item = getattr(transport, "current_trace", None)
+    trace = item.requests.get("query") if item is not None else None
+    logger.warning("%s %s%s，继续等待。", prefix, trace.describe() + " | " if trace else "", reason)
+
+
 def network_failure(error):
     """urllib 可能包装连接阶段的 OSError。禁止输出 reason 原文或证书文本。"""
     if isinstance(error, URLError) and isinstance(error.reason, OSError):
@@ -211,7 +227,7 @@ class BatchLog:
         outcome = "完成" if not failed else ("部分成功" if success else "全部失败")
         summary = f"目标 {target} · 已发 {sent} · 成功 {success} · 失败 {len(failed)}"
         if failed:
-            summary += "（" + "、".join(f"#{n}" for n, _ in failed) + "）"
+            summary += "（" + "、".join(f"#{n}" for n in failed) + "）"
         if skipped:
             summary += f" · 未提交 {len(skipped)}（" + "、".join(f"#{n}" for n in skipped) + "）"
         logger.log(
