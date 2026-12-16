@@ -193,7 +193,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "6dea617d54870a0491d5bd6b39213362498630a3273b638021706e2f8337b154"
+    "sha256": "9b97d9e1ab297bb78c32d7df6d58b9f5ec79354f2e3bdf8854b1d31c0de18e52"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "566bef19067576e0d5c21773daaa16198fe709e864b664b7d3529b58b8fe9cbb"
+    "sha256": "f0b16da3c045ac2336396c19e7915be2953b4faa6c3c324b5c3944c6d67fe522"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "3aa3990c1f6bd535e44f854dd1939ec8649b2ed01bf50e1bef3285f8c3a8a5b1"
+    "sha256": "e7bf32f8c11be86cc34ad9adf3577dcbfad74be0185c9561c432599b76430cab"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -433,7 +433,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "c780fa6e34e435fb22562cffce69735b239e8fece3ebc05f4c9da2e3d5b4135f"
+    "sha256": "491c75feaadc92093af7d508323b5a1793e4adc96c81fed318d1236ff19a36bc"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -957,7 +957,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "f9160cb1328117ebfddeb5e5f1cef9f654675fbdbf53da12f2aa0c35948df2b4"
+    "sha256": "abce85ccd55bfcd8bdcef57dc28fea6ff79c8e3bd2ffc69fb5a715562e433c6e"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -977,7 +977,7 @@
   },
   {
     "path": "web/api_key.js",
-    "sha256": "116eff54da8d2c0484efa71f1908d1e2be66336a60be92ee354de37a5e109b55"
+    "sha256": "f59fb8af05eb67a116d407416100d1dac55a1131c06c3eab4417884efe9637ba"
   },
   {
     "path": "web/api_linkage.js",

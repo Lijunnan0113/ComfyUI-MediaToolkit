@@ -1,100 +1,123 @@
 import { app } from "../../scripts/app.js";
 
-const MASK_CHARACTER = "•";
 const MASK_HEAD = 6;
 const MASK_TAIL = 6;
 
 function maskKey(value) {
     const text = String(value ?? "");
     if (!text) return "";
-    if (text.length <= MASK_HEAD + MASK_TAIL + 4) return MASK_CHARACTER.repeat(text.length);
-    return text.slice(0, MASK_HEAD) + MASK_CHARACTER.repeat(text.length - MASK_HEAD - MASK_TAIL) + text.slice(-MASK_TAIL);
-}
-
-function isMasked(value) {
-    return value.includes(MASK_CHARACTER);
-}
-
-function openKeyEditor(widget, commit, canvas, event) {
-    let pasted = false;
-    const dialog = canvas.prompt("API Key", widget.value, (value) => {
-        if (value != null && (pasted || value !== widget.value)) commit(value);
-    }, event, false);
-    const input = dialog?.querySelector("input.value");
-    if (!input) return;
-    input.type = "password";
-    input.autocomplete = "off";
-    input.addEventListener("paste", () => {
-        pasted = true;
-        input.select();
-    });
-}
-
-function bindKeyEditor(widget, commit) {
-    // Vue 画布经原生事件绑定打开同一弹窗；只读避免逐字输入把旧遮罩拼进响应式表单。
-    widget.options = {
-        ...widget.options,
-        type: "password",
-        autocomplete: "off",
-        read_only: true,
-        onPaste(event) {
-            const text = event.clipboardData?.getData("text/plain");
-            if (!text) return;
-            event.preventDefault();
-            commit(text);
-            event.target.value = widget.value;
-        },
-        onClick(event) {
-            openKeyEditor(widget, commit, app.canvas, event);
-        },
-    };
-
-    // 经典画布在点击时创建编辑框。沿用宿主确认和取消，避免把原文传给 onWidgetChanged。
-    widget.onClick = ({ canvas, e }) => openKeyEditor(widget, commit, canvas, e);
+    if (text.length <= MASK_HEAD + MASK_TAIL) return "•".repeat(text.length);
+    return text.slice(0, MASK_HEAD) + "•".repeat(text.length - MASK_HEAD - MASK_TAIL) + text.slice(-MASK_TAIL);
 }
 
 app.registerExtension({
     name: "MediaToolkit.ImageApiKey",
-    nodeCreated(node) {
+
+    async nodeCreated(node) {
         if (node.comfyClass !== "MediaToolkit_GenerateImageByAPI") return;
-        const widget = node.widgets?.find((w) => w.name === "api_key");
-        if (!widget) return;
 
-        const initial = widget.value;
-        // 保留宿主控件的响应式状态同步，只将遮罩写回原 setter。
-        let owner = widget;
-        while (owner && !Object.hasOwn(owner, "value")) owner = Object.getPrototypeOf(owner);
-        const originalSetter = owner && Object.getOwnPropertyDescriptor(owner, "value").set;
-        let secret = "";
-        let display = "";
+        await new Promise(r => setTimeout(r, 100));
 
-        function writeDisplay(next) {
-            display = next;
-            originalSetter?.call(widget, next);
-        }
+        const apikey = node.widgets?.find(w => w.name === "api_key");
+        if (!apikey) return;
 
-        function commit(input) {
-            const value = String(input ?? "").trim();
-            if (!value) {
-                secret = "";
-                writeDisplay("");
+        // ── apikey 密码遮盖（参照 ComfyUI-relayapi 的 _realKey / callback / serializeValue）──
+        apikey._realKey = apikey.value || "";
+        apikey._editing = false;
+        if (apikey._realKey) apikey.value = maskKey(apikey._realKey);
+
+        const origCallback = apikey.callback;
+        apikey.callback = function (v) {
+            if (v === "" || v === null || v === undefined) {
+                apikey._realKey = "";
+            } else if (!String(v).includes("•")) {
+                apikey._realKey = String(v);
+            }
+            // Vue 画布每次按键都会回调：编辑期间保持输入框显示正在输入的值，结束编辑后再写回遮罩。
+            if (!apikey._editing && !String(apikey.value).includes("•")) {
+                apikey.value = maskKey(apikey._realKey);
+            }
+            if (origCallback) origCallback.call(this, apikey._realKey);
+        };
+
+        apikey.serializeValue = function () {
+            return apikey._realKey;
+        };
+
+        const commit = (value) => {
+            const text = String(value ?? "");
+            if (!text.trim()) {
+                apikey._realKey = "";
+                apikey.value = "";
                 return;
             }
-            // 遮罩不是可用密钥：交给宿主按节点 ID 从进程内存记录恢复，或提示重填。
-            secret = value;
-            writeDisplay(isMasked(value) ? value : maskKey(value));
+            apikey._realKey = text;
+            apikey.value = maskKey(text);
+        };
+
+        const bindInput = (el) => {
+            if (!el || el._mtkApiKeyBound) return;
+            el._mtkApiKeyBound = true;
+            el.type = "password";
+            el.autocomplete = "off";
+            el.addEventListener("focus", () => {
+                apikey._editing = true;
+                el.value = apikey._realKey;
+            });
+            el.addEventListener("paste", (event) => {
+                const text = event.clipboardData?.getData("text/plain");
+                if (!text) return;
+                event.preventDefault();
+                apikey._editing = true;
+                commit(text);
+                el.value = apikey.value;
+            });
+            el.addEventListener("blur", () => {
+                apikey._editing = false;
+                const text = el.value;
+                if (text === "") apikey._realKey = "";
+                else if (!text.includes("•")) apikey._realKey = text;
+                apikey.value = maskKey(apikey._realKey);
+            });
+        };
+
+        const findVueInput = () => {
+            if (apikey.inputEl) return apikey.inputEl;
+            if (apikey.element?.querySelector) {
+                const input = apikey.element.querySelector("input");
+                if (input) return input;
+            }
+            const body = document.querySelector(`[data-testid="node-body-${node.id}"]`);
+            return body?.querySelector?.('input[aria-label="api_key"]') || null;
+        };
+
+        const bindIfReady = () => {
+            const input = findVueInput();
+            if (!input) return false;
+            bindInput(input);
+            return true;
+        };
+        if (!bindIfReady()) {
+            let tries = 0;
+            const timer = setInterval(() => {
+                if (bindIfReady() || ++tries >= 40) clearInterval(timer);
+            }, 250);
         }
 
-        bindKeyEditor(widget, commit);
-        Object.defineProperty(widget, "value", {
-            configurable: true,
-            enumerable: true,
-            get: () => display,
-            set(input) {
-                if (input !== display) commit(input);
-            },
-        });
-        commit(initial);
-        widget.serializeValue = () => secret;
+        // 经典画布：沿用宿主弹窗确认，弹窗内粘贴整栏替换旧遮罩。
+        apikey.onClick = ({ canvas, e }) => {
+            let pasted = false;
+            const dialog = canvas.prompt("API Key", apikey.value, (value) => {
+                if (value != null && (pasted || value !== apikey.value)) commit(value);
+            }, e, false);
+            const input = dialog?.querySelector("input.value");
+            if (!input) return;
+            input.type = "password";
+            input.autocomplete = "off";
+            input.addEventListener("paste", () => {
+                pasted = true;
+                input.select();
+            });
+        };
     },
 });
