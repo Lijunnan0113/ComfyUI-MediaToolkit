@@ -30,13 +30,12 @@ def png_bytes(color=(9, 9, 9), size=(5, 5)):
 class RunningHubTransport(RecordingTransport):
     """RunningHub 四类端点的默认成功脚本；可按序号注入失败。"""
 
-    def __init__(self, fail_upload_at=(), fail_create_at=(), clock=None, poll_states=None, out_size=(5, 5), garbage_download=None):
-        super().__init__(clock=clock)
+    def __init__(self, fail_upload_at=(), fail_create_at=(), poll_states=None, garbage_download=None):
+        super().__init__()
         self.garbage_download = garbage_download
         self.fail_upload_at = set(fail_upload_at)
         self.fail_create_at = set(fail_create_at)
         self.poll_states = poll_states or {}
-        self.out_size = out_size
         self.lock = threading.Lock()
         self.sequence = {"upload": 0, "create": 0, "query": 0, "download": 0}
 
@@ -68,7 +67,7 @@ class RunningHubTransport(RecordingTransport):
                                        "errorMessage": SENSITIVE})
         if self.garbage_download is not None:
             return FakeResponse(200, b"garbage" + self.garbage_download.encode())
-        return FakeResponse(200, png_bytes(size=self.out_size))
+        return FakeResponse(200, png_bytes())
 
 
 def run_rh(transport, count=4, images="three", **overrides):
@@ -185,51 +184,38 @@ def test_b04_rate_limit_and_timeout_do_not_resubmit():
 # ── B05/B06：一次性宿主中断 ─────────────────────────────────────────
 
 
-def install_one_shot_interrupt(monkeypatch, transport, after_calls=None):
+def install_one_shot_interrupt(transport, after_calls=None):
     """注入一次性宿主中断：官方 InterruptProcessingException 直接继承 BaseException，
     且 throw_exception_if_processing_interrupted 抛出后清除标志（ComfyUI 08ff3c11）。"""
-    import comfy.model_management as mm
-
     fired = threading.Event()
 
     class InterruptProcessingException(BaseException):
         pass
 
-    mm.InterruptProcessingException = InterruptProcessingException
     def throw():
         if after_calls is not None and transport.count(after_calls[0]) < after_calls[1]:
             return
         if not fired.is_set():
             fired.set()
             raise InterruptProcessingException("simulated host interrupt")
-    monkeypatch.setattr(mm, "throw_exception_if_processing_interrupted", throw)
+
     transport.cancel_hooks.append(throw)
     return fired, InterruptProcessingException
 
 
-def test_b05_interrupt_before_preparation_makes_zero_network_calls(monkeypatch):
-    import comfy.model_management as mm
-
-    class InterruptProcessingException(BaseException):
-        pass
-
-    mm.InterruptProcessingException = InterruptProcessingException
-    calls = []
-    def throw():
-        calls.append(1)
-        raise InterruptProcessingException("x")
+def test_b05_interrupt_before_preparation_makes_zero_network_calls():
     transport = RunningHubTransport()
-    transport.cancel_hooks.append(throw)
-    with pytest.raises(InterruptProcessingException):
+    _, interrupt_type = install_one_shot_interrupt(transport)
+    with pytest.raises(interrupt_type):
         run_rh(transport, count=2)
     assert transport.calls == []
 
 
 @pytest.mark.parametrize("stage", ["upload", "create", "query", "download"])
-def test_b05_one_shot_interrupt_during_stage_propagates_and_stops_new_calls(monkeypatch, stage):
+def test_b05_one_shot_interrupt_during_stage_propagates_and_stops_new_calls(stage):
     transport = RunningHubTransport()
     keyword = {"upload": "upload", "create": "to-image", "query": "query", "download": "cdn.example/out"}[stage]
-    fired, interrupt_type = install_one_shot_interrupt(monkeypatch, transport, (keyword, 1))
+    fired, interrupt_type = install_one_shot_interrupt(transport, (keyword, 1))
     with pytest.raises(interrupt_type):
         run_rh(transport, count=2)
     assert fired.is_set()
@@ -243,7 +229,7 @@ def test_b05_one_shot_interrupt_during_stage_propagates_and_stops_new_calls(monk
     assert transport.sequence["create"] <= 2
 
 
-def test_b06_interrupt_exits_while_response_is_still_blocked(monkeypatch):
+def test_b06_interrupt_exits_while_response_is_still_blocked():
     transport = RecordingTransport()
     gate = threading.Event()
     transport.gate = gate
@@ -259,7 +245,7 @@ def test_b06_interrupt_exits_while_response_is_still_blocked(monkeypatch):
             results.append(error)
 
     # 中断只在两个请求都已进入传输（响应仍被 gate 阻塞）后才触发。
-    _, interrupt_type = install_one_shot_interrupt(monkeypatch, transport, ("generateContent", 2))
+    _, interrupt_type = install_one_shot_interrupt(transport, ("generateContent", 2))
     thread = threading.Thread(target=run_and_capture, daemon=True)
     thread.start()
     assert entered.wait(timeout=5)
@@ -404,7 +390,7 @@ def test_b09_first_fails_later_sizes_differ_base_is_second_number():
     assert images.shape == (2, 4, 4, 3)
     status = output.result[2]
     assert "成功编号：2、3" in status and "基准为编号 2" in status and "第 3 张" in status and "缩放" in status
-    assert output.result[1] == ""  # RunningHub 纯图无正文
+    assert output.result[1] == ""
 
 
 def test_b09_progress_updates_once_per_number_including_failures(monkeypatch):
@@ -428,8 +414,3 @@ def test_b09_progress_updates_once_per_number_including_failures(monkeypatch):
     assert sorted(v for v, _ in updates) == [1, 2, 3]
     assert len(set(RecordingRegistry.node_ids)) == 1
     assert RecordingRegistry.node_ids[0]
-
-
-def test_b09_out_of_order_completion_keeps_existing_regression():
-    from .test_api_generation_concurrency import test_out_of_order_completion_aligns_by_number
-    test_out_of_order_completion_aligns_by_number()

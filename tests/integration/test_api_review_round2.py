@@ -47,10 +47,7 @@ class OneShotWorkerTransport(InstantTransport):
             raise InterruptProcessingException()
 
 
-def test_r1_one_shot_worker_interrupt_propagates_without_second_submission(monkeypatch):
-    import comfy.model_management as mm
-
-    monkeypatch.setattr(mm, "InterruptProcessingException", InterruptProcessingException, raising=False)
+def test_r1_one_shot_worker_interrupt_propagates_without_second_submission():
     transport = OneShotWorkerTransport()
     with pytest.raises(InterruptProcessingException):
         run_node(transport, image_count=[2])
@@ -80,9 +77,7 @@ class LateDownloadTransport(InstantTransport):
             self.release.wait(3)
             return _FakeResponse(200, json.dumps({"data": [{"url": "https://cdn.example/result.png"}]}).encode())
         self.downloaded.set()
-        response = _FakeResponse(200, png_bytes(RED))
-        response.headers = {}
-        return response
+        return _FakeResponse(200, png_bytes(RED))
 
 
 def test_r1_coordinator_interrupt_blocks_late_download():
@@ -141,34 +136,32 @@ def test_r1_upload_wait_is_stoppable_before_release():
         worker.join(2)
 
 
-def test_r1_batch_exit_is_bounded_after_interrupt(monkeypatch):
+def test_r1_batch_exit_is_bounded_after_interrupt():
     """N 个线程全部阻塞时，中断后整批退出不随线程数线性增长。"""
-    import comfy.model_management as mm
-
-    monkeypatch.setattr(mm, "InterruptProcessingException", InterruptProcessingException, raising=False)
 
     class BlockedAll(InstantTransport):
         def __init__(self):
-            super().__init__([gemini_ok() for _ in range(8)])
-            self.entered = threading.Event()
+            super().__init__([])
+            self.release = threading.Event()
 
         def opener(self, request, timeout=None):
-            self.submitted.append(request.full_url)
-            self.entered.set()
+            with self._lock:
+                self.submitted.append(request.full_url)
             self.release.wait(3)
-            return _FakeResponse(200, gemini_ok()())
+            return _FakeResponse(200, gemini_ok())
 
         def cancel_check(self):
-            if self.entered.is_set() and threading.current_thread() is threading.main_thread():
+            if len(self.submitted) == 8 and threading.current_thread() is threading.main_thread():
                 raise InterruptProcessingException()
 
     transport = BlockedAll()
-    transport.release = threading.Event()
     started = time.monotonic()
-    with pytest.raises(InterruptProcessingException):
-        run_node(transport, image_count=[8])
-    elapsed = time.monotonic() - started
-    transport.release.set()
+    try:
+        with pytest.raises(InterruptProcessingException):
+            run_node(transport, image_count=[8])
+        elapsed = time.monotonic() - started
+    finally:
+        transport.release.set()
     assert elapsed < 0.5, f"中断后退出耗时 {elapsed:.3f}s，应远小于逐线程 join 累加"
 
 
@@ -314,7 +307,7 @@ def test_r8_progress_uses_executing_context_node_id(monkeypatch):
             updates.append(node_id)
 
     monkeypatch.setattr(sdk_progress, "get_progress_state", lambda: Registry())
-    # 工作线程继承协调线程的上下文变量：节点 ID 为当前执行上下文。
+    # 协调线程从当前执行上下文读取节点 ID。
     with CurrentNodeContext(prompt_id="p", node_id="42"):
         run_node(InstantTransport([gemini_ok()]), image_count=[1])
     assert updates == ["42"]

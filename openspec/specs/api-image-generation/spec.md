@@ -160,6 +160,7 @@
 
 - **WHEN** 切到 Images 后宿主同步替换请求格式控件，或重载后子控件对象变化
 - **THEN** 无需依赖宿主提供 onWidgetAdded。当前控件能切换通用和 GPT 比例，非法旧比例在画布有可见提示，重选合法值时提示立即消失。非活动顶层控件的残留值不参与业务校验
+- **AND** 比例待重选时保留原值和宿主序列化方式。重选有效比例或重载有效值后，恢复控件原有标签
 
 ### Requirement: IMG-09 Endpoint and reference preflight
 

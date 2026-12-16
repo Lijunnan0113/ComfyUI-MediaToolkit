@@ -26,7 +26,6 @@ from ...core.api_http import (
     validate_model_id,
 )
 from ...core.api_protocols import TIMEOUT_DEFAULT, TIMEOUT_MAX, TIMEOUT_MIN
-from ...core.validation import validate_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +36,7 @@ def _reject(reason):
 
 def _validate_config(
     selection,
+    capability,
     api_key,
     base_url,
     model,
@@ -47,23 +47,18 @@ def _validate_config(
     google_search,
     timeout_seconds,
 ):
-    """控件级预检（IMG-01）：全部在网络调用前完成，错误指向具体控件。"""
+    """标量类型已在解包时校验，这里检查取值范围、分支约束和连接配置。"""
     api_format = selection["api_format"]
-    if not isinstance(prompt, str) or not prompt.strip():
+    prompt = prompt.strip()
+    if not prompt:
         _reject("提示词必填：去除首尾空白后不能为空")
-    if isinstance(image_count, bool) or not isinstance(image_count, int):
-        _reject("生成张数必须是整数")
     if not protocols.IMAGE_COUNT_MIN <= image_count <= protocols.IMAGE_COUNT_MAX:
         _reject(f"生成张数必须在 {protocols.IMAGE_COUNT_MIN}～{protocols.IMAGE_COUNT_MAX} 之间")
-    if not isinstance(google_search, bool):
-        _reject("Google 搜索必须是布尔值")
-    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
-        _reject("单次超时必须是整数")
     if not TIMEOUT_MIN <= timeout_seconds <= TIMEOUT_MAX:
         _reject(f"单次超时必须在 {TIMEOUT_MIN}～{TIMEOUT_MAX} 秒之间")
     if resolution not in protocols.RESOLUTIONS:
         _reject("分辨率必须从已声明选项中选择")
-    if aspect_ratio not in protocols.ratios_for(api_format, selection.get("request_format", "通用")):
+    if aspect_ratio not in capability["ratios"]:
         _reject("画面比例必须从当前协议支持的选项中选择；请重新选择画面比例")
     clean_base_url = validate_base_url(base_url, api_format)
     clean_model = validate_model_id(model)
@@ -73,7 +68,7 @@ def _validate_config(
         "api_key": clean_key,
         "base_url": clean_base_url,
         "model": clean_model,
-        "prompt": prompt.strip(),
+        "prompt": prompt,
         "image_count": image_count,
         "aspect_ratio": aspect_ratio,
         "resolution": resolution,
@@ -122,9 +117,6 @@ class BatchControl:
         return self._transport.sleeper
 
     def cancel_check(self):
-        self.check_cancel()
-
-    def check_cancel(self):
         """先看停止信号，再把宿主检查抛出的异常记为中断并广播停止。
 
         官方 InterruptProcessingException 继承 BaseException（不是 Exception 子类），因此这里
@@ -142,7 +134,7 @@ class BatchControl:
 
     def enter_slot(self, slot):
         """绑定线程槽位（用于中断归因与已发登记）；不在此处登记已发。"""
-        self.check_cancel()
+        self.cancel_check()
         self._slot_local.slot = slot
 
     def record_interrupt(self, error):
@@ -181,8 +173,6 @@ def align_images_to_base(tensors):
 
     返回 (组批张量, 尺寸被调整的编号列表，1 起)。
     """
-    if not tensors:
-        return torch.zeros(0), []
     base = tensors[0]
     _, base_h, base_w, _ = base.shape
     aligned = [base]
@@ -467,25 +457,25 @@ class GenerateImageByAPI(io.ComfyNode):
         image_count = cls._unwrap_scalar(image_count, "生成张数", int)
         aspect_ratio = cls._unwrap_scalar(aspect_ratio, "画面比例", str)
         branch = protocols.branch_key(selection["api_format"], selection.get("request_format", "通用"))
-        active = protocols.PROTOCOL_CAPABILITIES[branch]["active_fields"]
+        capability = protocols.PROTOCOL_CAPABILITIES[branch]
+        active = capability["active_fields"]
         resolution = cls._unwrap_scalar(resolution, "分辨率", str) if "resolution" in active else "2K"
         timeout_seconds = cls._unwrap_scalar(timeout_seconds, "单次超时", int)
         google_search = cls._unwrap_scalar(google_search, "Google 搜索", bool) if "google_search" in active else False
 
         config = _validate_config(
-            selection, api_key, base_url, model, prompt, image_count, aspect_ratio,
+            selection, capability, api_key, base_url, model, prompt, image_count, aspect_ratio,
             resolution, google_search, timeout_seconds,
         )
-        validate_parameters(cls, locals())
-        transport = cls._transport()
-        control = BatchControl(transport)
+        control = BatchControl(cls._transport())
         # IMG-10：整批先校验和备料（编码一次 / RunningHub 逐位置上传一次），成功后才并发创建。
         # 准备阶段任何失败都是"已发 0、整批未提交"，不降级、不重传。
         try:
-            control.check_cancel()
-            references = protocols.collect_reference_images(images, cancel_check=control.check_cancel)
-            prepared = protocols.prepare_batch_media(control, config, references)
-            control.check_cancel()
+            control.cancel_check()
+            prepared = protocols.prepare_batch_media(
+                control, config, protocols.collect_reference_images(images, cancel_check=control.cancel_check)
+            )
+            control.cancel_check()
         except protocols.PreparationError as error:
             raise ValueError(f"参考图准备失败，已发 0，整批未提交：{error}") from None
         except BatchStopped:
@@ -595,21 +585,21 @@ class GenerateImageByAPI(io.ComfyNode):
                 if not isinstance(error, Exception) or isinstance(error, InterruptedError):
                     control.record_interrupt(error)
             finally:
-                finished.put(slot)
+                finished.put(None)
 
         # 等待完成事件而非按编号 join。只有协调线程接触宿主进度注册表。
         try:
             for slot in range(count):
-                control.check_cancel()
+                control.cancel_check()
                 threading.Thread(target=worker, args=(slot,), daemon=True).start()
             done = 0
             while done < count:
-                control.check_cancel()
+                control.cancel_check()
                 try:
                     finished.get(timeout=0.05)
                 except Empty:
                     continue
-                control.check_cancel()
+                control.cancel_check()
                 done += 1
                 cls._progress(done, count, node_id)
         except BatchStopped:
@@ -624,9 +614,6 @@ class GenerateImageByAPI(io.ComfyNode):
             number = slot + 1
             if errors[slot] is not None:
                 item_statuses.append((number, False, _describe_failure(errors[slot], slot in sent_records)))
-                continue
-            if results[slot] is None:
-                item_statuses.append((number, False, "未发出：批次已停止"))
                 continue
             tensor, text = results[slot]
             image_tensors.append(tensor)
@@ -651,7 +638,7 @@ class GenerateImageByAPI(io.ComfyNode):
         batch, adjusted_positions = align_images_to_base(image_tensors)
         # 尺寸调整位置（成功列表内序号）映射回原始编号。
         adjusted = [succeeded[position - 1] for position in adjusted_positions]
-        status_text = _format_status(config, target_count, item_statuses, succeeded, adjusted, sent_records)
+        status_text = _format_status(config, target_count, failed, succeeded, adjusted, sent_records)
         response_text = _format_responses(response_texts, succeeded)
         return io.NodeOutput(batch, response_text, status_text)
 
@@ -681,8 +668,7 @@ def _describe_failure(error, sent):
     return f"{reason.rstrip('。；')}；{hint}"
 
 
-def _format_status(config, target_count, item_statuses, succeeded, adjusted, sent_records):
-    failed = [(n, reason) for n, ok, reason in item_statuses if not ok]
+def _format_status(config, target_count, failed, succeeded, adjusted, sent_records):
     sent = len(sent_records)
     lines = [
         f"目标 {target_count}，已发 {sent}，成功 {len(succeeded)}，失败 {len(failed)}。",

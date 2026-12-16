@@ -58,28 +58,15 @@ class _FakeResponse:
     def read(self, amount=None):
         return self._body
 
-    def headers(self):
-        return {}
-
-    def get_header(self, name, default=None):
-        return default
-
 
 class BarrierTransport:
     """传输屏障：记录每个 POST，直到放行前不返回响应（IMG-04 并发断言接缝）。"""
 
     def __init__(self, responses):
-        import threading
-
         self._lock = threading.Lock()
         self.submitted = []
         self._responses = list(responses)
         self._release_event = threading.Event()
-        self.clock = lambda: 0.0
-        self.slept = []
-
-    def sleeper(self, seconds):
-        self.slept.append(seconds)
 
     def cancel_check(self):
         pass
@@ -87,14 +74,11 @@ class BarrierTransport:
     def release(self):
         self._release_event.set()
 
-    def wait_released(self):
-        self._release_event.wait(timeout=5)
-
     def opener(self, request, timeout=None):
         with self._lock:
             self.submitted.append(request.full_url)
         # 屏障：等放行（模拟服务端"暂扣响应"）。
-        self.wait_released()
+        self._release_event.wait(timeout=5)
         with self._lock:
             body = self._responses.pop(0)
         return _FakeResponse(200, body)
@@ -104,16 +88,9 @@ class InstantTransport:
     """即时响应；可按槽位注入响应或异常（乱序/失败/限流脚本）。"""
 
     def __init__(self, plan):
-        import threading
-
         self._lock = threading.Lock()
         self.submitted = []
         self.plan = list(plan)
-        self.clock = lambda: 0.0
-        self.slept = []
-
-    def sleeper(self, seconds):
-        self.slept.append(seconds)
 
     def cancel_check(self):
         pass

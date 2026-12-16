@@ -71,44 +71,32 @@ RH_QUERY_TIMEOUT_SECONDS = 30
 # 解码像素上限（设计 §3.1 实现边界：限制响应体和解码像素）。
 DECODE_MAX_PIXELS = 100_000_000
 
-# 协议能力表（IMG-08 唯一来源）：Schema 选项、前端联动元数据、服务端预检与请求映射
-# 均由此派生。`ratios` 为当前分支允许的画面比例；`active_fields` 为该分支实际消费的
-# 顶层/子控件（其余控件残留值被忽略，不发送、不计费提示）；`endpoint` 为基址后的端点。
+# IMG-08：Schema 选项、前端联动和服务端预检共用各分支的画面比例与有效控件。
 PROTOCOL_CAPABILITIES = {
     "gemini": {
         "protocol": "v1beta/models",
         "ratios": GEMINI_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "google_search", "response_modalities", "thinking_level"),
-        "endpoint": "/v1beta/models/{model}:generateContent",
-        "version_segment": "/v1beta",
     },
     "images": {
         "protocol": "v1/images",
         "ratios": IMAGES_GENERIC_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "request_format"),
-        "endpoint": "/v1/images/generations",
-        "version_segment": "/v1",
     },
     "gpt": {
         "protocol": "v1/images",
         "ratios": GPT_IMAGE2_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "request_format", "quality", "moderation"),
-        "endpoint": "/v1/images/generations",
-        "version_segment": "/v1",
     },
     "chat": {
         "protocol": "v1/chat/completions",
         "ratios": IMAGES_GENERIC_RATIOS,
         "active_fields": ("aspect_ratio",),
-        "endpoint": "/v1/chat/completions",
-        "version_segment": "/v1",
     },
     "runninghub": {
         "protocol": "runninghub-/openapi/v2",
         "ratios": IMAGES_GENERIC_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "quality"),
-        "endpoint": "/openapi/v2/{model}/text-to-image",
-        "version_segment": None,
     },
 }
 ALL_RATIOS = tuple(dict.fromkeys(ratio for capability in PROTOCOL_CAPABILITIES.values() for ratio in capability["ratios"]))
@@ -122,10 +110,6 @@ def branch_key(api_format, request_format="通用"):
         if capability["protocol"] == api_format:
             return key
     _reject(f"不支持的接口协议：{api_format}")
-
-
-def ratios_for(api_format, request_format="通用"):
-    return PROTOCOL_CAPABILITIES[branch_key(api_format, request_format)]["ratios"]
 
 
 def frontend_branches():
@@ -143,21 +127,19 @@ def frontend_branches():
 
 @dataclass(frozen=True)
 class ReferenceImage:
-    """组内单张参考图：保序、保留重复引用。编码在请求构造时按需进行并缓存。"""
+    """展开后的单张参考图，按输入位置编号，保留重复引用。"""
 
     index: int  # 1 起的展示编号
     pixels: np.ndarray  # uint8 RGB [H,W,3]
-    encoded: bytes | None = None  # PNG 字节（组内编码一次复用）
-    remote_url: str | None = None  # RunningHub 上传后的引用地址
 
 
 @dataclass(frozen=True)
 class PreparedRequest:
-    """一次生成请求的完整描述；素材在预检后准备好，供 N 个请求复用。"""
+    """并发请求共享的素材。RunningHub 只需要上传地址，其他协议只需要 PNG。"""
 
     prompt: str
-    references: tuple  # tuple[ReferenceImage, ...]
-    image_count: int
+    encoded: tuple[bytes, ...] = ()
+    remote_urls: tuple[str, ...] = ()
 
 
 class ProtocolError(RuntimeError):
@@ -177,8 +159,6 @@ def prepare_batch_media(control, config, references):
       此时还没有任何创建请求发出。
     """
     fmt = config["api_format"]
-    if not references:
-        return PreparedRequest(config["prompt"], (), config["image_count"])
     if fmt == "runninghub-/openapi/v2":
         uploaded = []
         for reference in references:
@@ -188,22 +168,20 @@ def prepare_batch_media(control, config, references):
             except (ProtocolError, TransportError) as error:
                 # 受控文本已并入 PreparationError；可见异常链不携带原始异常（IMG-15）。
                 raise PreparationError(str(error)) from None
-        references = tuple(
-            ReferenceImage(reference.index, reference.pixels, remote_url=url)
-            for reference, url in zip(references, uploaded)
-        )
-    else:
-        encoded = []
-        total = 0
-        for reference in references:
-            control.cancel_check()
-            data = _encode_reference(reference, compress=fmt == "v1beta/models")
+        return PreparedRequest(config["prompt"], remote_urls=tuple(uploaded))
+
+    encoded = []
+    total = 0
+    gemini = fmt == "v1beta/models"
+    for reference in references:
+        control.cancel_check()
+        data = _encode_reference(reference, compress=gemini)
+        if gemini:
             total += len(data)
-            if fmt == "v1beta/models" and total > api_http.GEMINI_REQUEST_MAX_BYTES:
+            if total > api_http.GEMINI_REQUEST_MAX_BYTES:
                 raise PreparationError("参考图压缩后合计超过 Gemini 单请求 6 MB 预算，请减少参考图或降低分辨率")
-            encoded.append(ReferenceImage(reference.index, reference.pixels, encoded=data))
-        references = tuple(encoded)
-    return PreparedRequest(config["prompt"], references, config["image_count"])
+        encoded.append(data)
+    return PreparedRequest(config["prompt"], encoded=tuple(encoded))
 
 
 def _encode_reference(reference, *, compress=False):
@@ -373,10 +351,6 @@ def compress_png(pixels, label):
 # ── GPT Image 2 尺寸换算（复用原仓库规则） ─────────────────────────────
 
 
-def _multiple_of_16(value):
-    return max(16, int(value) // 16 * 16)
-
-
 def _multiple_of_16_nearest(value):
     return max(16, int(round(value / 16)) * 16)
 
@@ -399,7 +373,8 @@ def gpt_image2_size_from_ratio(ratio_key, size):
         height *= scale
     base_w = _multiple_of_16_nearest(width)
     base_h = _multiple_of_16_nearest(height)
-    best = None
+    # 当前支持的比例下，向下取整的 16 倍数一定在相邻候选中且不超过预算。
+    candidates = []
     for dw in range(-16, 17, 16):
         for dh in range(-16, 17, 16):
             w = base_w + dw
@@ -407,22 +382,12 @@ def gpt_image2_size_from_ratio(ratio_key, size):
             if w < 16 or h < 16 or w > GPT_IMAGE2_MAX_EDGE or h > GPT_IMAGE2_MAX_EDGE:
                 continue
             area = w * h
-            if area > target_pixels or area > GPT_IMAGE2_MAX_PIXELS:
+            if area > target_pixels:
                 continue
             area_gap = (target_pixels - area) / target_pixels
             ratio_gap = abs((w / h) - ratio_value) / ratio_value
-            score = area_gap + ratio_gap
-            if best is None or score < best[0]:
-                best = (score, w, h)
-    if best is not None:
-        return f"{best[1]}x{best[2]}"
-    w = _multiple_of_16(width)
-    h = _multiple_of_16(height)
-    while w * h > target_pixels or w * h > GPT_IMAGE2_MAX_PIXELS:
-        if w >= h:
-            w -= 16
-        else:
-            h -= 16
+            candidates.append((area_gap + ratio_gap, w, h))
+    _, w, h = min(candidates)
     return f"{w}x{h}"
 
 
@@ -432,8 +397,8 @@ def gpt_image2_size_from_ratio(ratio_key, size):
 def build_gemini_request(config, prepared):
     """Gemini 原生：单 contents 元素，先文本后按序 M 个独立 inlineData 图片段。"""
     parts = [{"text": prepared.prompt}]
-    for reference in prepared.references:
-        data = base64.b64encode(reference.encoded).decode("ascii")
+    for png in prepared.encoded:
+        data = base64.b64encode(png).decode("ascii")
         parts.append({"inlineData": {"mimeType": "image/png", "data": data}})
     generation_config = {
         "responseModalities": (
@@ -454,7 +419,7 @@ def build_gemini_request(config, prepared):
 
 def build_images_request(config, prepared):
     """OpenAI Images：无图 generations JSON；有图 edits multipart（image / image[]）。"""
-    if prepared.references:
+    if prepared.encoded:
         fields = [
             ("model", config["model"]),
             ("prompt", prepared.prompt),
@@ -470,9 +435,9 @@ def build_images_request(config, prepared):
             fields.append(("image_size", config["resolution"]))
             if config["aspect_ratio"] != "auto":
                 fields.append(("aspect_ratio", config["aspect_ratio"]))
-        for reference in prepared.references:
-            field = "image[]" if config["request_format"] == "GPT Image 2" else "image"
-            files.append((field, f"image_{reference.index}.png", reference.encoded, "image/png"))
+        field = "image[]" if config["request_format"] == "GPT Image 2" else "image"
+        for index, png in enumerate(prepared.encoded, start=1):
+            files.append((field, f"image_{index}.png", png, "image/png"))
         return config["base_url"] + "/v1/images/edits", ("multipart", fields, files)
     payload = {"model": config["model"], "prompt": prepared.prompt, "n": 1}
     if config["request_format"] == "GPT Image 2":
@@ -493,8 +458,8 @@ def build_chat_request(config, prepared):
     if config["aspect_ratio"] != "auto":
         chat_prompt = f"请生成宽高比为 {config['aspect_ratio']} 的图片，严格保持这个画面比例。\n" + chat_prompt.lstrip()
     content = [{"type": "text", "text": chat_prompt}]
-    for reference in prepared.references:
-        data = base64.b64encode(reference.encoded).decode("ascii")
+    for png in prepared.encoded:
+        data = base64.b64encode(png).decode("ascii")
         content.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{data}"}})
     payload = {
         "model": config["model"],
@@ -514,8 +479,8 @@ def build_runninghub_submit(config, prepared):
         "resolution": config["resolution"].lower(),
         "quality": config["quality"],
     }
-    if prepared.references:
-        payload["imageUrls"] = [reference.remote_url for reference in prepared.references]
+    if prepared.remote_urls:
+        payload["imageUrls"] = list(prepared.remote_urls)
         endpoint = f"/openapi/v2/{config['model']}/image-to-image"
     else:
         endpoint = f"/openapi/v2/{config['model']}/text-to-image"
@@ -556,7 +521,7 @@ def _parse_json(body, label):
 def runninghub_upload(control, config, reference):
     """上传单个位置取远端地址；失败抛受控错误（IMG-10：此时不得创建任何生成任务）。"""
     label = f"参考图 {reference.index}"
-    data = reference.encoded or _encode_reference(reference)
+    data = _encode_reference(reference)
     url = config["base_url"] + "/openapi/v2/media/upload/binary"
     status, body = post_multipart(
         control, url, config["api_key"], [], [("file", "image.png", data, "image/png")], RH_UPLOAD_TIMEOUT_SECONDS, kind="upload"
@@ -595,7 +560,7 @@ def runninghub_poll(control, config, task_id):
         remaining = RH_POLL_TOTAL_SECONDS - elapsed
         if remaining <= 0:
             break
-        control.sleeper(min(interval, RH_POLL_MAX_INTERVAL, remaining))
+        control.sleeper(min(interval, remaining))
         interval = min(interval + 1, RH_POLL_MAX_INTERVAL)
         control.cancel_check()
         remaining = RH_POLL_TOTAL_SECONDS - (control.clock() - start)
@@ -603,7 +568,7 @@ def runninghub_poll(control, config, task_id):
             break
         status, body = post_json(
             control, url, config["api_key"], {"taskId": task_id},
-            timeout=max(1, min(RH_QUERY_TIMEOUT_SECONDS, int(remaining))), kind="query",
+            timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
         )
         if status != 200:
             logger.warning("RunningHub 查询返回 HTTP %s，继续等待。", status)
@@ -682,7 +647,6 @@ def _clean_base64(value):
     return "".join(text.split())
 
 
-_IMAGE_MIME_PREFIXES = ("image/",)
 # 无 MIME 的既有响应按内容验证：Base64 解码后以 PNG/JPEG/GIF/WebP/BMP 魔数判定。
 _IMAGE_MAGIC = (b"\x89PNG\r\n", b"\xff\xd8", b"GIF8", b"RIFF", b"BM")
 
@@ -691,12 +655,8 @@ def _is_declared_image(inline):
     """inlineData 是否声明为图片：有 mimeType 时按前缀；无 mimeType 时留待内容验证。"""
     mime = inline.get("mimeType") or inline.get("mime_type")
     if isinstance(mime, str) and mime.strip():
-        return mime.strip().lower().startswith(_IMAGE_MIME_PREFIXES)
+        return mime.strip().lower().startswith("image/")
     return True
-
-
-def _looks_like_image(data):
-    return data.startswith(_IMAGE_MAGIC)
 
 
 def _extract_gemini_image(result):
@@ -740,7 +700,7 @@ def _extract_gemini_image(result):
         raw = base64.b64decode(_clean_base64(final_image_data), validate=True)
     except (binascii.Error, ValueError) as error:
         raise ProtocolError("Gemini 终稿图片段不是有效 Base64；不回退草稿。") from error
-    if not _looks_like_image(raw):
+    if not raw.startswith(_IMAGE_MAGIC):
         raise ProtocolError("Gemini 终稿图片段内容不是可识别图片；不回退草稿。")
     return decode_image_bytes(raw, "Gemini 终稿"), "\n".join(text_segments).strip()
 
@@ -763,7 +723,7 @@ def _extract_images_item(item):
         return decode_image_bytes(raw, "Images 图片"), ""
     url = item.get("url")
     if isinstance(item.get("image_url"), dict):
-        url = url or (item.get("image_url") or {}).get("url")
+        url = url or item["image_url"].get("url")
     url = url or item.get("output_url") or item.get("download_url")
     if isinstance(url, str) and url.strip():
         try:

@@ -110,10 +110,6 @@ def test_c02_legacy_response_without_mime_still_validates_content():
 # ── C03/C04：Chat 解析 ──────────────────────────────────────────────
 
 
-def chat(content):
-    return 200, json.dumps({"choices": [{"message": {"content": content}}]}).encode()
-
-
 def test_c03_bare_url_line_and_markdown_in_text_array_both_download_once():
     for content in ("https://cdn.example/a.png", [{"type": "text", "text": "![图](https://cdn.example/a.png)"}]):
         transport = RecordingTransport(("chat/completions", FakeResponse(200, json.dumps({"choices": [{"message": {"content": content}}]}).encode())),
@@ -210,13 +206,9 @@ def test_c05_b64_preferred_zero_download_url_only_downloads_once():
     ({"data": [42]}, "图片项"),
     ({"data": [{"b64_json": BAD_B64}]}, "不是可解码图片"),
     ({"data": [{"url": "http://cdn.example/x.png"}]}, "结果图片地址不合法"),  # 非 HTTPS：受控拒绝，不回显地址
-    ({"data": [{"b64_json": b64(FINAL), "url": "https://cdn.example/x.png"}]}, "never"),
 ])
 def test_c05_images_errors_are_controlled_without_alternative_creation(payload, match):
     transport = RecordingTransport(("images/generations", FakeResponse(200, json.dumps(payload).encode())))
-    if match == "never":
-        run_branch(transport, "images", model=["m"])
-        return
     with pytest.raises(RuntimeError, match=match):
         run_branch(transport, "images", model=["m"])
     assert transport.count("images/generations") == 1

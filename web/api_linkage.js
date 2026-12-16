@@ -1,7 +1,7 @@
 import { app } from "../../scripts/app.js";
 
 // V3 每次切换分支都可能重建子控件。只持有本节点的绑定记录，不缓存子控件引用。
-export function createLinkage(node, linkage) {
+function createLinkage(node, linkage) {
     const widget = (name) => node.widgets?.find((w) => w.name === name);
     const controls = new WeakSet();
     const labels = new WeakMap();
@@ -40,13 +40,7 @@ export function createLinkage(node, linkage) {
         // 保留控件原始值、类型、序列化方法与其余 options。后端独立校验 API 直传值。
         ratio.options = { ...ratio.options, values: [...branch.ratios] };
         if (!labels.has(ratio)) labels.set(ratio, ratio.label);
-        if (branch.ratios.includes(ratio.value)) {
-            delete ratio.__mtkPendingReselect;
-            ratio.label = labels.get(ratio);
-        } else {
-            ratio.__mtkPendingReselect = true;
-            ratio.label = "画面比例（请重新选择）";
-        }
+        ratio.label = branch.ratios.includes(ratio.value) ? labels.get(ratio) : "画面比例（请重新选择）";
 
         for (const field of node.widgets) {
             const key = field.name?.split(".").at(-1);

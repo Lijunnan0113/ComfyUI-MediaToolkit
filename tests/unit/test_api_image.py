@@ -64,10 +64,8 @@ def gemini_config(**overrides):
 class _NoNetworkControl:
     """单元测试用控制桩：无取消、无传输。"""
 
-    def check_cancel(self):
+    def cancel_check(self):
         pass
-
-    cancel_check = check_cancel
 
 
 def prepared_with(images_tensors):
@@ -136,7 +134,7 @@ def test_gemini_request_carries_all_references_in_order():
 
 
 def test_gemini_request_controls_mapping_and_search():
-    prepared = protocols.PreparedRequest("p", (), 4)
+    prepared = protocols.PreparedRequest("p")
     config = gemini_config(
         aspect_ratio="auto", resolution="4K", thinking_level="high",
         response_modalities="IMAGE+TEXT", google_search=True,
@@ -151,7 +149,7 @@ def test_gemini_request_controls_mapping_and_search():
 
 
 def test_gemini_request_single_version_segment_for_custom_url():
-    prepared = protocols.PreparedRequest("p", (), 1)
+    prepared = protocols.PreparedRequest("p")
     # 节点路径先经 validate_base_url 规范化（去尾斜杠与 /v1beta 段）再构造请求。
     from mediatoolkit.core.api_http import validate_base_url
 
@@ -167,7 +165,7 @@ def test_gemini_request_single_version_segment_for_custom_url():
 
 
 def test_images_generations_and_edits_field_split():
-    prepared = protocols.PreparedRequest("p", (), 1)
+    prepared = protocols.PreparedRequest("p")
     config = gemini_config(api_format="v1/images", request_format="通用", aspect_ratio="4:5", resolution="2K")
     url, body = protocols.build_images_request(config, prepared)
     assert url.endswith("/v1/images/generations")
@@ -189,7 +187,7 @@ def test_images_generations_and_edits_field_split():
 
 
 def test_images_gpt_image2_fields_and_size_mapping():
-    prepared = protocols.PreparedRequest("p", (), 1)
+    prepared = protocols.PreparedRequest("p")
     config = gemini_config(api_format="v1/images", request_format="GPT Image 2", aspect_ratio="1:1", resolution="1K")
     url, body = protocols.build_images_request(config, prepared)
     assert body[0] == "json"
@@ -236,13 +234,8 @@ def test_chat_request_single_message_text_then_images_in_order():
 
 
 def test_runninghub_submit_requires_uploaded_urls_in_order():
-    red = tensor_from_color(RED)
-    green = tensor_from_color(GREEN)
-    references = protocols.collect_reference_images({"image_1": [red], "image_2": [green]})
     prepared = protocols.PreparedRequest(
-        "p",
-        tuple(protocols.ReferenceImage(r.index, r.pixels, remote_url=f"https://cdn.example/u{i + 1}.png") for i, r in enumerate(references)),
-        4,
+        "p", remote_urls=("https://cdn.example/u1.png", "https://cdn.example/u2.png")
     )
     config = gemini_config(
         api_format="runninghub-/openapi/v2", model="rhart-image", resolution="2K", aspect_ratio="16:9"
@@ -252,8 +245,7 @@ def test_runninghub_submit_requires_uploaded_urls_in_order():
     assert payload["imageUrls"] == ["https://cdn.example/u1.png", "https://cdn.example/u2.png"]  # 完整数组按引用顺序
     assert payload["aspectRatio"] == "16:9" and payload["resolution"] == "2k"
     # 无图走 text-to-image。
-    prepared_nude = protocols.PreparedRequest("p", (), 4)
-    url2, payload2 = protocols.build_runninghub_submit(config, prepared_nude)
+    url2, payload2 = protocols.build_runninghub_submit(config, protocols.PreparedRequest("p"))
     assert url2.endswith("/text-to-image") and "imageUrls" not in payload2
 
 
@@ -414,12 +406,6 @@ class FakeResponse:
     def read(self, amount=None):
         return self._body
 
-    def headers(self):
-        return {}
-
-    def get_header(self, name, default=None):
-        return default
-
 
 class FakeTransport:
     def __init__(self, responses):
@@ -439,9 +425,7 @@ class FakeTransport:
 
     def opener(self, request, timeout=None):
         with self._lock:
-            self.calls.append(
-                (request.full_url, request.get_method(), bytes(request.data or b""), dict(request.header_items()))
-            )
+            self.calls.append((request.full_url, request.data))
             response = self.responses.pop(0)
         return response
 
@@ -452,7 +436,7 @@ def test_runninghub_upload_extracts_download_url_and_failure_blocks():
     ok = FakeTransport([FakeResponse(200, {"code": 0, "data": {"download_url": "https://cdn.example/a.png"}})])
     url = protocols.runninghub_upload(ok, config, reference)
     assert url == "https://cdn.example/a.png"
-    upload_url, method, body, headers = ok.calls[0]
+    upload_url, body = ok.calls[0]
     assert upload_url.endswith("/openapi/v2/media/upload/binary")
     assert b"PNG" in body  # multipart 内是 PNG 字节
     failed = FakeTransport([FakeResponse(200, {"code": 1, "message": "quota"})])

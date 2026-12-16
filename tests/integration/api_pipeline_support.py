@@ -28,13 +28,10 @@ class FakeResponse:
     def read(self, amount=None):
         return self._body
 
-    def get_header(self, name, default=None):
-        return self.headers.get(name, default)
-
 
 class FakeClock:
-    def __init__(self, start=0.0):
-        self.now = start
+    def __init__(self):
+        self.now = 0.0
         self.slept = []
 
     def __call__(self):
@@ -52,11 +49,11 @@ class RecordingTransport:
     `gate` 可设置为 threading.Event，opener 在返回前等待放行（IMG-11 屏障）。
     """
 
-    def __init__(self, *plan, clock=None):
+    def __init__(self, *plan):
         self._lock = threading.Lock()
         self.calls = []  # (url, body, timeout) 按调用顺序
         self.plan = list(plan)
-        self.clock = clock or FakeClock()
+        self.clock = FakeClock()
         self.sleeper = self.clock.sleeper
         self.cancel_hooks = []
         self.gate = None
@@ -82,7 +79,7 @@ class RecordingTransport:
             self.before_return(url)  # 已进入传输（请求交给传输层，响应尚未返回）
         if self.gate is not None:
             self.gate.wait(timeout=10)
-        for index, (matcher, items) in enumerate(self.plan):
+        for matcher, items in self.plan:
             hit = matcher(url) if callable(matcher) else matcher in url
             if not hit:
                 continue

@@ -21,11 +21,11 @@
   },
   {
     "path": "core/api_http.py",
-    "sha256": "be674d5cb33501a7fa292a4eb52f4990d2e6118ee391e8d1fed5431641d8dd07"
+    "sha256": "a229b63cc5d4f8a84f2857ea2b9ae0f98dd00c75a45a9ed027277d4a64a9a23e"
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "30c5da5f8336d1d8eb106dbd5b1679f490c14339795839ceaf4924153c3c602e"
+    "sha256": "f0c603e1c78554b661aa784448213c23969711141849b69635c4c848229391a4"
   },
   {
     "path": "core/color.py",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "2cc032d98aa3e78f01819e8f16c24eba2c27fa0ff0b0ca33744d4a8062609d51"
+    "sha256": "0d998847897d7784e0475211e456c1de353525e07ae55055ad28698d6e4c9fd9"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -433,7 +433,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "09e8eb5f2643b86559096d766a2c7e5ae40fc96551357aafc6887e7f50c55e3b"
+    "sha256": "63b8e34c2fa4724d6c32fc32bdd9155f3dda94b30fa2d3ec85f4864a00147f3d"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -780,6 +780,18 @@
     "sha256": "c452300312300f9287ec44914be06cfa1faccb4d6b99daea2a96238d6831e91e"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-clean-api-image-dead-code/proposal.md",
+    "sha256": "ce0420c465433474ddd9609dd00cd241799529aa3b33b28f3e9f7e0163e2bd62"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-clean-api-image-dead-code/specs/api-image-generation/spec.md",
+    "sha256": "7dfe486ec6b2738623e44c03c499982cc6325e60c00af926a3b595a901fe8392"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-clean-api-image-dead-code/tasks.md",
+    "sha256": "2f7fc5e4ced05be553b4ce0bf367d82e853121d8caf7f964345e865a9300f84c"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-15-fix-api-image-generation-pipeline/acceptance.md",
     "sha256": "4bb17a53b0aefee8415da5cd49a65ada45c1256ae059d4bf574d9d01fab3ed62"
   },
@@ -856,24 +868,12 @@
     "sha256": "c368b96a22f89c39d9ab6fd94abb5a33fa4e761864d9ce93ed505c261ea89814"
   },
   {
-    "path": "openspec/changes/clean-api-image-dead-code/proposal.md",
-    "sha256": "ce0420c465433474ddd9609dd00cd241799529aa3b33b28f3e9f7e0163e2bd62"
-  },
-  {
-    "path": "openspec/changes/clean-api-image-dead-code/specs/api-image-generation/spec.md",
-    "sha256": "7dfe486ec6b2738623e44c03c499982cc6325e60c00af926a3b595a901fe8392"
-  },
-  {
-    "path": "openspec/changes/clean-api-image-dead-code/tasks.md",
-    "sha256": "14abde43d03f95057775aa90d347fb04ac6e89244db17cd6b7b38b7f3a778347"
-  },
-  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "423338234fb2945d1a2ff67f79bb2c2000f1296f1f76963a569a77218f8f49b9"
+    "sha256": "e6d39d07ce620f45fdbc5bb2f1977bf12a19d7da03c021964d1b28bf655b8890"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -945,7 +945,7 @@
   },
   {
     "path": "web/api_linkage.js",
-    "sha256": "481103cbbc4f2d4eb37981ef88290dc48f47efeee2d4aac6fbf45cd7d50d8352"
+    "sha256": "a2bb2ac169f815260dc0759a74d5b941d410a2c6376dfe84a4afcc8254892194"
   },
   {
     "path": "web/media_toolkit_branding.js",

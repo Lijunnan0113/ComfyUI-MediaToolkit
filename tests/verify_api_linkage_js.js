@@ -10,7 +10,7 @@ const linkage = {
   gemini: inputs.api_format[1].mediatoolkit.branches['v1beta/models'][''].ratios,
 };
 assert.equal(inputs.api_format[0], 'COMFY_DYNAMICCOMBO_V3');
-const source = fs.readFileSync('web/api_linkage.js', 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
+const source = fs.readFileSync('web/api_linkage.js', 'utf8').replace(/^import .*;$/gm, '');
 let extension;
 let services = 0;
 globalThis.fetch = () => { services++; throw new Error('联动不得发请求'); };
@@ -18,9 +18,9 @@ new Function('app', 'fetch', source)({ registerExtension: (ext) => { extension =
 
 function widget(name, value, values) {
   return {
-    name, value, type: 'combo',
+    name, value, label: name, type: 'combo',
     options: values === undefined ? undefined : { values: [...values] },
-    computeSize() { this.sized = (this.sized ?? 0) + 1; },
+    serializeValue() { return this.value; },
   };
 }
 
@@ -67,24 +67,24 @@ w(a, 'api_format').callback();
 assert.ok(!ratioValues(a).includes('1:3'));
 requestFormat.value = 'GPT Image 2';
 requestFormat.callback?.();
-const quality = addWidget(a, 'api_format.request_format.quality', 'high', ['low', 'medium', 'high']);
+addWidget(a, 'api_format.request_format.quality', 'high', ['low', 'medium', 'high']);
 assert.ok(ratioValues(a).includes('1:3'));
 assert.equal(hidden(a, 'api_format.request_format.quality'), false);
 // 延迟创建的协议子控件：在节点变更事件后重新应用显隐（GPT 分支不显示 thinking_level）。
-const thinking = addWidget(a, 'api_format.thinking_level', 'medium', ['minimal', 'medium', 'high']);
+addWidget(a, 'api_format.thinking_level', 'medium', ['minimal', 'medium', 'high']);
 a.onWidgetChanged?.(requestFormat.name, requestFormat.value);
 assert.equal(hidden(a, 'api_format.thinking_level'), true);
 // 旧工作流残留的无效比例（GPT 1:3 带回 Gemini）：保留原值并标记待重选，禁止静默改为 auto 或其他比例。
-w(a, 'aspect_ratio').value = '1:3';
+const ratio = w(a, 'aspect_ratio');
+const originalLabel = ratio.label;
+const serialize = ratio.serializeValue;
+ratio.value = '1:3';
 w(a, 'api_format').value = 'v1beta/models';
 w(a, 'api_format').callback();
-assert.equal(w(a, 'aspect_ratio').value, '1:3');
-assert.equal(w(a, 'aspect_ratio').__mtkPendingReselect, true);
-assert.match(w(a, "aspect_ratio").label, /重新选择/);
-// 序列化守卫：无效值原样提交（服务端预检拒绝），不改写。
-const ratio = w(a, 'aspect_ratio');
-const serialized = ratio.serializeValue ? ratio.serializeValue() : ratio.value;
-assert.equal(serialized === '1:3', true);
+assert.equal(ratio.value, '1:3');
+assert.match(ratio.label, /重新选择/);
+assert.equal(ratio.serializeValue, serialize);
+assert.equal(ratio.serializeValue(), '1:3');
 // 切回 Gemini 后：延迟创建的 thinking_level 按分支显示，GPT 专有 quality 隐藏。
 assert.equal(hidden(a, 'api_format.thinking_level'), false);
 assert.equal(hidden(a, 'api_format.request_format.quality'), true);
@@ -93,10 +93,10 @@ const reloaded = makeNode();
 w(reloaded, 'aspect_ratio').value = '1:3';
 w(reloaded, 'api_format').value = 'v1beta/models';
 reloaded.onConfigure();
-assert.equal(w(reloaded, 'aspect_ratio').__mtkPendingReselect, true);
+assert.match(w(reloaded, 'aspect_ratio').label, /重新选择/);
 w(reloaded, 'aspect_ratio').value = '4:5';
 reloaded.onConfigure();
-assert.equal(w(reloaded, 'aspect_ratio').__mtkPendingReselect, undefined);
+assert.equal(w(reloaded, 'aspect_ratio').label, 'aspect_ratio');
 assert.deepEqual(ratioValues(reloaded), linkage.gemini);
 // 其他节点不受影响。
 const other = makeNode('OtherNode');
@@ -104,8 +104,7 @@ assert.equal(w(other, 'api_format').callback, undefined);
 assert.equal(services, 0);
 ratio.value = '1:1';
 ratio.callback?.();
-assert.equal(ratio.__mtkPendingReselect, undefined);
-assert.doesNotMatch(ratio.label ?? '', /重新选择/);
+assert.equal(ratio.label, originalLabel);
 
 // V3 更新父选项时替换全部子控件，子控件不会沿用之前的回调。
 a.widgets = a.widgets.filter(x => !x.name.startsWith('api_format.'));

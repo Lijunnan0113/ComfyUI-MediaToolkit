@@ -132,6 +132,19 @@ def test_a01_gpt_image2_explicit_sizes_for_4_5():
         assert abs(width / height - 0.8) / 0.8 < 0.05
 
 
+def test_gpt_image2_size_for_every_supported_ratio_and_resolution():
+    for ratio in protocols.GPT_IMAGE2_RATIOS:
+        for resolution in protocols.RESOLUTIONS:
+            size = protocols.gpt_image2_size_from_ratio(ratio, resolution)
+            if ratio == "auto":
+                assert size == "auto"
+                continue
+            width, height = map(int, size.split("x"))
+            assert 0 < width <= 3840 and 0 < height <= 3840
+            assert width % 16 == height % 16 == 0
+            assert width * height <= {"1K": 1572864, "2K": 4194304, "4K": 8294400}[resolution]
+
+
 # ── A02：比例并集、分支一致性与非法值 ─────────────────────────────────
 
 
@@ -247,6 +260,9 @@ def test_a04_multiline_prompt_keeps_internal_newline():
 
 @pytest.mark.parametrize("overrides, match", [
     ({"prompt": [[]]}, "提示词"),
+    ({"google_search": [1]}, "Google 搜索必须是布尔值"),
+    ({"timeout_seconds": [True]}, "单次超时必须是整数"),
+    ({"image_count": [1.0]}, "生成张数必须是整数"),
     ({"api_format": [[]]}, "接口协议"),
     ({"api_format": ["v1/images"], "api_format.request_format": ["GPT Image 2"], "api_format.request_format.quality": [[]]}, "质量"),
     ({"aspect_ratio": ["7:5"]}, "画面比例"),

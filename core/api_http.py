@@ -244,7 +244,7 @@ def _post(transport, request, timeout, kind="generation"):
             # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
             return error.code, b""
         raise TransportError(f"{label}传输失败（HTTP {error.code}）{hint}") from None
-    except (TimeoutError, OSError) as error:
+    except OSError as error:
         # 超时与断线都不推断远端已撤销；异常链不保留原始异常文本。
         raise TransportError(f"{label}超时或断线（{type(error).__name__}）{hint}") from None
     except Exception as error:
@@ -291,8 +291,6 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
     except urllib.error.HTTPError as error:
         # 重定向与 HTTP 错误均不回显 Location 或正文。
         raise TransportError(f"下载成图失败（HTTP {error.code}）；节点不跟随重定向，请核对服务商结果链接。") from None
-    except (TimeoutError, OSError) as error:
-        raise TransportError(f"下载成图失败（{type(error).__name__}）") from None
     except Exception as error:
         # 读取响应的任意异常：只公开类型名（IMG-15）。
         raise TransportError(f"下载成图失败（{type(error).__name__}）") from None
