@@ -100,12 +100,15 @@ def test_collect_references_expands_batch_frames_red_and_green():
     assert (references[1].pixels[0, 0] == np.array(GREEN)).all()
 
 
-def test_collect_references_keeps_duplicates_and_rejects_empty_or_extra():
+def test_collect_references_keeps_duplicates_skips_empty_and_rejects_extra():
     red = tensor_from_color(RED)
     dup = protocols.collect_reference_images({"image_1": [red], "image_2": [red]})
     assert len(dup) == 2 and dup[0].pixels.shape == dup[1].pixels.shape
-    with pytest.raises(ValueError, match="空批次"):
-        protocols.collect_reference_images({"image_1": []})
+    assert protocols.collect_reference_images({"image_1": []}) == ()
+    assert protocols.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3)]}) == ()
+    assert protocols.collect_reference_images({"image_1": None}) == ()
+    mixed = protocols.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3), red], "image_2": [None, red]})
+    assert len(mixed) == 2
     fifteen = {f"image_{i}": [red] for i in range(1, 16)}
     with pytest.raises(ValueError, match="超出本节点上限"):
         protocols.collect_reference_images(fifteen)

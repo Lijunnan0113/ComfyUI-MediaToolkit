@@ -229,7 +229,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     optional=True,
                     tooltip=(
                         "可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；"
-                        "合计上限 14 张，保留重复引用与各自比例。留空即为文生图。"
+                        "合计上限 14 张，保留重复引用与各自比例。留空或空批次/空列表端口视为无参考图。"
                     ),
                 ),
                 io.String.Input(

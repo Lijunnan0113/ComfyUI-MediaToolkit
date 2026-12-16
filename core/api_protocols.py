@@ -272,7 +272,8 @@ def collect_reference_images(images_nesting, *, cancel_check=None):
 
     - 端口键必须形如 image_N（N 为 1 起整数），按 N 升序排列（到达序不保证数字序）；
     - 每端口值为宿主 list 包装（单张或多帧批次张量），逐帧展开、保留重复；
-    - 未连接端口缺失即跳过（宿主 build_nested_inputs 已剔除）；空批次报错。
+    - 未连接端口缺失即跳过（宿主 build_nested_inputs 已剔除）；
+    - 空端口值、空列表或 0 帧批次张量视为该端口无参考图并跳过。
     """
     if images_nesting is None:
         images_nesting = {}
@@ -287,21 +288,19 @@ def collect_reference_images(images_nesting, *, cancel_check=None):
         if not 1 <= port <= REFERENCE_MAX:
             _reject(f"参考图端口编号 {port} 超出本节点上限 1～{REFERENCE_MAX} 范围")
         if value is None:
-            _reject(f"参考图 {port} 已连接但取值为空（上游可能输出空批次）；请检查上游")
+            continue
         rows.append((port, value))
     rows.sort(key=lambda item: item[0])
 
     references = []
 
     def expand_frames(value):
+        if value is None:
+            return
         if isinstance(value, (list, tuple)):
-            if not value:
-                yield None
             for item in value:
                 yield from expand_frames(item)
         elif isinstance(value, torch.Tensor) and value.dim() == 4:
-            if not value.shape[0]:
-                yield None
             for position in range(value.shape[0]):
                 yield value[position]
         else:
@@ -311,8 +310,6 @@ def collect_reference_images(images_nesting, *, cancel_check=None):
         for position, frame in enumerate(expand_frames(value), start=1):
             if cancel_check is not None:
                 cancel_check()
-            if frame is None:
-                _reject(f"参考图端口 {port} 第 {position} 张收到空批次：请检查上游输出")
             if len(references) >= REFERENCE_MAX:
                 _reject(f"参考图超出本节点上限 {REFERENCE_MAX} 张，请减少输入")
             pixels = frame_uint8_rgb(frame, f"参考图端口 {port} 第 {position} 张")

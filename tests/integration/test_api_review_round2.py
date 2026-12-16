@@ -232,11 +232,10 @@ def test_r3_upload_non_object_json_is_controlled():
 # ── R5 混合空批次 ────────────────────────────────────────────────────────
 
 
-def test_r5_mixed_valid_and_empty_batch_rejected_before_any_network():
+def test_r5_mixed_valid_and_empty_batch_keeps_valid_frame():
     transport = InstantTransport([gemini_ok()])
-    with pytest.raises(ValueError, match="第 2 张收到空批次"):
-        run_node(transport, images={"image_1": [torch.ones(1, 4, 4, 3), torch.empty(0, 4, 4, 3)]})
-    assert transport.submitted == []
+    run_node(transport, image_count=[1], images={"image_1": [torch.ones(1, 4, 4, 3), torch.empty(0, 4, 4, 3)]})
+    assert len(transport.submitted) == 1
 
 
 # ── R6 像素检查顺序 ──────────────────────────────────────────────────────

@@ -367,7 +367,6 @@ def test_a06_non_floating_tensor_rejected_before_pillow():
 
 
 @pytest.mark.parametrize("bad, match", [
-    (torch.zeros(0, 4, 4, 3), "空批次"),
     (torch.zeros(1, 0, 4, 3), "非空"),
     (torch.full((1, 2, 2, 3), float("nan")), "有限"),
     (torch.full((1, 2, 2, 3), 1.5), "范围"),
@@ -377,6 +376,12 @@ def test_a07_mixed_group_with_bad_item_rejects_whole_batch(bad, match):
     with pytest.raises(ValueError, match=match):
         run_node(transport, images={"image_1": [tensor_from_color(RED)], "image_2": [bad]})
     assert transport.calls == []
+
+
+def test_a07_empty_batch_port_is_treated_as_no_reference():
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    run_node(transport, images={"image_1": [torch.zeros(0, 4, 4, 3)], "image_2": []})
+    assert transport.count("generateContent") == 1
 
 
 def test_a07_fourteen_references_kept_fifteen_rejected_duplicates_kept():

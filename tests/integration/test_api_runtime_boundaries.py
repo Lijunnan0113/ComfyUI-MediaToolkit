@@ -21,11 +21,10 @@ def test_hidden_stale_values_not_used_by_chat():
     assert b"obsolete" not in transport.calls[0][1]
 
 
-def test_empty_nested_list_rejects_entire_port():
+def test_empty_nested_list_is_skipped():
     transport = RecordingTransport(("generateContent", gemini_ok()))
-    with pytest.raises(ValueError, match="端口 1.*第 2 张.*空批次"):
-        run_node(transport, images={"image_1": [tensor_from_color(RED), []]})
-    assert not transport.calls
+    run_node(transport, images={"image_1": [tensor_from_color(RED), []]})
+    assert transport.count("generateContent") == 1
 
 
 def test_stopped_at_transport_boundary_does_not_register_or_send():
