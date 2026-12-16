@@ -17,7 +17,7 @@
   },
   {
     "path": "core/api_batch.py",
-    "sha256": "7e77f87adf7f28fd0ca352ba82efb8e76f02028cee7a7181bbfda44b90240892"
+    "sha256": "ff0a2b7d89c13d11d8d80c27abfeca939bdaaf77c057d5fd7f501e154e4001aa"
   },
   {
     "path": "core/api_credentials.py",
@@ -37,7 +37,7 @@
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "518843014218f6c1a4acde7e4bd6a0c1526d0bfbd0ccb59d3408b469f2428ccd"
+    "sha256": "e386654e8effa1a59937fe4226b9dfefc3bd590033a22e9c130533011d8cc518"
   },
   {
     "path": "core/color.py",
@@ -205,7 +205,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "4247fb9aa232a17738aca84f7aa216b6a61f60fa0f5db2933ab644db869b4cd8"
+    "sha256": "2af27c8a142269a80e53fb387893b5764846c92a08fed11ac698941d1ea1bd21"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -349,7 +349,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "830e245a1cd9b521f84affde4270aba46b6307fd7379786e743605630c33820b"
+    "sha256": "451a77591c19bdda3bdb2eff71b22110e70e144388437b1f5fc5aa3f1765767d"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -365,7 +365,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "9edd6f5e50c70e48950ad0ff1ac02b702c750717921a743c1c2042d3c167d81c"
+    "sha256": "cf0fa2895f8e601f6af29bd9fa25ab7ccc3532b039ade9ed388e2577e9d23917"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -445,7 +445,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "c0ea881c39dd1faaaee8c05f07d139293afb6574d82b584ffc43bdde69c35d11"
+    "sha256": "2dde3c37b4bea9041009dd54cf825b4bd1a42a06024b62a3af0576c4e5173278"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -1045,7 +1045,7 @@
   },
   {
     "path": "openspec/changes/fix-api-image-credential-and-dispatch-races/tasks.md",
-    "sha256": "67989c3a135380069277db7145cbd4c41bc1402f757fb1f1df649d429d94daf3"
+    "sha256": "4fa6fa5ed9802ced00aee3c749993e35232559304494e02417cfa934ba890d4f"
   },
   {
     "path": "openspec/project.md",
@@ -1053,7 +1053,7 @@
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "e59f14a886547482a0ed119b157218d01f613ed9d810362f703652277c6eb4ff"
+    "sha256": "86f429dabd954416b6502116f68905cc5e7419b2ebed1ad25e4dd1d255a0ca8a"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -1101,7 +1101,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "7f39346a234f2cf6228287ad7f0558c176877853b28060bc0f1fc9294c060bad"
+    "sha256": "4345112b3830ef72099a8b56932a465c618ff78117261e0b789089de18184f10"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -1121,7 +1121,7 @@
   },
   {
     "path": "web/api_key.js",
-    "sha256": "b82e93935d510323c28b9ecc74079231c874226290b300a56a66038827538737"
+    "sha256": "bf9f4c2da753e237174d04fe2c328dbbc0c8d145e40b7702e08fe5f63edba285"
   },
   {
     "path": "web/api_linkage.js",

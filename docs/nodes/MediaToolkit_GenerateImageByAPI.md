@@ -13,7 +13,7 @@
 | images | COMFY_AUTOGROW_V3 | — | 可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；合计上限 14 张，保留重复引用，按原始宽高编码为 RGB PNG，不自动缩小。大图会增加传输量和内存占用。留空或空批次/空列表端口视为无参考图。 |
 | prompt | STRING |  | 多行文本，可直填或连接单个 STRING。保留内部换行，去除首尾空白后不能为空。图 1、图 2 按参考图展开次序理解。 |
 | api_format | COMFY_DYNAMICCOMBO_V3 | — | 按所选协议构造请求与解析响应：Gemini 原生（默认 API易路径）、OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。切换协议只显示适用字段，不自动发送请求。 |
-| api_key | STRING |  | 默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 与 Base URL 记录在节点目录 api_key_store.json（权限 0600，勿分享）；重新打开工作流或重启宿主后可恢复；更换服务地址后需重新填写。直接粘贴完整密钥可替换旧值（经典画布弹窗内按回车确认）。未启用扩展时明文可能随工作流或图片元数据保存。 |
+| api_key | STRING |  | 默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。启用本包前端扩展后，界面与普通工作流只保留遮罩、待重填标记或空值，排队时提交完整密钥并按节点 ID 与 Base URL 记录在节点目录 api_key_store.json（权限 0600，勿分享）；重新打开工作流或重启宿主后可恢复；更换服务地址后需重新填写，保存重载仍会提示重填。主动清空后按空值规则处理。直接粘贴完整密钥可替换旧值（经典画布弹窗内按回车确认）。未启用扩展时明文可能随工作流或图片元数据保存。 |
 | base_url | STRING | https://api.apiyi.com | 服务根地址，仅 HTTPS，允许末尾斜杠；Gemini 另接受以 /v1beta 结尾的地址。拒绝查询串、片段、凭据与完整请求地址。默认 API易：https://api.apiyi.com |
 | model | STRING | gemini-nano-banana-2.1 | 服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。 |
 | image_count | INT | 1 | 本次生成的目标张数（1～16）。每张单独请求并携带全部参考图，失败不补发。大批量 4K 会显著增加内存与费用。 |
@@ -21,7 +21,7 @@
 | resolution | COMBO | 2K | 成图分辨率档位（1K/2K/4K）。Chat 不使用。GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。 |
 | timeout_seconds | INT | 360 | 生成请求的网络超时（60～1200 秒），不含排队，不是整批或端到端时限。RunningHub 上传 60 秒，轮询总预算 600 秒，单次查询最多 30 秒且不超过剩余预算。成图下载 120 秒。生成超时不重试。 |
 | google_search | BOOLEAN | False | 开启后 Gemini 请求携带 googleSearch 工具；可能单独计费。 |
-| max_concurrency | INT | 2 | 本节点单批同时处理的张数上限（1～16，默认 2）。设为 1 时逐张生成。每张成功或普通失败后立即补位，查询和下载期间仍占用名额。创建遇到 HTTP 401、403、404、413 或 429 时停止补位，保留在途结果。 |
+| max_concurrency | INT | 2 | 本节点单批同时处理的张数上限（1～16，默认 2）。设为 1 时逐张生成。每张成功或普通失败后立即补位，查询和下载期间仍占用名额。确认创建返回 HTTP 401、403、404、413 或 429 后立即停止补位，保留在途结果。 |
 
 ## 输出
 

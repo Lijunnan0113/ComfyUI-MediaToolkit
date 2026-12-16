@@ -84,6 +84,100 @@ function openClassicDialog(key) {
   return { input, commit: (value) => commit(value) };
 }
 
+// 跨回调、挂载与工作流重载。将排队值交给 Python 经 SDK 执行并核对本机记录。
+async function credentialTransitions(secret, freshKey) {
+  const source = "https://vendor-a.example";
+  const change = (field, url) => {
+    field.base.value = url;
+    field.base.callback(url);
+  };
+  const start = async () => {
+    const field = await create();
+    change(field, source);
+    return field;
+  };
+  const tokens = {};
+  const empty = await start();
+  const dialog = openClassicDialog(empty.key);
+  dialog.input.value = secret;
+  change(empty, originalBase);
+  dialog.commit(secret);
+  tokens.dialog = empty.key.serializeValue();
+
+  const old = await start();
+  const late = old.key.callback;
+  const staleSerialize = old.key.serializeValue;
+  old.key.callback(secret);
+  old.node.onRemoved();
+  old.node.onAdded();
+  change(old, originalBase);
+  late(secret);
+  tokens.afterUndo = old.key.serializeValue();
+  old.key.callback(freshKey);
+  late(secret);
+  tokens.newValue = old.key.serializeValue();
+  tokens.oldReader = staleSerialize();
+
+  const active = await start();
+  active.key.callback(secret);
+  const staleWrite = active.key.callback;
+  change(active, originalBase);
+  const saved = JSON.parse(JSON.stringify(active.key.value));
+  active.key.value = secret; // Vue 先回写控件值，再调用早先捕获的回调。
+  staleWrite(secret);
+  assert.equal(active.key.value, saved);
+  tokens.afterChange = active.key.serializeValue();
+  const reloaded = await create(saved);
+  reloaded.node.onConfigure();
+  tokens.reloaded = reloaded.key.serializeValue();
+  reloaded.input.fire('focus');
+  reloaded.input.fire('blur');
+  openClassicDialog(reloaded.key).commit(null);
+  reloaded.node.onRemoved();
+  reloaded.node.onAdded();
+  tokens.cancelled = reloaded.key.serializeValue();
+  openClassicDialog(reloaded.key).commit('');
+  tokens.cleared = reloaded.key.serializeValue();
+
+  const loaded = await create();
+  loaded.key.value = saved;
+  loaded.node.onConfigure();
+  tokens.configured = loaded.key.serializeValue();
+  loaded.key.callback(freshKey);
+  const beforeConfig = loaded.key.callback;
+  loaded.node.onConfigure();
+  beforeConfig(secret);
+  tokens.afterConfigure = loaded.key.serializeValue();
+  const beforeInputChange = loaded.key.callback;
+  loaded.key.inputEl = fakeElement();
+  tick();
+  loaded.key.value = secret;
+  beforeInputChange(secret);
+  assert.equal(loaded.key.value, maskKey(freshKey));
+  assert.equal(loaded.key.serializeValue(), tokens.afterConfigure);
+  loaded.key.value = '••••••';
+  loaded.node.onConfigure();
+  assert.equal(loaded.key.serializeValue(), '••••••');
+
+  const lateConfig = await start();
+  const popup = openClassicDialog(lateConfig.key);
+  popup.input.value = secret;
+  lateConfig.base.value = originalBase;
+  lateConfig.node.onConfigure();
+  popup.commit(secret);
+  tokens.configDuringEdit = lateConfig.key.serializeValue();
+
+  const vue = await start();
+  vue.input.fire('focus');
+  vue.input.value = secret;
+  vue.base.value = originalBase;
+  for (const fn of documentStub.listeners.input) fn({
+    type: 'input', target: vue.input, stopImmediatePropagation() {},
+  });
+  tokens.edit = vue.key.serializeValue();
+  return { tokens, saved };
+}
+
 async function verify() {
   const other = { name: 'base_url', value: '', options: {} };
   const incomplete = { comfyClass: 'MediaToolkit_GenerateImageByAPI', id: 135, widgets: [other] };
@@ -198,7 +292,7 @@ async function verify() {
   switcher.base.callback(switcher.base.value);
   const invalid = switcher.key.serializeValue();
   assert.ok(invalid && !invalid.includes(secret));
-  assert.equal(switcher.key.value, '');
+  assert.match(switcher.key.value, /重新填写/);
   assert.equal(switcher.input.value, '');
   switcher.input.fire('blur');
   assert.equal(switcher.key.serializeValue(), invalid);
@@ -222,6 +316,7 @@ async function verify() {
   loaded.base.value = originalBase;
   assert.equal(loaded.key.serializeValue(), invalid);
 
+  const transitions = await credentialTransitions(secret, newKey);
   for (const {node} of createdWidgets) node.onRemoved();
   const start = counts();
   assert.deepEqual(start, [0, 0, 0]);
@@ -271,7 +366,7 @@ async function verify() {
   process.stdout.write(JSON.stringify({
     mask: maskKey('test-secret'),
     secret,
-    maskedWorkflow, bound, invalid, paired, newKey,
+    maskedWorkflow, bound, invalid, paired, newKey, transitions,
     widgetValueStaysMasked: true,
     pastedCount: pasted.length,
     pastedMasks: pasted.map(maskKey),

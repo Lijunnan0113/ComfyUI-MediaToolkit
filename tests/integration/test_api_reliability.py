@@ -2,6 +2,8 @@
 
 import json
 import logging
+import threading
+from types import SimpleNamespace
 
 import pytest
 from mediatoolkit.core import api_http, api_media
@@ -129,9 +131,6 @@ def test_timeout_scopes(caplog):
 
 @pytest.mark.parametrize("code", [413, 429])
 def test_creation_stops_only_new_slots(code, monkeypatch, caplog):
-    import threading
-    from types import SimpleNamespace
-
     import comfy_execution.progress as progress
 
     from .test_api_pipeline_a import gemini_ok
@@ -230,3 +229,129 @@ def test_poll_cancel_near_deadline_never_queries_again():
     with pytest.raises(HostInterrupt):
         run_branch(transport, "runninghub")
     assert before == [len(transport.calls)] and transport.count("to-image") == 1
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, 413, 429])
+def test_rejection_during_progress_closes_admission_before_queue_drain(monkeypatch, status):
+    import comfy_execution.progress as progress
+    from mediatoolkit.core import api_batch
+
+    from .test_api_pipeline_a import gemini_ok
+
+    updating = threading.Event()
+    queued = threading.Event()
+    seen = []
+
+    class ObservedQueue(api_batch.SimpleQueue):
+        def put(self, event):
+            super().put(event)
+            if event.reason:
+                queued.set()
+
+    def update(value, **kwargs):
+        seen.append(value)
+        if value == 1:
+            updating.set()
+            if not queued.wait(3):
+                seen.append("missing rejection")
+
+    def reject():
+        assert updating.wait(3)
+        return FakeResponse(status, SENSITIVE)
+
+    monkeypatch.setattr(api_batch, "SimpleQueue", ObservedQueue)
+    monkeypatch.setattr(progress, "get_progress_state", lambda: SimpleNamespace(update_progress=update))
+    transport = RecordingTransport(("generateContent", [gemini_ok(), reject, gemini_ok()]))
+    images, _, summary = run_node(transport, image_count=[5], max_concurrency=[2]).result
+    assert seen == [1, 2, 3, 4, 5]
+    assert len(transport.calls) == 2 and len(images) == 1
+    assert f"HTTP {status}" in summary and "已发 2，成功 1，失败 1，未提交 3" in summary
+
+
+@pytest.mark.parametrize("stage,failure", [
+    ("transport", TimeoutError(SENSITIVE)), ("transport", FakeResponse(503, {})),
+    ("transport", FakeResponse(200, b"bad")), ("parse", FakeResponse(200, b"bad")),
+])
+def test_late_query_failure_after_interruption_is_silent(stage, failure, monkeypatch, caplog):
+    from mediatoolkit.core import api_protocols
+
+    class HostInterrupt(BaseException):
+        pass
+
+    transport = rh_transport(failure)
+    pending = threading.Event()
+    release = threading.Event()
+    workers = []
+
+    def block():
+        workers.append(threading.current_thread())
+        pending.set()
+        release.wait(3)
+
+    def block_query(url):
+        if "query" in url:
+            block()
+
+    def interrupt():
+        if pending.is_set():
+            raise HostInterrupt()
+
+    if stage == "parse":
+        parse = api_protocols._parse_json
+
+        def delayed(body, label):
+            if body == b"bad":
+                block()
+            return parse(body, label)
+
+        monkeypatch.setattr(api_protocols, "_parse_json", delayed)
+    else:
+        transport.before_return = block_query
+    transport.cancel_hooks.append(interrupt)
+    caplog.set_level(logging.INFO)
+    try:
+        with pytest.raises(HostInterrupt):
+            run_branch(transport, "runninghub")
+        assert len(workers) == 1 and workers[0].is_alive()
+        assert "宿主中断" in caplog.text
+        before = len(caplog.records)
+    finally:
+        release.set()
+        for worker in workers:
+            worker.join(3)
+    assert not workers[0].is_alive() and len(transport.calls) == 2
+    assert len(caplog.records) == before and "继续等待" not in caplog.text
+
+
+def test_runninghub_rejection_allows_inflight_task_to_finish(monkeypatch):
+    """一项正在查询时另一项创建被限流。关闭新编号后，原任务仍能取图。"""
+    import comfy_execution.progress as progress
+
+    querying = threading.Event()
+    rejected = threading.Event()
+    updates = []
+
+    def update(value, **kwargs):
+        updates.append(value)
+        rejected.set()
+
+    def reject():
+        assert querying.wait(3)
+        return FakeResponse(429, SENSITIVE)
+
+    def complete():
+        querying.set()
+        assert rejected.wait(3)
+        return FakeResponse(200, {"status": "SUCCESS", "results": [{"url": "https://cdn.example/out.png"}]})
+
+    monkeypatch.setattr(progress, "get_progress_state", lambda: SimpleNamespace(update_progress=update))
+    transport = RecordingTransport(
+        ("to-image", [FakeResponse(200, {"taskId": "mock-id"}), reject]),
+        ("query", complete),
+        ("cdn.example", FakeResponse(200, png_bytes())),
+    )
+    images, _, status = run_branch(transport, "runninghub", image_count=[5], max_concurrency=[2]).result
+    assert transport.count("to-image") == 2 and transport.count("cdn.example") == 1
+    assert [json.loads(body) for body in transport.bodies("query")] == [{"taskId": "mock-id"}]
+    assert len(images) == 1 and "已发 2，成功 1，失败 1，未提交 3" in status
+    assert "HTTP 429" in status and updates == [1, 2, 3, 4, 5]

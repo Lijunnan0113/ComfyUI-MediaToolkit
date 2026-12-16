@@ -364,6 +364,14 @@ def runninghub_poll(control, config, task_id):
     """
     url = config["base_url"] + "/openapi/v2/query"
     last_failure = ""
+
+    def transient_failure(reason):
+        # 网络调用和解析都可能迟于宿主中断返回。仅活动批次保留失败原因并报告等待。
+        nonlocal last_failure
+        control.cancel_check()
+        last_failure = reason
+        query_warning(control, reason)
+
     start = control.clock()
     interval = RH_POLL_START_INTERVAL
     while True:
@@ -384,21 +392,18 @@ def runninghub_poll(control, config, task_id):
                 timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
             )
         except TransportError as error:
-            last_failure = str(error)
-            query_warning(control, last_failure)
+            transient_failure(str(error))
             continue
         if status in (401, 403):
             reason = "鉴权失败" if status == 401 else "权限不足"
             raise ProtocolError(f"RunningHub 查询 HTTP {status}，{reason}，请核对 API Key 和任务权限。")
         if status != 200:
-            last_failure = f"查询返回 HTTP {status}"
-            query_warning(control, last_failure)
+            transient_failure(f"查询返回 HTTP {status}")
             continue
         try:
             parsed = _parse_json(body, "RunningHub 查询")
         except ProtocolError:
-            last_failure = "查询响应无法解析"
-            query_warning(control, last_failure)
+            transient_failure("查询响应无法解析")
             continue
         data_section = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
         state = str(parsed.get("status") or data_section.get("status") or "").upper()

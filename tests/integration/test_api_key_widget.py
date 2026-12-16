@@ -165,3 +165,35 @@ def test_browser_binding_checked_before_persistence_upload_or_env(monkeypatch):
     run_node(transport, hidden_node_id="139", api_key=[data["paired"]], base_url=[dest])
     assert transport.count(dest) == 1 and api_credentials.lookup_saved_key("139", dest) == data["newKey"]
     assert resolve_api_key("direct-key", "v1beta/models", BASE, "140") == "direct-key"
+
+
+@pytest.mark.parametrize("event", [
+    "dialog", "afterUndo", "afterChange", "edit", "reloaded", "cancelled", "configured", "oldReader", "configDuringEdit",
+])
+def test_stale_or_pending_browser_input_cannot_send_or_change_store(monkeypatch, event):
+    from .test_api_pipeline_a import gemini_ok, run_branch, three_references
+
+    data = _frontend_payload()
+    token = data["transitions"]["tokens"][event]
+    origin = "https://vendor-a.example"
+    assert api_credentials.save_key("139", data["secret"], origin)
+    before = api_credentials.STORE_FILE.read_bytes()
+    monkeypatch.setenv("APIYI_API_KEY", "test-env-key")
+    transport = RecordingTransport(("", gemini_ok()))
+    for branch in ("gemini", "runninghub"):
+        with pytest.raises(ValueError, match="重新填写"):
+            run_branch(transport, branch, hidden_node_id="139", api_key=[token], images=three_references())
+    assert not transport.calls and api_credentials.STORE_FILE.read_bytes() == before
+    assert data["secret"] not in token and data["newKey"] not in token
+    saved = data["transitions"]["saved"]
+    assert saved and "•" not in saved and data["secret"] not in saved
+
+
+def test_fresh_edits_survive_old_callbacks_and_explicit_clear_still_works(monkeypatch):
+    data = _frontend_payload()
+    tokens = data["transitions"]["tokens"]
+    for name in ("newValue", "afterConfigure"):
+        assert resolve_api_key(tokens[name], "v1beta/models", BASE, "139") == data["newKey"]
+    monkeypatch.setenv("APIYI_API_KEY", "test-env-key")
+    assert resolve_api_key(tokens["cleared"], "v1beta/models", BASE, "139") == "test-env-key"
+    assert api_credentials.lookup_saved_key("139") is None

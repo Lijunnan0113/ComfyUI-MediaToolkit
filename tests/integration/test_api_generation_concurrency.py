@@ -351,9 +351,23 @@ def test_original_png_sizes_and_edge_pixels_preserved(caplog):
     assert all(word not in status + caplog.text for word in ("缩放", "补黑边", "尺寸已对齐", "尺寸基准"))
 
 
-def test_images_output_is_per_image_list_selectable_by_index():
+def test_images_output_is_per_image_list_selectable_by_index(monkeypatch):
     """IMG-05：images 为 is_output_list 逐张列表；按索引取项只得到那一张，而非全部成图。"""
-    transport = InstantTransport([gemini_ok(RED, (4, 3)), gemini_ok(BLUE, (4, 3))])
+    from mediatoolkit.core.api_batch import BatchControl
+
+    # 明确让编号 2 先进入传输拿到蓝图，编号 1 后拿到红图，验证按编号交付。
+    second_returned = threading.Event()
+    original = BatchControl.opener
+
+    def reversed_opener(self, request, **kwargs):
+        if self._slot_local.slot == 0:
+            assert second_returned.wait(3)
+        response = original(self, request, **kwargs)
+        second_returned.set()
+        return response
+
+    monkeypatch.setattr(BatchControl, "opener", reversed_opener)
+    transport = InstantTransport([gemini_ok(BLUE, (4, 3)), gemini_ok(RED, (4, 3))])
     output = run_node(transport, image_count=[2])
     images = output.result[0]
     assert isinstance(images, list) and len(images) == 2

@@ -24,7 +24,6 @@ class SlotResult:
     image: Tensor | None = None
     text: str = ""
     reason: str = ""
-    stop_dispatch: bool = False
 
 
 @dataclass(frozen=True, repr=False)
@@ -51,6 +50,7 @@ class BatchControl:
         self.log = BatchLog()
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        self._dispatch_closed = False
         self._interrupt = None  # (exception, slot|None)
         self._sent = {}  # slot -> 阶段标记（目前只有 "generation"）
         self._slot_local = threading.local()
@@ -111,6 +111,20 @@ class BatchControl:
         except BaseException as error:  # noqa: BLE001 - 官方中断类直接继承 BaseException
             self.record_interrupt(error)
             raise BatchStopped("批次已停止") from None
+
+    def start_slot(self, worker, slot):
+        """创建拒绝与下一编号的启动互斥，已启动项仍可正常查询和下载。"""
+        with self._lock:
+            if self._stop.is_set():
+                raise BatchStopped("批次已停止")
+            if self._dispatch_closed:
+                return False
+            threading.Thread(target=worker, args=(slot,), daemon=True).start()
+            return True
+
+    def close_dispatch(self):
+        with self._lock:
+            self._dispatch_closed = True
 
     def enter_slot(self, slot):
         """绑定线程槽位（用于中断归因与已发登记）；不在此处登记已发。"""
@@ -210,10 +224,9 @@ def _dispatch(control, config, prepared: PostBody, progress) -> list[SlotResult]
         except BatchStopped:
             return
         except Exception as error:
-            result = SlotResult(
-                slot + 1, reason=_describe_failure(error, slot in control.sent_slots()),
-                stop_dispatch=isinstance(error, protocols.CreationRejected),
-            )
+            if isinstance(error, protocols.CreationRejected):
+                control.close_dispatch()
+            result = SlotResult(slot + 1, reason=_describe_failure(error, slot in control.sent_slots()))
         except BaseException as error:
             control.record_interrupt(error)
             return
@@ -221,20 +234,20 @@ def _dispatch(control, config, prepared: PostBody, progress) -> list[SlotResult]
         finished.put(result)
 
     started = 0
-    dispatch = True
-    while len(results) < started or (dispatch and started < count):
-        while dispatch and started < count and started - len(results) < limit:
+    while True:
+        while started < count and started - len(results) < limit:
             control.cancel_check()
-            threading.Thread(target=worker, args=(started,), daemon=True).start()
+            if not control.start_slot(worker, started):
+                break
             started += 1
         control.cancel_check()
+        if len(results) == started:
+            break
         try:
             result = finished.get(timeout=0.05)
         except Empty:
             continue
         control.cancel_check()
-        if result.stop_dispatch:
-            dispatch = False
         control.log.result(result.number - 1, result.image, result.reason)
         results.append(result)
         progress(len(results), count)

@@ -179,6 +179,9 @@ def test_b04_creates_visible_before_first_response_and_no_resubmission(count):
 
 def test_b04_rate_limit_and_timeout_do_not_resubmit():
     transport = RecordingTransport(("generateContent", [gemini_ok(), FakeResponse(429, b""), TimeoutError(SENSITIVE), gemini_ok()]))
+    # 先保证四个编号都已在途，再放行 429，验证保留在途结果且不重复创建。
+    ready = threading.Barrier(4, timeout=3)
+    transport.before_return = lambda url: ready.wait()
     output = run_node(transport, image_count=[4], max_concurrency=[4])
     assert transport.count("generateContent") == 4
     assert len(output.result[0]) == 2
