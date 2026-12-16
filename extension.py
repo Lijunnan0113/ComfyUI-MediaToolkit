@@ -2,7 +2,6 @@ import logging
 
 from comfy_api.latest import ComfyExtension
 
-from .core.api_credentials import public_key_response
 from .core.psd_upload import register_psd_upload_routes
 from .nodes.color.apply_color_correction import ApplyColorCorrection
 from .nodes.color.apply_white_balance import ApplyWhiteBalance
@@ -136,13 +135,12 @@ class MediaToolkitExtension(ComfyExtension):
         return list(NODE_CLASSES)
 
     async def on_load(self):
-        # 仅在宿主内注册 PSD 上传和图像生成公钥路由。
+        # 仅在宿主内注册 PSD 上传路由。
         try:
             from server import PromptServer
 
             if PromptServer.instance is not None:
                 register_psd_upload_routes(PromptServer.instance.app)
-                PromptServer.instance.routes.get("/mediatoolkit/image/public-key")(public_key_response)
         except ImportError:
             pass  # 离线测试/无宿主环境：server 模块缺失属预期，安全跳过
         except Exception:

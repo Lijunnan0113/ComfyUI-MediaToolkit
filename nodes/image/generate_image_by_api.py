@@ -16,7 +16,7 @@ import torch
 from comfy_api.latest import io
 
 from ...core import api_protocols as protocols
-from ...core.api_credentials import masked_key_error
+from ...core.api_credentials import has_saved_key, masked_key_error
 from ...core.api_http import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
@@ -46,6 +46,7 @@ def _validate_config(
     resolution,
     google_search,
     timeout_seconds,
+    node_id=None,
 ):
     """标量类型已在解包时校验，这里检查取值范围、分支约束和连接配置。"""
     api_format = selection["api_format"]
@@ -62,7 +63,7 @@ def _validate_config(
         _reject("画面比例必须从当前协议支持的选项中选择；请重新选择画面比例")
     clean_base_url = validate_base_url(base_url, api_format)
     clean_model = validate_model_id(model)
-    clean_key = resolve_api_key(api_key, api_format, base_url)
+    clean_key = resolve_api_key(api_key, api_format, base_url, node_id=node_id)
     return {
         **selection,
         "api_key": clean_key,
@@ -210,8 +211,8 @@ class GenerateImageByAPI(io.ComfyNode):
                 "参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。"
                 "四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、"
                 "Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。"
-                "前端扩展会遮罩并加密直填密钥。上游连线、外部 API 明文输入和旧文件可能保留原文。"
-                "分享前移除密钥并检查图片元数据，密文在同一宿主进程内仍可使用。"
+                "前端扩展以遮罩显示直填密钥，排队时提交完整密钥并按节点 ID 与 Base URL 保存在本机记录；不要求 HTTPS 或 localhost。"
+                "上游连线、外部 API 明文输入、旧文件及本机记录可能保留原文。分享工作流或本机记录前移除密钥并检查图片元数据。"
                 "节点不跟随 HTTP 重定向，下载成图不发送鉴权头。失败的请求可能已计费；"
                 "断线时远端可能已计费。线上效果与真实服务行为待用户手动验收。"
             ),
@@ -329,10 +330,10 @@ class GenerateImageByAPI(io.ComfyNode):
                     multiline=False,
                     tooltip=(
                         "默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。"
-                        "直填原始密钥（无需 Bearer 前缀，最多 318 字节），请先核对 Base URL。"
-                        "在 localhost 或 HTTPS 下启用本包前端扩展后，普通工作流只保存遮罩，执行时密文绑定首次提交的地址。"
-                        "重新打开工作流、重启宿主或更换地址后请重新填写。直接粘贴完整密钥可替换旧值，弹窗内按回车确认。"
-                        "未启用扩展时明文可能随工作流或图片元数据保存。"
+                        "直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。"
+                        "启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 与 Base URL 记录在本机 api_key_store.json；"
+                        "重新打开工作流或重启宿主后可恢复。更换地址后请重新填写。直接粘贴完整密钥可替换旧值，弹窗内按回车确认。"
+                        "未启用扩展时明文可能随工作流或图片元数据保存；本机记录也含明文，请勿分享。"
                     ),
                 ),
                 io.String.Input(
@@ -421,15 +422,17 @@ class GenerateImageByAPI(io.ComfyNode):
                     tooltip="目标、已发、成功、失败数量与失败编号原因、尺寸调整与费用风险；全部失败时抛中文错误。",
                 ),
             ],
+            hidden=[io.Hidden.unique_id],
         )
 
     @classmethod
     def validate_inputs(cls, api_key=None):
         # 排队校验时直填值为单元素列表，未求值的连线留给执行阶段。
         values = api_key if isinstance(api_key, (list, tuple)) else [api_key]
+        node_id = cls._hidden_node_id()
         for value in values:
-            if error := masked_key_error(value):
-                return error
+            if masked_key_error(value) and node_id is not None and not has_saved_key(node_id):
+                return "API Key 仅剩遮罩，请重新填写完整密钥"
         return True
 
     @classmethod
@@ -465,7 +468,7 @@ class GenerateImageByAPI(io.ComfyNode):
 
         config = _validate_config(
             selection, capability, api_key, base_url, model, prompt, image_count, aspect_ratio,
-            resolution, google_search, timeout_seconds,
+            resolution, google_search, timeout_seconds, node_id=cls._hidden_node_id(),
         )
         control = BatchControl(cls._transport())
         # IMG-10：整批先校验和备料（编码一次 / RunningHub 逐位置上传一次），成功后才并发创建。
@@ -491,6 +494,14 @@ class GenerateImageByAPI(io.ComfyNode):
         from ...core.api_http import default_transport
 
         return default_transport()
+
+    @classmethod
+    def _hidden_node_id(cls):
+        hidden = getattr(cls, "hidden", None)
+        value = getattr(hidden, "unique_id", None) if hidden is not None else None
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        return cls._executing_node_id()
 
     @staticmethod
     def _executing_node_id():

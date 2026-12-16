@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "ee93667684b4a8fbfe38261f66011dfe3a8cedff8eeed9a60c53d4dcb80f1b1d"
+    "sha256": "a5fcdb9aff028dfb4b5d29862608aa590b85ef05cdb3fca7fe805bd8deefb32c"
   },
   {
     "path": "__init__.py",
@@ -17,11 +17,11 @@
   },
   {
     "path": "core/api_credentials.py",
-    "sha256": "3eb4db6ce45c33f7e531266d97ed6668f10ae4851da0643d413cb54039e34a24"
+    "sha256": "2868c1ae8e90e008bfa9fa8d3a40c4a8b4b9e02231d3bcf450c84bc5efb870ca"
   },
   {
     "path": "core/api_http.py",
-    "sha256": "a229b63cc5d4f8a84f2857ea2b9ae0f98dd00c75a45a9ed027277d4a64a9a23e"
+    "sha256": "5aa9caed063c4cd767e0bc58b57d1f900bf6de3afd4a9831b4c0bb883c2c8c55"
   },
   {
     "path": "core/api_protocols.py",
@@ -193,7 +193,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "4805841106ab227dad00479db71a3751ee61be5e14365c24489e185b5707c794"
+    "sha256": "e4c4fd9ad28938cafb9673d143b1ab767fbbde8538b2e2fc10a946e2dd47b0f6"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "8d0607b815b154dc17741f20202d05a50b37eb6873471bec3ef65a712f68b9ce"
+    "sha256": "801976e5c16f7bee1dcd4009c3655dad535092fd1efd620b11192c71ca825c61"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "0d998847897d7784e0475211e456c1de353525e07ae55055ad28698d6e4c9fd9"
+    "sha256": "fcbea3f71cef089831bdd92e9c2bdacb6eb8639b17188e1a6ac60f069f47a145"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -361,7 +361,7 @@
   },
   {
     "path": "extension.py",
-    "sha256": "f79a0f89bf2ffdc14e037c77c414ba835252e82b29dd0d9006724659a7326f03"
+    "sha256": "52bc0a896de8a84e6c1ef5c50ce3b9415a8d1dc70130c1a3ff1fcd5b0cf27da1"
   },
   {
     "path": "nodes/__init__.py",
@@ -433,7 +433,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "63b8e34c2fa4724d6c32fc32bdd9155f3dda94b30fa2d3ec85f4864a00147f3d"
+    "sha256": "205f28cddd4923ed39df8f4c32bb608b35336e5312d8a453087b65ac49414d53"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -856,6 +856,18 @@
     "sha256": "837d5a3559d338e77088ff955da32525c6b38d7b6bdcae6e1acfdef615d6cea7"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-local-storage/proposal.md",
+    "sha256": "d32961c722292d231948d36ed5200d32482690a62a9f85210084b9da7883215f"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-local-storage/specs/api-image-generation/spec.md",
+    "sha256": "bf43f3ef24e61ed4fc5d70e37f635eeec34986ec85dfb547c8130d7ad230f964"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-local-storage/tasks.md",
+    "sha256": "bd464c0a890442676ca02052786774a16e9919576e4fa4ca2680e51e01efbd73"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-15-fix-api-key-paste/proposal.md",
     "sha256": "2f41cd6eb121e9544f0d6e290fbc001b8d26d044e0f7dc5f2f4fcaf27a298104"
   },
@@ -868,24 +880,12 @@
     "sha256": "c368b96a22f89c39d9ab6fd94abb5a33fa4e761864d9ce93ed505c261ea89814"
   },
   {
-    "path": "openspec/changes/fix-api-key-local-storage/proposal.md",
-    "sha256": "d32961c722292d231948d36ed5200d32482690a62a9f85210084b9da7883215f"
-  },
-  {
-    "path": "openspec/changes/fix-api-key-local-storage/specs/api-image-generation/spec.md",
-    "sha256": "bf43f3ef24e61ed4fc5d70e37f635eeec34986ec85dfb547c8130d7ad230f964"
-  },
-  {
-    "path": "openspec/changes/fix-api-key-local-storage/tasks.md",
-    "sha256": "0956fef413869fe3985cc237ec825aa0c5bf8cf727648d92834406884b871e44"
-  },
-  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "e6d39d07ce620f45fdbc5bb2f1977bf12a19d7da03c021964d1b28bf655b8890"
+    "sha256": "3c261514ee1c2bfd9317804ec74caa832d152bff724205de492705cdac1a5189"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -909,11 +909,11 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "0f5873a7ae9f7333ef158043e566edd543cdd74c01566e8edeb40599b6a7ac46"
+    "sha256": "e60f571b58de856ff94cde719af5da3090d533fc552ab765aacf01d6cdd0a92a"
   },
   {
     "path": "requirements.txt",
-    "sha256": "57d075d43240f7242e5d629a2b930d470116a8be90678ac35655b27ef7d3fd8a"
+    "sha256": "c8d0fbe50e26c78f4bb5b6520f2c0305b045fd9638838c103367e3bef1a363ce"
   },
   {
     "path": "resources/color_charts/CC24_sRGB_finlayson2015.npy",
@@ -933,7 +933,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "7c1da9a5b8127a134c4003ace1838230aa9f395d5ca693a46dc52c556b049b93"
+    "sha256": "cc6d3fefe86665675620768a4c28708f272a51f27b780914f4de377f7384a5e2"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -953,7 +953,7 @@
   },
   {
     "path": "web/api_key.js",
-    "sha256": "72895b1ee557152f68c1b3cc6d64d1d58ebb86d0fb8e7a1fb9f75ff31730c3b1"
+    "sha256": "85732283f914a90455297c0ab71f6e9f6a72d284c3ced94bd67f69f74612607e"
   },
   {
     "path": "web/api_linkage.js",

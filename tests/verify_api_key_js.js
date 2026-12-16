@@ -1,18 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-globalThis.crypto ??= require('node:crypto').webcrypto;
-const { path, publicKey } = JSON.parse(fs.readFileSync(0, 'utf8'));
+// 前端不得依赖安全上下文：删除全局 Web Crypto 后仍应正常工作。
+delete globalThis.crypto;
 const source = fs.readFileSync('web/api_key.js', 'utf8').replace(/^import .*;$/gm, '');
 let extension;
-let fetched = 0;
-const api = {
-  async fetchApi(url) {
-    assert.equal(url, path);
-    fetched++;
-    return { ok: true, text: async () => publicKey };
-  }
-};
-new Function('app', 'api', source)({ registerExtension: (ext) => { extension = ext; } }, api);
+new Function('app', source)({ registerExtension: (ext) => { extension = ext; } });
 const create = (comfyClass = 'MediaToolkit_GenerateImageByAPI') => {
   const key = {
     name: 'api_key', label: 'API Key', options: {}, state: '',
@@ -24,6 +16,7 @@ const create = (comfyClass = 'MediaToolkit_GenerateImageByAPI') => {
   extension.nodeCreated({ comfyClass, widgets: [key, base] });
   return { key, base };
 };
+const mask = (raw) => raw.length <= 16 ? '•'.repeat(raw.length) : raw.slice(0, 6) + '•'.repeat(raw.length - 12) + raw.slice(-6);
 
 // 模拟光标停在旧圆点中间的粘贴。经典画布点开才创建输入框，Vue 直接编辑。
 function paste(key, mode, text) {
@@ -59,66 +52,83 @@ function paste(key, mode, text) {
   return input;
 }
 
-async function verify() {
+function verify() {
   assert.equal(create('OtherNode').key.serializeValue, undefined);
   const { key, base } = create();
-  assert.equal(await key.serializeValue(), '');
+  assert.equal(key.serializeValue(), '');
   key.value = 'test-secret';
-  assert.equal(key.value, '••••••••');
-  assert.equal(fetched, 0);
-  assert.equal(key.state, '••••••••');
-  const [token, simultaneous] = await Promise.all([key.serializeValue(), key.serializeValue()]);
-  assert.equal(token, simultaneous);
-  assert.equal(await key.serializeValue(), token);
-  assert.equal(fetched, 1);
+  assert.equal(key.value, mask('test-secret'));
+  assert.equal(key.state, mask('test-secret'));
+  assert.equal(key.serializeValue(), 'test-secret');
+  assert.equal(key.label, 'API Key');
   assert.ok(!JSON.stringify(key).includes('test-secret'));
+
+  const longKey = 'sk-' + 'a'.repeat(30) + '-tail6';
+  key.value = longKey;
+  assert.equal(key.value, mask(longKey));
+  assert.ok(key.value.includes('•') && !key.value.includes(longKey));
+  assert.equal(key.serializeValue(), longKey);
+  const maskedWorkflow = key.value;
+
+  // 工作流重载后只剩遮罩：原样交给宿主按节点 ID 恢复。
   const restored = create().key;
-  restored.value = key.value;
-  assert.equal(await restored.serializeValue(), '••••••••');
+  restored.value = maskedWorkflow;
+  assert.equal(restored.value, maskedWorkflow);
+  assert.equal(restored.serializeValue(), maskedWorkflow);
+
   const pasted = [];
   for (const mode of ['canvas', 'vue']) {
     const field = create().key;
-    field.value = key.value;
+    field.value = maskedWorkflow;
     for (const suffix of ['restored', 'replacement']) {
       const raw = 'test-' + mode + '-' + suffix;
       const editor = paste(field, mode, raw);
-      const encrypted = await field.serializeValue();
-      assert.match(encrypted, /^mtk-rsa1:/);
       assert.equal(editor.type, 'password');
       assert.equal(field.label, 'API Key');
-      assert.equal(field.state, '••••••••');
-      assert.equal(await field.serializeValue(), encrypted);
+      assert.equal(field.value, mask(raw));
+      assert.equal(field.state, mask(raw));
+      assert.equal(field.serializeValue(), raw);
+      assert.equal(field.serializeValue(), raw);
       assert.ok(!JSON.stringify(field).includes(raw));
       paste(field, mode, raw);
-      assert.equal(await field.serializeValue(), encrypted);
-      pasted.push(encrypted);
+      assert.equal(field.serializeValue(), raw);
+      pasted.push(raw);
     }
     paste(field, mode, '••••••••');
-    assert.match(field.label, /重新填写/);
-    assert.equal(await field.serializeValue(), '••••••••');
+    assert.equal(field.serializeValue(), '••••••••');
     field.value = '';
-    assert.equal(await field.serializeValue(), '');
+    assert.equal(field.value, '');
+    assert.equal(field.serializeValue(), '');
   }
-  assert.match(restored.label, /重新填写/);
-  assert.equal(await restored.serializeValue(), '••••••••');
+
+  // 切换服务地址不触发本地加密或报错；遮罩交由宿主判断地址是否匹配。
   base.value = 'https://relay.example';
-  assert.equal(await key.serializeValue(), token);
-  paste(key, 'vue', 'test-secret');
-  const rebound = await key.serializeValue();
-  assert.notEqual(rebound, token);
+  assert.equal(key.serializeValue(), longKey);
+  paste(key, 'vue', '••••••••');
+  assert.equal(key.serializeValue(), '••••••••');
   key.value = '';
-  assert.equal(await key.serializeValue(), '');
-  key.value = 'test-secret';
-  assert.notEqual(await key.serializeValue(), rebound);
-  key.value = 'x'.repeat(319);
-  await assert.rejects(key.serializeValue(), /318/);
-  key.value = 'partial••••';
-  assert.equal(await key.serializeValue(), '••••••••');
-  key.value = 'fresh-key';
-  const pending = key.serializeValue();
-  key.value = '';
-  await assert.rejects(pending, /重新排队/);
-  assert.equal(await key.serializeValue(), '');
-  process.stdout.write(JSON.stringify({ token, pasted, rebound }));
+  assert.equal(key.serializeValue(), '');
+
+  // 宿主回写显示值不算编辑，不能丢弃内存中的完整密钥。
+  const retained = create().key;
+  retained.value = 'raw-secret-key-value-123456';
+  const display = retained.value;
+  retained.value = display;
+  assert.equal(retained.serializeValue(), 'raw-secret-key-value-123456');
+
+  // 旧工作流中的明文在加载时遮罩显示，但序列化仍提交原文并更新本机记录。
+  const legacy = create().key;
+  legacy.value = 'legacy-plain-key-1234567890';
+  assert.ok(legacy.value.includes('•') && legacy.value !== 'legacy-plain-key-1234567890');
+  assert.equal(legacy.serializeValue(), 'legacy-plain-key-1234567890');
+
+  // 不再限制 318 字节，也不调用网络或公钥接口。
+  key.value = 'x'.repeat(400);
+  assert.equal(key.serializeValue(), 'x'.repeat(400));
+
+  process.stdout.write(JSON.stringify({
+    maskedWorkflow, secret: longKey, mask: mask('test-secret'),
+    pastedCount: pasted.length, pastedMasks: pasted.map(mask),
+  }));
 }
-verify().catch((error) => { console.error(error); process.exitCode = 1; });
+verify();

@@ -7,7 +7,7 @@
 ## 安装
 
 1. 将本目录放入 ComfyUI 的 `custom_nodes/ComfyUI-MediaToolkit`。
-2. 用宿主 Python 安装核心依赖：`pip install -r requirements.txt`（NumPy、OpenCV、Pillow、cryptography；torch 与 ComfyUI SDK 由宿主提供，不重装）。
+2. 用宿主 Python 安装核心依赖：`pip install -r requirements.txt`（NumPy、OpenCV、Pillow；torch 与 ComfyUI SDK 由宿主提供，不重装）。
 3. 可选功能按需安装（见 `pyproject.toml` `[project.optional-dependencies]`）：
    - `color`（colour-science）：色卡校正求解路径；有/无此库的路径并非透明等价，见[验证报告](docs/验证报告.md)。
    - `model`（safetensors）：BiRefNet 抠图；仅有权重不能推理，须先读[模型安装说明](docs/BiRefNet模型安装.md)取得配套架构。

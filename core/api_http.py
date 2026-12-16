@@ -17,7 +17,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Callable
 
-from .api_credentials import decode_api_key
+from .api_credentials import forget_key, resolve_submitted_key
 
 logger = logging.getLogger(__name__)
 
@@ -190,17 +190,20 @@ def _check_public_host(host, label):
         _reject(f"{label}地址不允许指向内网或本机")
 
 
-def resolve_api_key(api_key, protocol, base_url):
+def resolve_api_key(api_key, protocol, base_url, node_id=None):
     """IMG-06：直填优先；仅 Gemini 协议 + 精确默认地址（不带版本段）+ 空 Key 时回退 APIYI_API_KEY。"""
     filled = api_key.strip() if isinstance(api_key, str) else ""
+    normalized_base = base_url.strip().rstrip("/")
     if filled:
-        key = decode_api_key(filled, base_url.strip().rstrip("/"))
-    elif protocol == "v1beta/models" and base_url.strip().rstrip("/") == DEFAULT_BASE_URL:
-        key = os.environ.get(ENV_API_KEY, "").strip()
-        if not key:
-            _reject(f"API Key 未提供：请直填 API Key，或设置环境变量 {ENV_API_KEY}（仅默认 API易地址可用）")
+        key = resolve_submitted_key(filled, normalized_base, node_id)
     else:
-        _reject("API Key 未提供：请直填 API Key（自定义服务地址不继承环境密钥）")
+        forget_key(node_id)
+        if protocol == "v1beta/models" and normalized_base == DEFAULT_BASE_URL:
+            key = os.environ.get(ENV_API_KEY, "").strip()
+            if not key:
+                _reject(f"API Key 未提供：请直填 API Key，或设置环境变量 {ENV_API_KEY}（仅默认 API易地址可用）")
+        else:
+            _reject("API Key 未提供：请直填 API Key（自定义服务地址不继承环境密钥）")
     if not key or not key.isascii() or not key.isprintable():
         _reject("API Key 含无效字符，请重新填写")
     return key

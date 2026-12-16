@@ -67,7 +67,7 @@ def three_references():
             "image_10": [tensor_from_color(BLUE, (6, 8))]}
 
 
-def run_node(transport, **overrides):
+def run_node(transport, hidden_node_id=None, **overrides):
     """经 SDK 归一化入口执行：只保留当前分支的子字段（宿主不会提交非活动分支控件）。"""
     protocol = overrides.get("api_format", ["v1beta/models"])[0]
     values = {
@@ -89,7 +89,7 @@ def run_node(transport, **overrides):
     node.VALIDATE_CLASS()
     _, _, data = _io.get_finalized_class_inputs(node.INPUT_TYPES(), live)
     inputs = _io.build_nested_inputs(values, data, input_is_list=node.INPUT_IS_LIST)
-    data["hidden_inputs"] = {}
+    data["hidden_inputs"] = {} if hidden_node_id is None else {_io.Hidden.unique_id: hidden_node_id}
     clone = node.PREPARE_CLASS_CLONE(data)
     clone._transport = classmethod(lambda cls: transport)
     return make_locked_method_func(node, node.FUNCTION, clone)(**inputs)
