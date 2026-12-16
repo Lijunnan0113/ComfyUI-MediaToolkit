@@ -1008,6 +1008,26 @@
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
   },
   {
+    "path": "openspec/changes/improve-api-image-reliability/acceptance.md",
+    "sha256": "f79158e3d380c5055fd4d560b2cca1394daa3f4a7449a72d4bee411a8ef44312"
+  },
+  {
+    "path": "openspec/changes/improve-api-image-reliability/design.md",
+    "sha256": "13448ef65a22acba326c4d74deedcde03e7c4ac8e8622a12e0f82eb56c48d91d"
+  },
+  {
+    "path": "openspec/changes/improve-api-image-reliability/proposal.md",
+    "sha256": "ac6fbf2acddf2adcc253fa5d15ce2fe605420255bb2bad7b41777dcc8b549786"
+  },
+  {
+    "path": "openspec/changes/improve-api-image-reliability/specs/api-image-generation/spec.md",
+    "sha256": "cb9f28254706c1ab44528dfb0f5e96e35cb3edc15e2d34ea37e6a8175bb0a865"
+  },
+  {
+    "path": "openspec/changes/improve-api-image-reliability/tasks.md",
+    "sha256": "edd6a37605cde5e18c9ce7b4a8b0d874933e26aa62b777340490e76302e65d43"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
