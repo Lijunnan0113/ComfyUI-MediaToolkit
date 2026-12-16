@@ -150,6 +150,11 @@
 - **THEN** 非 Gemini 分支不显示搜索控件，不发送搜索字段，不报告搜索费用。Chat 不显示或使用分辨率。忽略非活动分支的残留值，不让这些值覆盖当前选项
 - **AND** Gemini 仅在显式开启时提交搜索。Images 通用不发送 GPT 质量或审核字段。RunningHub 只读本分支画质
 
+#### Scenario: Dynamic child replacement
+
+- **WHEN** 切到 Images 后宿主同步替换请求格式控件，或重载后子控件对象变化
+- **THEN** 无需依赖宿主提供 onWidgetAdded。当前控件能切换通用和 GPT 比例，非法旧比例在画布有可见提示，重选合法值时提示立即消失。非活动顶层控件的残留值不参与业务校验
+
 ### Requirement: IMG-09 Endpoint and reference preflight
 
 节点 SHALL 在上传或生成之前完成连接配置、当前分支输入和整组图片的校验。地址标准化不得扩大凭据适用范围。参考图校验 SHALL 保留既有量化与数值行为，不新增规格未登记的限制。
@@ -169,7 +174,12 @@
 #### Scenario: Unchanged quantization and limits
 
 - **WHEN** 参考图像素为 0.5（或任意 [0,1] 内值）送入编码
-- **THEN** 量化沿用基线行为：裁剪到 [0,1] 后乘 255 并截断为 uint8（0.5 得 127），不改为四舍五入。除既有 Gem组预算与参考图张数上限外，不新增单图像素数上限
+- **THEN** 量化沿用基线行为：裁剪到 [0,1] 后乘 255 并截断为 uint8（0.5 得 127），不改为四舍五入。除既有 Gemini 组预算与参考图张数上限外，不新增单图像素数上限
+
+#### Scenario: Nested empty list
+
+- **WHEN** 同一参考图端口的有效帧与嵌套空列表混合
+- **THEN** 明确指出端口和空项，上传与生成均为零。超过数量上限时在编码前拒绝
 
 ### Requirement: IMG-10 Shared preparation before submission
 
@@ -207,6 +217,11 @@
 - **THEN** 普通单项失败不取消其他编号，任何编号至多尝试一次创建。RunningHub 仅查询原 taskId，等待和查询都受剩余 600 秒轮询预算约束，预算耗尽后不再发请求
 - **AND** 明确终态立即停止查询。状态未知时不得宣称任务未创建或建议自动重建
 
+#### Scenario: Stopped transport and late results
+
+- **WHEN** 上一次检查通过后、进入传输前停止，或响应于中断后返回
+- **THEN** 停止后拒绝尚未准入的调用，不登记已发。迟到的结果不再进入生成响应解析、图片解码或进度更新
+
 ### Requirement: IMG-12 Observable request accounting
 
 系统 SHALL 按实际进入生成传输调用的原始编号计数，分别记录准备失败、已提交但结果未知、成功与失败。已发表示本地发起的生成尝试，不代表远端已接收或已扣费。已发 SHALL 由传输边界的结构化记录（编号、阶段）计算，不得由错误文本反推。
@@ -227,6 +242,11 @@
 - **WHEN** 节点在宿主执行上下文中运行，且固定 SDK 的进度注册表可用
 - **THEN** 每个生成编号完成（成功或失败）时经 `comfy_execution.progress.get_progress_state()` 更新一次进度，节点 ID 为当前执行上下文的节点；中断传播后不再更新。进度实现不可用时不影响生成结果
 
+#### Scenario: Ordered progress and mixed failures
+
+- **WHEN** 多个线程接近同时结束，或部分编号在构造阶段失败
+- **THEN** 在当前执行上下文按 1 至 N 单调更新进度。已发统计与费用提示只根据真正进入创建传输的编号计算
+
 ### Requirement: IMG-13 Gemini final image selection
 
 解析器 SHALL 在首个候选中先排除思考段，按原顺序确定最后一个非思考图片段，然后仅解码该终稿。支持 inlineData 与 inline_data。
@@ -236,6 +256,11 @@
 - **WHEN** 损坏草稿后有有效终稿，或有效草稿后有明确声明为图像但 data 缺失、为空、Base64 非法或内容不可解码的终稿
 - **THEN** 前者返回有效终稿，后者该项失败。不得回退到草稿。保留非思考正文顺序，不让尾随文本或思考图覆盖终稿
 - **AND** 无有效图片时 HTTP 200 也不能算成功。只返回文本时不给占位图
+
+#### Scenario: Empty final object
+
+- **WHEN** 有效图片段后出现空的 inlineData 或 inline_data 对象
+- **THEN** 拒绝该项，不能将前一张草稿作为终稿
 
 ### Requirement: IMG-14 Chat and Images response separation
 
@@ -252,6 +277,11 @@ Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdo
 - **WHEN** 图片来自内联数据或结果地址
 - **THEN** 下载前应用既有地址与重定向限制，下载不带服务鉴权。下载字节上限与解码像素上限分别验收：像素上限在头部尺寸读取后立即判定，超限时不得执行格式转换或分配像素。损坏的首选图片报错，不因解码失败而补发生成或抓取其他普通链接
 
+#### Scenario: Inline image and same-line text
+
+- **WHEN** Chat 文本包含 Markdown 包裹的图片 data URI 或其后以空格分隔的英文正文
+- **THEN** 移除完整图片标记并保留正文。损坏载荷不回退，首选图片按原始顺序处理
+
 ### Requirement: IMG-15 Safe diagnostics and credential continuity
 
 节点 SHALL 仅用本地定义的阶段、编号、受控状态及安全提示构造运行诊断。只有协议层与传输层明确构造的受控错误文本可进入状态；通用异常（包括 `ValueError`、`RuntimeError` 子类、URL 解析器与第三方库异常）的原文一律不拼接。既有 IMG-06 凭据保护不得因参数联动、地址标准化或并发改动而降级。
@@ -265,3 +295,8 @@ Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdo
 
 - **WHEN** 重复排队、切换服务地址、清空密钥、重载仅有遮罩的工作流或使用外部 API 客户端
 - **THEN** 沿用 IMG-06 的加密、密文复用、地址绑定与环境变量优先级。不得将过期密文、遮罩或错误地址自动改作明文或环境密钥。相同配置重复排队不因新密文而强制计费
+
+#### Scenario: Invalid server and local values
+
+- **WHEN** 无效地址、非对象响应、构造、图片编码或第三方解析产生异常
+- **THEN** 按阶段返回可操作的本地提示。不得回显通用异常内容、未校验的响应头或原始地址。准备失败明确已发 0，不宣称计费

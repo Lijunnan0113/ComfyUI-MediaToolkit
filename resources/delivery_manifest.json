@@ -832,15 +832,15 @@
     "sha256": "fc4a96c800fbcd3891e8f866c45bb4f68d28ba114a71707170e35146e36fd3f8"
   },
   {
-    "path": "openspec/changes/fix-api-image-runtime-boundaries/proposal.md",
+    "path": "openspec/changes/archive/2026-12-15-fix-api-image-runtime-boundaries/proposal.md",
     "sha256": "1a3f8187e0849b8836fb041fbec92cf54e1906d7c3d73d43a7515d262f530024"
   },
   {
-    "path": "openspec/changes/fix-api-image-runtime-boundaries/specs/api-image-generation/spec.md",
+    "path": "openspec/changes/archive/2026-12-15-fix-api-image-runtime-boundaries/specs/api-image-generation/spec.md",
     "sha256": "45157cc9d88cce23cd44e5aa549484abb09dddd08c98228a961ccf6bf59eb165"
   },
   {
-    "path": "openspec/changes/fix-api-image-runtime-boundaries/tasks.md",
+    "path": "openspec/changes/archive/2026-12-15-fix-api-image-runtime-boundaries/tasks.md",
     "sha256": "837d5a3559d338e77088ff955da32525c6b38d7b6bdcae6e1acfdef615d6cea7"
   },
   {
@@ -849,7 +849,7 @@
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "a88b1ac278e004a215b770a09ef20ca3d501cd6d9ab2315facca3dde81ae16b9"
+    "sha256": "b4044534537d791e7ddcd9ee5068efd6edfa8b665bb70681bd4a382bb23efc84"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
