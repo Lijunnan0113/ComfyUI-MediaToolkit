@@ -116,7 +116,7 @@ function verify() {
   retained.value = display;
   assert.equal(retained.serializeValue(), 'raw-secret-key-value-123456');
 
-  // 旧工作流中的明文在加载时遮罩显示，但序列化仍提交原文并更新本机记录。
+  // 旧工作流中的明文在加载时遮罩显示，但序列化仍提交原文并更新进程内存记录。
   const legacy = create().key;
   legacy.value = 'legacy-plain-key-1234567890';
   assert.ok(legacy.value.includes('•') && legacy.value !== 'legacy-plain-key-1234567890');

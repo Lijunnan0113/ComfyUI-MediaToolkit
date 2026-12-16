@@ -74,7 +74,7 @@ app.registerExtension({
                 writeDisplay("");
                 return;
             }
-            // 遮罩不是可用密钥：交给宿主按节点 ID 从本机记录恢复，或提示重填。
+            // 遮罩不是可用密钥：交给宿主按节点 ID 从进程内存记录恢复，或提示重填。
             secret = value;
             writeDisplay(isMasked(value) ? value : maskKey(value));
         }

@@ -17,3 +17,12 @@ def prohibit_outgoing_network(monkeypatch):
 
     # urllib uses this boundary; Windows asyncio creates its internal socket pair directly.
     monkeypatch.setattr(socket, "create_connection", refuse_connection)
+
+
+@pytest.fixture(autouse=True)
+def reset_saved_api_keys():
+    from mediatoolkit.core import api_credentials
+
+    api_credentials._saved_keys.clear()
+    yield
+    api_credentials._saved_keys.clear()
