@@ -6,21 +6,21 @@
 
 ### A01–A03 凭据与控件生命周期
 
-- `web/api_key.js` 的 `serializeValue` 返回内存中的明文。后端 `core/api_credentials.py::resolve_submitted_key` 只在遮罩恢复路径核对地址。仅测试重载遮罩不足以验证同一画布改地址的行为。
+- 基线中 `web/api_key.js` 的 `serializeValue` 返回内存中的明文。后端 `core/api_credentials.py::resolve_submitted_key` 只在遮罩恢复路径核对地址。仅测试重载遮罩不足以验证同一画布改地址的行为。
 - 区分空值、用户新填、已绑定、切换后待重填、重载遮罩。填入时记住当前地址，变更时立即失效，排队时再核对一次。比较口径与 `core/api_http.py::resolve_api_key` 的去首尾空白及末尾斜杠一致。主机、端口或路径前缀改变均视为不同地址，不能只比较域名。初始化或恢复控件不应误判为用户切换。
 - 切换后清除旧明文、显示值与输入元素残留。待重填和用户主动清空要分开，避免空字符串触发环境密钥回退或删除另一地址的本机记录。后端在实际目标确定后、保存密钥和网络调用之前检查可用的绑定信息。无法确定连线目标时禁止静默复用已有直填值。单独验证显式提供的新地址和新密钥配对。不能假设后端能从两段任意明文推断编辑历史。
 - 不增加明文工作流字段。保留外部 API 明文直传、默认地址环境变量和节点本机记录的既有约定。现有 `mask_matches` 对全圆点旧遮罩存在兼容分支，与 IMG-06 长度描述有差异。记录差异及既有测试，禁止借本次修复静默扩大恢复范围或破坏旧工作流。
-- `nodeCreated` 目前延迟 100 ms 初始化，随后注册全局 input/paste 和 500 ms 轮询。将清理接到已核实的宿主删除路径，保持原回调的上下文、参数和返回值。覆盖延迟期间删除、控件重建、重复清理和撤销删除后的重新绑定。优先使用生命周期事件，若需兜底观察，限制在活动节点存续期间。测试必须触发真实挂接的钩子，不能只手调私有清理方法。
+- `nodeCreated` 在基线延迟 100 ms 初始化，随后注册全局 input/paste 和 500 ms 轮询。将清理接到已核实的宿主删除路径，保持原回调的上下文、参数和返回值。覆盖延迟期间删除、控件重建、重复清理和撤销删除后的重新绑定。优先使用生命周期事件，若需兜底观察，限制在活动节点存续期间。测试必须触发真实挂接的钩子，不能只手调私有清理方法。
 
 ### A04 下载完整性
 
-`core/api_http.py::_receive` 对 POST 用无参数读取，对下载用带上限读取。后者遇到 EOF 可能返回短数据而不抛异常。以真实 Python HTTP 响应对象和内存报文复现，不能只让 mock 主动抛出异常。
+基线中 `core/api_http.py::_receive` 对 POST 用无参数读取，对下载用带上限读取。后者遇到 EOF 可能返回短数据而不抛异常。以真实 Python HTTP 响应对象和内存报文复现，不能只让 mock 主动抛出异常。
 
 保持下载上限与不跟随重定向、不发送鉴权头的契约。在读取前记录可信的预期正文长度，读取时限制总量，校验正常结束后再进入格式与像素解码。区分长度不符、分块中断、超出上限、完整但无法解码。无有效长度时不猜总量。受控错误和 `HttpTrace` 使用同一组字节计数，避免成功日志和失败状态相互冲突。
 
 ### A05–A06 查询与失败归因
 
-`core/api_protocols.py::runninghub_poll` 目前遇到任意非 200 都继续轮询。按请求阶段分类，保留状态码及最后一次受控失败原因。查询明确返回 401/403 时结束该编号并提示鉴权或权限问题，不把它改写成普通超时。瞬时网络异常、429、5xx、解析失败沿用剩余查询预算，遵守取消检查。保留明确 FAILED 和未知终态的区别。
+`core/api_protocols.py::runninghub_poll` 在基线遇到任意非 200 都继续轮询。按请求阶段分类，保留状态码及最后一次受控失败原因。查询明确返回 401/403 时结束该编号并提示鉴权或权限问题，不把它改写成普通超时。瞬时网络异常、429、5xx、解析失败沿用剩余查询预算，遵守取消检查。保留明确 FAILED 和未知终态的区别。
 
 本地记录区分准备、创建、响应解析、查询和下载。沿用 `BatchControl.sent_slots` 作为已发依据。获取了任务 ID 只说明已创建，无法据此判断是否计费。禁止从错误文案反推发送阶段，禁止为获得更完整的日志输出原始异常、响应体、签名链接或密钥。
 
@@ -39,13 +39,13 @@
 
 ### A08–A10 取消、超时与参数语义
 
-- `test_api_generation_concurrency.py::test_cancel_during_generation_stops_local_wait` 允许普通 RuntimeError 且期望全部提交。区分传输层 InterruptedError 与真实宿主的一次性 BaseException 中断，分别核对停止信号、进度及提交次数。不能只凭异常名称认定用户取消。
+- 原 `test_api_generation_concurrency.py::test_cancel_during_generation_stops_local_wait` 允许普通 RuntimeError 且期望全部提交。区分传输层 InterruptedError 与真实宿主的一次性 BaseException 中断，分别核对停止信号、进度及提交次数。不能只凭异常名称认定用户取消。
 - `timeout_seconds` 传入生成调用。当前上传 60 秒、查询单次最多 30 秒且受剩余预算约束、轮询总预算 600 秒、下载 120 秒。网络阻塞超时不等于从排队到下载完成的墙钟截止时间。阶段计时和说明使用实际值，不凭 SSL 异常推断超时。
 - Gemini auto 省略比例；Images 通用省略比例；Chat 不追加比例约束；GPT Image 2 auto 发 size=auto，1K 和 4K 不改变该字段；RunningHub auto 沿用 1:1。按现有能力表和分支产生有效说明或提示，日志区分选择值和实际请求语义。帮助只维护在 Schema。不得擅自替服务商定义新的参数映射。
 
 ## B · 性能
 
-`prepare_batch_media` 已按位置复用 PNG，但 `execute_generation` 每项都再调用 `build_generation_request` 和 `post_json` 或 `post_multipart`。先测量实际构造次数，再将同批完全相同的内容提前准备。
+基线中 `prepare_batch_media` 已按位置复用 PNG，但 `execute_generation` 每项都再调用 `build_generation_request` 和 `post_json` 或 `post_multipart`。先测量实际构造次数，再将同批完全相同的内容提前准备。
 
 1. 校验、收集、量化和按协议准备素材。RunningHub 仍先完成各位置上传。无参考图时跳过素材处理。
 2. 将同批共用的最终请求体编码为不可变字节，配套保存内容类型和目标端点。multipart 的 boundary 与正文成对复用。鉴权、可变 headers、Request、响应、流、计时与异常状态按调用独立创建。查询含不同 taskId，不允许复用创建正文。
@@ -59,8 +59,8 @@
 | 模块 | 目标职责 |
 |---|---|
 | `nodes/image/generate_image_by_api.py` | V3 Schema、宿主参数解包、校验入口、进度适配与 NodeOutput |
-| `core/api_media.py`（拟拆出） | 参考图展开、张量校验、RGB 量化、PNG 编码及结果解码 |
-| `core/api_batch.py`（拟拆出） | 编号、并发名额、补位、中断、进度事件、结果排序和记账 |
+| `core/api_media.py` | 参考图展开、张量校验、RGB 量化、PNG 编码及结果解码 |
+| `core/api_batch.py` | 编号、并发名额、补位、中断、进度事件、结果排序和记账 |
 | `core/api_protocols.py` | 协议能力、请求映射、响应解析、RunningHub 上传与查询编排 |
 | `core/api_http.py` | 构造独立传输、读取完整性、地址与重定向策略、传输异常转译 |
 | `core/api_credentials.py`、`core/api_diagnostics.py` | 分别维护密钥记录及安全诊断，避免协议层读取私有日志状态 |

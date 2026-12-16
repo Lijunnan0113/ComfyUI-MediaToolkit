@@ -365,7 +365,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "ea6c07db3faa38b9bc983c8e5eb02a4afdc0246dcc8ae8500a8d32f10d4a7b95"
+    "sha256": "9edd6f5e50c70e48950ad0ff1ac02b702c750717921a743c1c2042d3c167d81c"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -1016,24 +1016,24 @@
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
   },
   {
-    "path": "openspec/changes/improve-api-image-reliability/acceptance.md",
-    "sha256": "2bba81771fbc530774d1f5f97a72a423416634c3f97e1bf9fb3f75ef38d5f7a3"
+    "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/acceptance.md",
+    "sha256": "de49a25c4a943ff17160c5b9f15bd47926608a1b0ac067c8fdd44f5c5909af4a"
   },
   {
-    "path": "openspec/changes/improve-api-image-reliability/design.md",
-    "sha256": "28e0f27c3296f4f3a7a637a9c078bbd18d33a83dc8eb50481a32e3f084aba7ae"
+    "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/design.md",
+    "sha256": "02fead1e0f358f1f3206e2aa2a45b67c09b443c57112e47823a34b8174422baa"
   },
   {
-    "path": "openspec/changes/improve-api-image-reliability/proposal.md",
-    "sha256": "6854c147a8a38fdfb135f7139ef4e845db41effd765b12625c57defc31327878"
+    "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/proposal.md",
+    "sha256": "7bd4c8a94cb2c4aa6a4b746fd309f2029a6bef8d2e7f40da7251c8f9551ab66e"
   },
   {
-    "path": "openspec/changes/improve-api-image-reliability/specs/api-image-generation/spec.md",
+    "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/specs/api-image-generation/spec.md",
     "sha256": "2a5afdc4dbd239e50e20f41f5368f5b8da14b4386b05df3b1b8e102c529c0ce3"
   },
   {
-    "path": "openspec/changes/improve-api-image-reliability/tasks.md",
-    "sha256": "5bc9fe582d4d803f1f8f0511974c0ae1f08810c16912a375016916b385301c8d"
+    "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/tasks.md",
+    "sha256": "776ab4e4e00520ad2e9adbf2a259d992e4a0fabd771dd682fec60064bbbffd63"
   },
   {
     "path": "openspec/project.md",

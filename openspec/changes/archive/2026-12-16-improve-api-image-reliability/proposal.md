@@ -1,12 +1,10 @@
-# API 图像生成节点三阶段改进 · 实施交接
+# API 图像生成节点三阶段改进 · 归档
 
-**状态见[任务清单](tasks.md)。** 变更 ID 为 `improve-api-image-reliability`。审查基线为 `main@2a5158b`，节点 ID 为 `MediaToolkit_GenerateImageByAPI`。规格起点 6d0b4ce，DEC-01 修订 ac3b83d。
+**已于 2026-12-16 完成离线验收并归档。** 变更 ID 为 `improve-api-image-reliability`。审查基线为 `main@2a5158b`，节点 ID 为 `MediaToolkit_GenerateImageByAPI`。规格起点 6d0b4ce，DEC-01 修订 ac3b83d。
 
-## 新对话从这里开始
+## 实施记录
 
-1. 先读仓库 `AGENTS.md`、[重构方案](../../../docs/重构方案.md) 的验收分工及 §5、[项目约定](../../project.md)。用 `git status -sb` 和 `git log -5 --oneline` 核对起点。HEAD 预计包含本提案提交，若代码有后续变动先核对差异，不回退用户工作。
-2. 对照[现行规格](../../specs/api-image-generation/spec.md)和[拟增规格](specs/api-image-generation/spec.md)，从[任务清单](tasks.md)第一个未完成项开始。按[验收矩阵](acceptance.md)重现，再按[设计](design.md)实施。阶段顺序为可靠性 → 性能 → 结构。每一阶段独立验证、提交和记录尚未验证的行为。
-3. 若本轮只能完成一部分，留下当前提交、实际测试结果、未完成用例及下一项。未决定的策略按下方边界处理，其余任务可继续。不要依据聊天中的历史行号直接改代码，使用函数名定位。
+按[重构方案](../../../../docs/重构方案.md)与[项目约定](../../../project.md)分阶段执行。[增量](specs/api-image-generation/spec.md)中 5 项新增、4 项修订均已同步到[正式规格](../../../specs/api-image-generation/spec.md)。提交与验证结果见[任务清单](tasks.md)、[验收矩阵](acceptance.md)和[验证报告](../../../../docs/验证报告.md)。模块职责与策略取舍见[设计](design.md)。
 
 ## Why
 
@@ -22,8 +20,8 @@
 
 ## What Changes
 
-- A 先修复地址切换、销毁、下载、轮询和诊断。需要换请求策略时单独做出决定。
-- B 将相同生成请求的不可变内容移到一次批次准备中，控制并发内存。所有编号仍独立提交。
+- A 先修复地址切换、销毁、下载、轮询和诊断。创建拒绝采用已确认的 DEC-01。
+- B 将相同生成请求的不可变内容移到一次批次准备中，控制并发内存。已启动编号仍独立提交。
 - C 在行为被测试锁定后拆分媒体和调度代码，统一请求、结果与失败信息的表达。保持现有标准库传输和线程方案。
 
 ## 范围与决策
