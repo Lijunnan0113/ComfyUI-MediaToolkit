@@ -15,12 +15,28 @@ function isMasked(value) {
     return value.includes(MASK_CHARACTER);
 }
 
+function openKeyEditor(widget, commit, canvas, event) {
+    let pasted = false;
+    const dialog = canvas.prompt("API Key", widget.value, (value) => {
+        if (value != null && (pasted || value !== widget.value)) commit(value);
+    }, event, false);
+    const input = dialog?.querySelector("input.value");
+    if (!input) return;
+    input.type = "password";
+    input.autocomplete = "off";
+    input.addEventListener("paste", () => {
+        pasted = true;
+        input.select();
+    });
+}
+
 function bindKeyEditor(widget, commit) {
-    // Vue 画布直接编辑控件。整次粘贴替换旧值，不将剪贴板原文交给响应式表单。
+    // Vue 画布经原生事件绑定打开同一弹窗；只读避免逐字输入把旧遮罩拼进响应式表单。
     widget.options = {
         ...widget.options,
         type: "password",
         autocomplete: "off",
+        read_only: true,
         onPaste(event) {
             const text = event.clipboardData?.getData("text/plain");
             if (!text) return;
@@ -28,23 +44,13 @@ function bindKeyEditor(widget, commit) {
             commit(text);
             event.target.value = widget.value;
         },
+        onClick(event) {
+            openKeyEditor(widget, commit, app.canvas, event);
+        },
     };
 
     // 经典画布在点击时创建编辑框。沿用宿主确认和取消，避免把原文传给 onWidgetChanged。
-    widget.onClick = ({ canvas, e }) => {
-        let pasted = false;
-        const dialog = canvas.prompt("API Key", widget.value, (value) => {
-            if (value != null && (pasted || value !== widget.value)) commit(value);
-        }, e, false);
-        const input = dialog?.querySelector("input.value");
-        if (!input) return;
-        input.type = "password";
-        input.autocomplete = "off";
-        input.addEventListener("paste", () => {
-            pasted = true;
-            input.select();
-        });
-    };
+    widget.onClick = ({ canvas, e }) => openKeyEditor(widget, commit, canvas, e);
 }
 
 app.registerExtension({

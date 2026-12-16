@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "6b5976fc7e79a7dcf3af58898f3ec73ec99a28879db93f962f2dccae8664b2e0"
+    "sha256": "8cc663e262cbab401b4906dc7bb01487731b44c7c0ff4b16c6df389e2f410ced"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "7bcbfcb48429da1e2c9ec797eab499a53b8c790e8c4798a5118b1fd61ddae3ad"
+    "sha256": "8a223dae4fc0b435308df614e4da5e2414ed565527e9bef7150c1d2a8a7dc932"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -965,7 +965,7 @@
   },
   {
     "path": "web/api_key.js",
-    "sha256": "1e4625e3def8c2f857673546fe302ed4d7240b3b7da619964cee5461c829f7e9"
+    "sha256": "116eff54da8d2c0484efa71f1908d1e2be66336a60be92ee354de37a5e109b55"
   },
   {
     "path": "web/api_linkage.js",

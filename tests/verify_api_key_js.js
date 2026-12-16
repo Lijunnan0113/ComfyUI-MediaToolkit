@@ -4,7 +4,23 @@ const fs = require('node:fs');
 delete globalThis.crypto;
 const source = fs.readFileSync('web/api_key.js', 'utf8').replace(/^import .*;$/gm, '');
 let extension;
-new Function('app', source)({ registerExtension: (ext) => { extension = ext; } });
+const prompts = [];
+const app = {
+  registerExtension: (ext) => { extension = ext; },
+  canvas: {
+    prompt(title, value, callback, event, multiline) {
+      const input = {
+        value: String(value), type: 'text', autocomplete: '', start: 0, end: 0,
+        addEventListener(name, fn) { this.listeners[name] = fn; },
+        select() { this.start = 0; this.end = this.value.length; },
+        listeners: {},
+      };
+      prompts.push({ title, value, callback, event, multiline, input });
+      return { querySelector: (selector) => selector === 'input.value' ? input : null };
+    },
+  },
+};
+new Function('app', source)(app);
 const create = (comfyClass = 'MediaToolkit_GenerateImageByAPI') => {
   const key = {
     name: 'api_key', label: 'API Key', options: {}, state: '',
@@ -121,6 +137,30 @@ function verify() {
   legacy.value = 'legacy-plain-key-1234567890';
   assert.ok(legacy.value.includes('•') && legacy.value !== 'legacy-plain-key-1234567890');
   assert.equal(legacy.serializeValue(), 'legacy-plain-key-1234567890');
+
+  // Vue 画布点击打开同一弹窗；手动键入完整密钥后一次性提交，不能逐字拼进旧遮罩。
+  assert.equal(key.options.read_only, true);
+  const beforePrompt = prompts.length;
+  key.options.onClick({ clientX: 12, clientY: 34 });
+  assert.equal(prompts.length, beforePrompt + 1);
+  const dialog = prompts.at(-1);
+  assert.equal(dialog.title, 'API Key');
+  assert.equal(dialog.input.type, 'password');
+  assert.equal(dialog.input.autocomplete, 'off');
+  dialog.callback('typed-key-1234567890');
+  assert.equal(key.value, mask('typed-key-1234567890'));
+  assert.equal(key.serializeValue(), 'typed-key-1234567890');
+  // 弹窗直接粘贴完整密钥：paste 监听全选旧遮罩，再提交完整值。
+  key.options.onClick({ clientX: 12, clientY: 34 });
+  const pastedDialog = prompts.at(-1);
+  pastedDialog.input.value = pastedDialog.value;
+  pastedDialog.input.listeners.paste();
+  assert.equal(pastedDialog.input.start, 0);
+  assert.equal(pastedDialog.input.end, pastedDialog.value.length);
+  pastedDialog.input.value = 'pasted-key-0987654321';
+  pastedDialog.callback(pastedDialog.input.value);
+  assert.equal(key.serializeValue(), 'pasted-key-0987654321');
+  assert.equal(key.value, mask('pasted-key-0987654321'));
 
   // 不再限制 318 字节，也不调用网络或公钥接口。
   key.value = 'x'.repeat(400);
