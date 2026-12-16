@@ -964,12 +964,24 @@
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
   },
   {
+    "path": "openspec/changes/redesign-api-image-logs/proposal.md",
+    "sha256": "09fd6cd63521907db7cc6a0290ad379455d4aa473ab8edd28e190f0f4d19d0bb"
+  },
+  {
+    "path": "openspec/changes/redesign-api-image-logs/specs/api-image-generation/spec.md",
+    "sha256": "9fa5ac70473385a353ab8e89e41ca5d8fc3a1487a671c65a40ebaf2ee6c05198"
+  },
+  {
+    "path": "openspec/changes/redesign-api-image-logs/tasks.md",
+    "sha256": "3261e8c471f37a1e98fa9945dfdf2161da13b1b17f0bb5d67b6def253b0bb36e"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "1a04ebe1bbd30779e3802369dadc98c46d79f43abe88d60326b1e5d14546166b"
+    "sha256": "4b0c515412b0cf98f6e9bfe6056f6ce7a599480323cc953ba919439d4ebbfeed"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",

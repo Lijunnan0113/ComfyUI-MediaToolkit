@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、输出对齐与凭据隔离（IMG-01 至 IMG-07），以及参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-15）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
+定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、输出对齐与凭据隔离（IMG-01 至 IMG-07），以及参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-16）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
 
 ## Requirements
 
@@ -328,3 +328,19 @@ Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdo
 
 - **WHEN** 无效地址、非对象响应、构造、图片编码或第三方解析产生异常
 - **THEN** 按阶段返回可操作的本地提示。不得回显通用异常内容、未校验的响应头或原始地址。准备失败明确已发 0，不宣称计费
+
+### Requirement: IMG-16 Correlated generation logs
+
+节点 SHALL 用标准 logging 在本地关联一次执行及其原始编号，按实际完成事件及时报告单项结果。计时使用单调时钟，仅记录可验证的传输事实。日志 SHALL NOT 改变 IMG-04、05、11、12、15 的调用、输出、取消及脱敏规则。
+
+#### Scenario: Concurrent completion and repeated batches
+
+- **WHEN** 同一节点连续生成，前一批的 3 先失败，1、2 随后成功
+- **THEN** 各批使用独立短编号。开头给出节点、时间、服务主机、协议、模型、有效画面设置、参考图数、目标并发及超时。每项完成后立即打印原编号和耗时，成功含原图尺寸，失败按 WARNING 给出受控原因。正常 INFO 不逐张重复打印开始
+- **AND** 汇总含耗时、目标、已发、成功、失败和失败编号。按原编号交付成图。准备失败明确已发 0，中断不把迟到结果报为完成
+
+#### Scenario: Response truncated or absent
+
+- **WHEN** 生成 POST 在响应头前失败、收到 HTTP 200 后读取中断、完整返回却无法解析，或后续查询与下载失败
+- **THEN** 区分上述阶段，报告可观察的 HTTP 状态、等到响应头和读取响应体的耗时。IncompleteRead 仅按异常可证明的字节数报告已读与缺口，分块未知时不推算总长。不把传输失败定性为供应商故障或已扣费
+- **AND** 不重复生成，不将下载、查询的响应归到创建请求。日志不保留响应体、签名地址、密钥、提示词、任意异常原文或原始响应头。仅允许从指定响应头提取通过格式与敏感值检查的请求 ID，缺失或无效时省略，不影响成图
