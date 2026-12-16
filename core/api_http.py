@@ -226,6 +226,14 @@ def _parse_ip_literal(host):
         return None
 
 
+# 本机 TUN/代理 fake-ip 占位段：DNS 劫持返回的占位地址由本机代理按原域名转发，
+# 不属于局域网或本机服务；拒绝会使 Clash/Mihomo 等 fake-ip 环境全部请求失败。
+_LOCAL_PROXY_PLACEHOLDER_NETWORKS = (
+    ipaddress.ip_network("198.18.0.0/15"),  # RFC 2544 基准段（Clash/sing-box 等默认 fake-ip 池）
+    ipaddress.ip_network("fc00::/18"),  # Mihomo 默认 IPv6 fake-ip 段
+)
+
+
 def _is_global_address(addr):
     return bool(addr.is_global) and not (
         addr.is_private
@@ -235,6 +243,13 @@ def _is_global_address(addr):
         or addr.is_multicast
         or addr.is_unspecified
     )
+
+
+def _is_connectable_resolved_address(addr):
+    """解析结果是否允许连接：全局公网地址或本机代理 fake-ip 占位地址（字面 IP 不豁免）。"""
+    if _is_global_address(addr):
+        return True
+    return any(addr.version == network.version and addr in network for network in _LOCAL_PROXY_PLACEHOLDER_NETWORKS)
 
 
 def _check_public_host(host, label):
@@ -260,27 +275,35 @@ def _check_public_host(host, label):
 
 
 def _ensure_connection_destination(url):
-    """默认传输连接前复核：域名解析后的全部地址必须为全局公网地址。"""
-    parsed = _split_url(url, "请求地址")
-    host = parsed.hostname or ""
-    _check_public_host(host, "请求地址")
-    normalized = host.lower()
-    if _parse_ip_literal(normalized) is not None:
-        return
+    """默认传输连接前复核：域名解析后的全部地址须为全局公网或本机代理 fake-ip 占位地址。
+
+    受控拒绝文本以 TransportError 上抛，由传输层原样进入诊断。
+    """
     try:
-        infos = socket.getaddrinfo(normalized, parsed.port or 443, type=socket.SOCK_STREAM)
-    except OSError:
-        _reject("请求地址域名解析失败，已拒绝连接")
-    if not infos:
-        _reject("请求地址域名解析失败，已拒绝连接")
-    for info in infos:
-        address = str(info[4][0]).split("%", 1)[0]
+        parsed = _split_url(url, "请求地址")
+        host = parsed.hostname or ""
+        _check_public_host(host, "请求目标")
+        normalized = host.lower()
+        if _parse_ip_literal(normalized) is not None:
+            return
         try:
-            addr = ipaddress.ip_address(address)
-        except ValueError:
-            _reject("请求地址解析结果无效，已拒绝连接")
-        if not _is_global_address(addr):
-            _reject("请求地址解析到内网或本机，已拒绝连接")
+            infos = socket.getaddrinfo(normalized, parsed.port or 443, type=socket.SOCK_STREAM)
+        except OSError:
+            _reject("请求地址域名解析失败，已拒绝连接")
+        if not infos:
+            _reject("请求地址域名解析失败，已拒绝连接")
+        for info in infos:
+            address = str(info[4][0]).split("%", 1)[0]
+            try:
+                addr = ipaddress.ip_address(address)
+            except ValueError:
+                _reject("请求地址解析结果无效，已拒绝连接")
+            if not _is_connectable_resolved_address(addr):
+                _reject(
+                    "请求地址解析到内网或本机，已拒绝连接（如本机使用 TUN/fake-ip 代理，请改用默认 fake-ip 网段或系统代理）"
+                )
+    except ValueError as error:
+        raise TransportError(str(error)) from None
 
 
 def resolve_api_key(api_key, protocol, base_url, node_id=None):
@@ -340,6 +363,9 @@ def _post(transport, request, timeout, kind="generation"):
             # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
             return error.code, b""
         raise TransportError(f"{label}传输失败（HTTP {error.code}）{hint}") from None
+    except TransportError:
+        # 连接前校验等传输层自造的受控文本原样保留，不改写为异常类型名。
+        raise
     except OSError as error:
         # 超时与断线都不推断远端已撤销；异常链不保留原始异常文本。
         raise TransportError(f"{label}超时或断线（{type(error).__name__}）{hint}") from None
@@ -387,6 +413,9 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
     except urllib.error.HTTPError as error:
         # 重定向与 HTTP 错误均不回显 Location 或正文。
         raise TransportError(f"下载成图失败（HTTP {error.code}）；节点不跟随重定向，请核对服务商结果链接。") from None
+    except TransportError:
+        # 连接前校验等传输层自造的受控文本原样保留。
+        raise
     except Exception as error:
         # 读取响应的任意异常：只公开类型名（IMG-15）。
         raise TransportError(f"下载成图失败（{type(error).__name__}）") from None

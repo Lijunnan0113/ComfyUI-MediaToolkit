@@ -21,7 +21,7 @@
   },
   {
     "path": "core/api_http.py",
-    "sha256": "72c5ed45ffcc3c6687b9705b916210c95aa3fd75b3fda6d73569405203c4fc72"
+    "sha256": "d3b3d2e258e576be60663db5d44017883c322c5f73ab12104efcdf76d2dae8bd"
   },
   {
     "path": "core/api_protocols.py",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "7c0df9fc86e8abe4bdd716f628e4da9aac8ea447c2ae9053ecb6a11232bfa175"
+    "sha256": "bd4adbce46bbaecb10c8b54f45238c8d9ccc145fcb532e98d757d0cd2ed4ad92"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -792,6 +792,18 @@
     "sha256": "2f7fc5e4ced05be553b4ce0bf367d82e853121d8caf7f964345e865a9300f84c"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-dns-guard-fakeip/proposal.md",
+    "sha256": "301680b245efed2fe3d7094744bbba05345efd031886f1d71de1ffa887960c9a"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-dns-guard-fakeip/specs/api-image-generation/spec.md",
+    "sha256": "c4e5e9f09c6d513b0002a0fa4b662038a92c2b5d8a3884444ae7a22d575c5be8"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-dns-guard-fakeip/tasks.md",
+    "sha256": "ceb4d69d69d3e9d1e0af9f6e53a9ecf35e7abaa66ed5e5078bd6ad03fd296d70"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-15-fix-api-image-generation-pipeline/acceptance.md",
     "sha256": "4bb17a53b0aefee8415da5cd49a65ada45c1256ae059d4bf574d9d01fab3ed62"
   },
@@ -945,7 +957,7 @@
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "feb7ac007642226bc62a76ee109cfdb296329cad986937d0c4bf4125c0c87b99"
+    "sha256": "f00b590f495dd72d06a1b95fd460bcb785a109589d40f0fa3798d6547d222bad"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
