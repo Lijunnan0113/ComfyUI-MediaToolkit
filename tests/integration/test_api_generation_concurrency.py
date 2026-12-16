@@ -9,6 +9,7 @@ import json
 import logging
 import threading
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -379,25 +380,25 @@ def test_rate_limit_keeps_other_results():
     plan = [gemini_ok() for _ in range(16)]
     plan[5] = _FakeResponse(429, b"")  # 限流在真实层面是 HTTP 状态，不是传输异常
     transport = InstantTransport(plan)
-    output = run_node(transport, image_count=[16])
-    assert len(output.result[0]) == 15
-    assert len(transport.submitted) == 16  # 无第 17 个请求
+    output = run_node(transport, image_count=[16], max_concurrency=[1])
+    assert len(output.result[0]) == 5
+    assert len(transport.submitted) == 6 and "未提交 10" in output.result[2]
     assert "已触发限流" in output.result[2]
 
 
 # ── 取消（IMG-04 场景） ───────────────────────────────────────────────
 
 
-def test_cancel_during_generation_stops_local_wait():
+def test_opener_interrupted_error_is_an_ordinary_transport_failure():
     class CancellingTransport(InstantTransport):
         def opener(self, request, timeout=None):
             with self._lock:
                 self.submitted.append(request.full_url)
-            raise InterruptedError("宿主中断")
+            raise InterruptedError("transport")
 
     transport = CancellingTransport([gemini_ok() for _ in range(4)])
-    with pytest.raises((InterruptedError, RuntimeError)):
-        run_node(transport, image_count=[4])
+    with pytest.raises(RuntimeError, match="已发 4.*InterruptedError"):
+        run_node(transport, image_count=[4], max_concurrency=[1])
     assert len(transport.submitted) == 4  # 已发出 4 个，不再补发
 
 
@@ -435,3 +436,49 @@ def test_d1_ordinary_cache_no_fingerprint_or_not_idempotent():
     """D1 未决：不设 fingerprint_inputs / not_idempotent（普通缓存）。"""
     assert "fingerprint_inputs" not in GenerateImageByAPI.__dict__
     assert not GenerateImageByAPI.define_schema().not_idempotent
+
+
+def test_cancel_during_generation_stops_local_wait(monkeypatch, caplog):
+    import comfy_execution.progress as progress
+
+    class HostInterrupt(BaseException):
+        pass
+
+    transport = BarrierTransport([gemini_ok()] * 5)
+    interrupt = HostInterrupt()
+    raised, caught, updates, workers = [], [], [], []
+    original = transport.opener
+
+    def opener(*args, **kwargs):
+        workers.append(threading.current_thread())
+        return original(*args, **kwargs)
+
+    def check():
+        with transport._lock:
+            if len(transport.submitted) == 2 and not raised:
+                raised.append(True)
+                raise interrupt
+
+    def execute():
+        try:
+            run_node(transport, image_count=[5], max_concurrency=[2])
+        except BaseException as exc:
+            caught.append(exc)
+
+    registry = SimpleNamespace(update_progress=lambda **kwargs: updates.append(kwargs))
+    monkeypatch.setattr(progress, "get_progress_state", lambda: registry)
+    transport.opener = opener
+    transport.cancel_check = check
+    caplog.set_level(logging.INFO)
+    coordinator = threading.Thread(target=execute)
+    coordinator.start()
+    try:
+        coordinator.join(timeout=2)
+        assert not coordinator.is_alive() and caught == [interrupt]
+        assert len(transport.submitted) == 2 and not updates
+    finally:
+        transport.release()
+        for worker in workers:
+            worker.join(timeout=2)
+    assert len(transport.submitted) == 2 and not updates
+    assert "宿主中断" in caplog.text and "成功" not in caplog.text

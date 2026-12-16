@@ -40,7 +40,9 @@ function createLinkage(node, linkage) {
         // 保留控件原始值、类型、序列化方法与其余 options。后端独立校验 API 直传值。
         ratio.options = { ...ratio.options, values: [...branch.ratios] };
         if (!labels.has(ratio)) labels.set(ratio, ratio.label);
-        ratio.label = branch.ratios.includes(ratio.value) ? labels.get(ratio) : "画面比例（请重新选择）";
+        if (!branch.ratios.includes(ratio.value)) ratio.label = "画面比例（请重新选择）";
+        else if (ratio.value === "auto") ratio.label = `画面比例（${branch.auto_hint}）`;
+        else ratio.label = labels.get(ratio);
 
         for (const field of node.widgets) {
             const key = field.name?.split(".").at(-1);

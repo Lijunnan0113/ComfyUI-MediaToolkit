@@ -1,6 +1,6 @@
 # API 图像生成节点三阶段改进 · 实施交接
 
-**状态：提案，尚未实施。** 变更 ID 为 `improve-api-image-reliability`。审查基线为 `main@2a5158b`，节点 ID 为 `MediaToolkit_GenerateImageByAPI`。本次只提交本目录文档和派生交付清单。实现任务均未勾选，不归档，不修改现行行为。
+**状态见[任务清单](tasks.md)。** 变更 ID 为 `improve-api-image-reliability`。审查基线为 `main@2a5158b`，节点 ID 为 `MediaToolkit_GenerateImageByAPI`。规格起点 6d0b4ce，DEC-01 修订 ac3b83d。
 
 ## 新对话从这里开始
 

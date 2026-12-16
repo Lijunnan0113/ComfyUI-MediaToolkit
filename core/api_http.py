@@ -309,7 +309,14 @@ def _receive(transport, request, timeout, kind):
     with response as stream:
         trace.headers_received(stream.status, stream, private)
         try:
-            data = stream.read(DOWNLOAD_MAX_BYTES + 1) if kind == "download" else stream.read()
+            if kind == "download":
+                # HTTPResponse.read(size) 遇 EOF 不抛短读，且会递减 length，须在读取前保留它。
+                expected = getattr(stream, "length", None)
+                data = stream.read(DOWNLOAD_MAX_BYTES + 1)
+                if len(data) <= DOWNLOAD_MAX_BYTES and isinstance(expected, int) and len(data) < expected:
+                    raise http.client.IncompleteRead(data, expected - len(data))
+            else:
+                data = stream.read()
             trace.size = len(data)
         except http.client.IncompleteRead as error:
             # 分块传输的 partial 可能只含完整块，expected 为 None 时不能推算缺口。
@@ -377,6 +384,9 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
     except urllib.error.HTTPError as error:
         # 重定向与 HTTP 错误均不回显 Location 或正文。
         raise TransportError(f"下载成图失败（HTTP {error.code}）；节点不跟随重定向，请核对服务商结果链接。") from None
+    except http.client.IncompleteRead as error:
+        missing = f"缺 {error.expected:,} B" if error.expected is not None else "缺口未知"
+        raise TransportError(f"下载成图响应体未收全（至少收到 {len(error.partial):,} B，{missing}）") from None
     except OSError as error:
         raise TransportError(f"下载成图失败，{network_failure(error)}") from None
     except Exception as error:

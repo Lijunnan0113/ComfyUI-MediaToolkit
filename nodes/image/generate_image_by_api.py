@@ -364,7 +364,8 @@ class GenerateImageByAPI(io.ComfyNode):
                     default="1:1",
                     display_name="画面比例",
                     tooltip=(
-                        "成图比例；auto 让模型选择。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，"
+                        "成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，"
+                        "RunningHub 实际发送 1:1，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，"
                         "GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。"
                         "仅约束成图，不裁切或缩放参考图。"
                     ),
@@ -374,7 +375,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     options=list(protocols.RESOLUTIONS),
                     default="2K",
                     display_name="分辨率",
-                    tooltip="成图分辨率档位（1K/2K/4K）；其他协议按实际尺寸能力发送。",
+                    tooltip="成图分辨率档位（1K/2K/4K）。Chat 不使用。GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。",
                 ),
                 io.Int.Input(
                     "timeout_seconds",
@@ -383,7 +384,11 @@ class GenerateImageByAPI(io.ComfyNode):
                     min=TIMEOUT_MIN,
                     max=TIMEOUT_MAX,
                     step=1,
-                    tooltip="每个请求从实际发出时起单独计时（60～1200 秒）；超时记为该项失败，不重试。",
+                    tooltip=(
+                        "生成请求的网络超时（60～1200 秒），不含排队，不是整批或端到端时限。"
+                        "RunningHub 上传 60 秒，轮询总预算 600 秒，单次查询最多 30 秒且不超过剩余预算。"
+                        "成图下载 120 秒。生成超时不重试。"
+                    ),
                 ),
                 io.Boolean.Input(
                     "google_search",
@@ -403,7 +408,8 @@ class GenerateImageByAPI(io.ComfyNode):
                     step=1,
                     tooltip=(
                         "本节点单批同时处理的张数上限（1～16，默认 2）。设为 1 时逐张生成。"
-                        "每张成功或失败后立即启动下一张，查询和下载期间仍占用名额。"
+                        "每张成功或普通失败后立即补位，查询和下载期间仍占用名额。"
+                        "创建遇到 HTTP 401、403、404、413 或 429 时停止补位，保留在途结果。"
                     ),
                 ),
             ],
@@ -425,7 +431,7 @@ class GenerateImageByAPI(io.ComfyNode):
                 io.String.Output(
                     "status",
                     display_name="执行状态",
-                    tooltip="目标、已发、成功、失败数量与失败编号、原因与费用风险；全部失败时抛中文错误。",
+                    tooltip="目标、已发、成功、失败与未提交统计，列出对应编号、原因及费用风险。无成功图时抛中文错误。",
                 ),
             ],
             hidden=[io.Hidden.unique_id],
@@ -475,7 +481,7 @@ class GenerateImageByAPI(io.ComfyNode):
         try:
             control.cancel_check()
             references = protocols.collect_reference_images(images, cancel_check=control.cancel_check)
-            control.log.start(config, node_id, len(references), active)
+            control.log.start(config, node_id, len(references), capability)
             prepared = protocols.prepare_batch_media(control, config, references)
             del references
             control.cancel_check()
@@ -589,35 +595,43 @@ class GenerateImageByAPI(io.ComfyNode):
         node_id = cls._executing_node_id()
 
         def worker(slot):
+            rejected = False
             try:
                 control.enter_slot(slot)
                 results[slot] = protocols.execute_generation(control, config, prepared)
             except BaseException as error:
-                if not isinstance(error, Exception) or isinstance(error, InterruptedError):
+                rejected = isinstance(error, protocols.CreationRejected)
+                if not isinstance(error, Exception):
                     control.record_interrupt(error)
                 else:
                     reasons[slot] = _describe_failure(error, slot in control.sent_slots())
             finally:
                 control.current_trace.complete()
-                finished.put(slot)
+                finished.put((slot, rejected))
 
         # 等待完成事件而非按编号 join。只有协调线程接触宿主进度注册表。
         try:
             started = done = 0
-            while done < count:
-                while started < count and started - done < limit:
+            dispatch = True
+            while done < started or (dispatch and started < count):
+                while dispatch and started < count and started - done < limit:
                     control.cancel_check()
                     threading.Thread(target=worker, args=(started,), daemon=True).start()
                     started += 1
                 control.cancel_check()
                 try:
-                    slot = finished.get(timeout=0.05)
+                    slot, rejected = finished.get(timeout=0.05)
                 except Empty:
                     continue
                 control.cancel_check()
+                if rejected:
+                    dispatch = False
                 control.log.result(slot, results[slot][0] if results[slot] else None, reasons[slot])
                 done += 1
                 cls._progress(done, count, node_id)
+            for processed in range(started + 1, count + 1):
+                control.cancel_check()
+                cls._progress(processed, count, node_id)
         except BatchStopped:
             control.re_raise_interrupt()
             raise
@@ -626,7 +640,7 @@ class GenerateImageByAPI(io.ComfyNode):
         image_tensors = []
         response_texts = []
         sent_records = control.sent_slots()
-        for slot in range(count):
+        for slot in range(started):
             number = slot + 1
             if reasons[slot]:
                 item_statuses.append((number, False, reasons[slot]))
@@ -643,17 +657,19 @@ class GenerateImageByAPI(io.ComfyNode):
     def _assemble_outputs(cls, config, target_count, image_tensors, response_texts, item_statuses, sent_records, log):
         succeeded = [n for n, ok, _ in item_statuses if ok]
         failed = [(n, reason) for n, ok, reason in item_statuses if not ok]
+        skipped = range(len(item_statuses) + 1, target_count + 1)
         # 已发由传输边界的结构化记录计算（IMG-12）：文本前缀只用于展示，不参与计数。
         sent = len(sent_records)
         if not succeeded:
             summary = "；".join(f"第 {n} 张：{reason}" for n, reason in failed)
             billing = "已发的请求可能已计费；" if sent else ""
-            log.finish(target_count, sent, failed)
+            log.finish(target_count, sent, failed, skipped)
             raise RuntimeError(
-                f"API 图像生成全部失败：目标 {target_count}，已发 {sent}，成功 0。{billing}{summary}"
+                f"API 图像生成全部失败：目标 {target_count}，已发 {sent}，成功 0，失败 {len(failed)}"
+                f"{_skipped_summary(skipped)}。{billing}{summary}"
             )
-        status_text = _format_status(config, target_count, failed, succeeded, sent_records)
-        log.finish(target_count, sent, failed)
+        status_text = _format_status(config, target_count, failed, succeeded, sent_records, skipped)
+        log.finish(target_count, sent, failed, skipped)
         response_text = _format_responses(response_texts, succeeded)
         return io.NodeOutput(image_tensors, response_text, status_text)
 
@@ -683,10 +699,16 @@ def _describe_failure(error, sent):
     return f"{reason.rstrip('。；')}；{hint}"
 
 
-def _format_status(config, target_count, failed, succeeded, sent_records):
+def _skipped_summary(skipped):
+    if not skipped:
+        return ""
+    return f"，未提交 {len(skipped)}（编号：{'、'.join(map(str, skipped))}，创建被拒绝后停止补位）"
+
+
+def _format_status(config, target_count, failed, succeeded, sent_records, skipped):
     sent = len(sent_records)
     lines = [
-        f"目标 {target_count}，已发 {sent}，成功 {len(succeeded)}，失败 {len(failed)}。",
+        f"目标 {target_count}，已发 {sent}，成功 {len(succeeded)}，失败 {len(failed)}{_skipped_summary(skipped)}。",
         f"成功编号：{'、'.join(str(n) for n in succeeded)}。",
     ]
     for number, reason in failed:

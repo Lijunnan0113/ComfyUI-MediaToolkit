@@ -145,3 +145,23 @@ def test_execute_saves_plain_key_and_reload_mask_reuses_it(monkeypatch):
         run_node(RecordingTransport(), hidden_node_id="139", api_key=[""])
     with pytest.raises(ValueError, match="重新填写"):
         resolve_api_key("••••••••", "v1beta/models", BASE, node_id="139")
+
+
+def test_browser_binding_checked_before_persistence_upload_or_env(monkeypatch):
+    from .test_api_pipeline_a import gemini_ok, run_branch, three_references
+
+    data = _frontend_payload()
+    monkeypatch.setenv("APIYI_API_KEY", "env-fallback")
+    dest = BASE + ":444"
+    assert resolve_api_key(data["bound"], "v1beta/models", f"  {BASE}/// ", "139") == data["secret"]
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    for token, url in [(data["bound"], dest), (data["bound"], BASE + "/prefix"),
+                       (data["invalid"], BASE), (data["paired"], BASE), ("⟦mtk:1⟧bad", BASE)]:
+        for branch in ("runninghub", "gemini"):
+            with pytest.raises(ValueError, match="重新填写"):
+                run_branch(transport, branch, hidden_node_id="139", base_url=[url],
+                           api_key=[token], images=three_references())
+        assert not transport.calls and api_credentials.lookup_saved_key("139", BASE) == data["secret"]
+    run_node(transport, hidden_node_id="139", api_key=[data["paired"]], base_url=[dest])
+    assert transport.count(dest) == 1 and api_credentials.lookup_saved_key("139", dest) == data["newKey"]
+    assert resolve_api_key("direct-key", "v1beta/models", BASE, "140") == "direct-key"

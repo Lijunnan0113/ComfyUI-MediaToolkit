@@ -178,7 +178,7 @@ def test_b04_creates_visible_before_first_response_and_no_resubmission(count):
 
 def test_b04_rate_limit_and_timeout_do_not_resubmit():
     transport = RecordingTransport(("generateContent", [gemini_ok(), FakeResponse(429, b""), TimeoutError(SENSITIVE), gemini_ok()]))
-    output = run_node(transport, image_count=[4])
+    output = run_node(transport, image_count=[4], max_concurrency=[4])
     assert transport.count("generateContent") == 4
     assert len(output.result[0]) == 2
     assert "限流" in output.result[2] and "超时" in output.result[2]

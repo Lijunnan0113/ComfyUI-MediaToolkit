@@ -74,26 +74,31 @@ DECODE_MAX_PIXELS = 100_000_000
 # IMG-08：Schema 选项、前端联动和服务端预检共用各分支的画面比例与有效控件。
 PROTOCOL_CAPABILITIES = {
     "gemini": {
+        "auto_hint": "不发送比例",
         "protocol": "v1beta/models",
         "ratios": GEMINI_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "google_search", "response_modalities", "thinking_level"),
     },
     "images": {
+        "auto_hint": "不发送比例",
         "protocol": "v1/images",
         "ratios": IMAGES_GENERIC_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "request_format"),
     },
     "gpt": {
+        "auto_hint": "size=auto，分辨率档位不生效",
         "protocol": "v1/images",
         "ratios": GPT_IMAGE2_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "request_format", "quality", "moderation"),
     },
     "chat": {
+        "auto_hint": "不追加比例约束",
         "protocol": "v1/chat/completions",
         "ratios": IMAGES_GENERIC_RATIOS,
         "active_fields": ("aspect_ratio",),
     },
     "runninghub": {
+        "auto_hint": "实际发送 1:1",
         "protocol": "runninghub-/openapi/v2",
         "ratios": IMAGES_GENERIC_RATIOS,
         "active_fields": ("aspect_ratio", "resolution", "quality"),
@@ -120,7 +125,8 @@ def frontend_branches():
     branches = {}
     for key, capability in PROTOCOL_CAPABILITIES.items():
         request_format = {"gpt": "GPT Image 2", "images": "通用"}.get(key, "")
-        entry = {"ratios": list(capability["ratios"]), "active_fields": list(capability["active_fields"])}
+        entry = {name: list(capability[name]) for name in ("ratios", "active_fields")}
+        entry["auto_hint"] = capability["auto_hint"]
         branches.setdefault(capability["protocol"], {})[request_format] = entry
     return branches
 
@@ -144,6 +150,10 @@ class PreparedRequest:
 
 class ProtocolError(RuntimeError):
     """协议响应不符合预期（不含原始正文）。"""
+
+
+class CreationRejected(ProtocolError):
+    """同配置创建被明确拒绝，协调线程停止补位，保留在途结果。"""
 
 
 class PreparationError(RuntimeError):
@@ -514,6 +524,7 @@ def runninghub_poll(control, config, task_id):
     """
     url = config["base_url"] + "/openapi/v2/query"
     prefix = getattr(control, "log_prefix", "RunningHub")
+    last_failure = ""
     start = control.clock()
     interval = RH_POLL_START_INTERVAL
     while True:
@@ -534,17 +545,23 @@ def runninghub_poll(control, config, task_id):
                 timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
             )
         except TransportError as error:
+            last_failure = str(error)
             item = getattr(control, "current_trace", None)
             trace = item.requests.get("query") if item is not None else None
             logger.warning("%s %s%s，继续等待。", prefix, trace.describe() + " | " if trace else "", error)
             continue
+        if status in (401, 403):
+            reason = "鉴权失败" if status == 401 else "权限不足"
+            raise ProtocolError(f"RunningHub 查询 HTTP {status}，{reason}，请核对 API Key 和任务权限。")
         if status != 200:
-            logger.warning("%s 查询返回 HTTP %s，继续等待。", prefix, status)
+            last_failure = f"查询返回 HTTP {status}"
+            logger.warning("%s %s，继续等待。", prefix, last_failure)
             continue
         try:
             parsed = _parse_json(body, "RunningHub 查询")
         except ProtocolError:
-            logger.warning("%s 查询响应无法解析，继续等待。", prefix)
+            last_failure = "查询响应无法解析"
+            logger.warning("%s %s，继续等待。", prefix, last_failure)
             continue
         data_section = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
         state = str(parsed.get("status") or data_section.get("status") or "").upper()
@@ -554,7 +571,8 @@ def runninghub_poll(control, config, task_id):
             return parsed
         if state not in ("", "QUEUED", "RUNNING", "PENDING", "PROCESSING", "WAITING", "IN_PROGRESS", "NOT_START", "INIT"):
             raise ProtocolError("RunningHub 返回无法识别的任务状态；任务可能仍在远端执行，请勿重复提交。")
-    raise ProtocolError("RunningHub 查询超时；任务可能仍在远端执行，请勿重复提交。")
+    detail = f"最近一次查询错误：{last_failure}；" if last_failure else ""
+    raise ProtocolError(f"RunningHub 查询超时；{detail}任务可能仍在远端执行，请勿重复提交。")
 
 
 def runninghub_extract_image_url(poll_data):
@@ -790,20 +808,27 @@ def _extract_chat_image(result):
         raise ProtocolError("Chat 响应的图片地址不合法：已拒绝。") from None
 
 
+def _check_creation(status, label="生成请求"):
+    if status == 200:
+        return
+    reason = {
+        401: "鉴权失败，请核对 API Key",
+        403: "无权限访问该模型或地址",
+        404: "地址或模型不存在，请核对 Base URL 与模型名",
+        413: "服务端报告请求体过大",
+        429: "已触发限流",
+    }.get(status)
+    if reason:
+        raise CreationRejected(f"{label}失败（HTTP {status}，{reason}）。")
+    raise ProtocolError(f"{label}失败（HTTP {status}）；未回显服务端正文。")
+
+
 def parse_generation_response(api_format, status, body):
     """统一入口：HTTP 状态检查 + 协议解析。
 
     返回 (image_tensor | ("url", url), response_text)。
     """
-    if status != 200:
-        hint = {
-            429: "已触发限流",
-            401: "鉴权失败，请核对 API Key",
-            403: "无权限访问该模型或地址",
-            404: "地址或模型不存在，请核对 Base URL 与模型名",
-            413: "HTTP 413，服务端报告请求体过大",
-        }.get(status, f"HTTP {status}")
-        raise ProtocolError(f"生成请求失败（{hint}）；未回显服务端正文。")
+    _check_creation(status)
     result = _parse_json(body, "生成")
     if api_format == "v1beta/models":
         image, text = _extract_gemini_image(result)
@@ -864,8 +889,7 @@ def _execute_runninghub(control, config, prepared):
     control.cancel_check()
     with control.generation_request():
         status, raw = post_json(control, url, config["api_key"], payload, config["timeout_seconds"])
-    if status != 200:
-        raise ProtocolError(f"RunningHub 任务创建失败（HTTP {status}）；任务可能未创建，请勿自动重试。")
+    _check_creation(status, "RunningHub 任务创建")
     result = _parse_json(raw, "RunningHub 创建")
     task_id = result.get("taskId") or result.get("task_id") or result.get("id")
     if not isinstance(task_id, (str, int)) or isinstance(task_id, bool) or not str(task_id).strip():

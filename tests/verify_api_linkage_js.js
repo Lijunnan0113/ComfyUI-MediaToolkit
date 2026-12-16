@@ -116,4 +116,21 @@ nextFormat.callback?.();
 assert.ok(ratioValues(a).includes('1:3'));
 assert.equal(nextFormat.type, 'combo');
 assert.equal(services, 0);
+ratio.value = 'auto';
+a.onConfigure();
+assert.match(ratio.label, /size=auto.*不生效/);
+assert.equal(w(a, 'resolution').value, '2K');
+nextFormat.value = '通用';
+nextFormat.callback();
+assert.match(ratio.label, /不发送比例/);
+for (const [id, formats] of Object.entries(inputs.api_format[1].mediatoolkit.branches)) {
+  if (!formats['']) continue;
+  w(a, 'api_format').value = id;
+  a.onConfigure();
+  assert.ok(ratio.label.includes(formats[''].auto_hint));
+  assert.equal(ratio.serializeValue(), 'auto');
+  if (!formats[''].active_fields.includes('resolution')) assert.equal(hidden(a, 'resolution'), true);
+}
+assert.match(inputs.aspect_ratio[1].tooltip, /RunningHub.*1:1/);
+assert.match(inputs.timeout_seconds[1].tooltip, /上传 60 秒.*600 秒.*30 秒.*120 秒/);
 process.stdout.write('ok');

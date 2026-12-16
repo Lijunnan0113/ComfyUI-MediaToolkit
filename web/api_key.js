@@ -10,135 +10,216 @@ function maskKey(value) {
     return text.slice(0, MASK_HEAD) + "•".repeat(text.length - MASK_HEAD - MASK_TAIL) + text.slice(-MASK_TAIL);
 }
 
-app.registerExtension({
-    name: "MediaToolkit.ImageApiKey",
+// 仅排队时传递地址绑定，控件值始终为遮罩。失效标记非空，避免触发环境密钥回退。
+const PREFIX = "⟦mtk:1⟧";
+const INVALID = PREFIX + "null";
+const installed = new WeakSet();
 
-    async nodeCreated(node) {
-        if (node.comfyClass !== "MediaToolkit_GenerateImageByAPI") return;
+function install(node) {
+    const widget = name => node.widgets?.find(w => w.name === name);
+    const address = () => String(widget("base_url")?.value ?? "").trim().replace(/\/+$/, "");
+    const linked = () => node.inputs?.some(i => i.name === "base_url" && i.link != null);
+    let timer, key, base, input, dialog, detachKey, detachBase;
+    let raw = "", bound = "", pending = false;
+    let label;
 
-        await new Promise(r => setTimeout(r, 100));
+    function closeDialog() {
+        if (!dialog) return;
+        dialog.input.value = "";
+        dialog.input.removeEventListener("paste", dialog.select);
+        dialog = null;
+    }
 
-        const apikey = node.widgets?.find(w => w.name === "api_key");
-        if (!apikey) return;
+    function display() {
+        if (!key) return;
+        key.value = raw.includes("•") ? raw : maskKey(raw);
+        key.label = pending ? "API Key（请重新填写）" : label;
+    }
 
-        // ── apikey 密码遮盖（参照 ComfyUI-relayapi 的 _realKey / callback / serializeValue）──
-        // 控件值（widget.value）始终只保存遮罩；明文只存在于输入元素与内存态 _realKey，
-        // 避免编辑期间工作流序列化或队列元数据写入明文。
-        apikey._realKey = apikey.value || "";
-        if (apikey._realKey) apikey.value = maskKey(apikey._realKey);
+    function commit(value) {
+        raw = String(value ?? "").trim();
+        bound = raw ? address() : "";
+        pending = false;
+        display();
+    }
 
-        const origCallback = apikey.callback;
-        apikey.callback = function (v) {
-            if (v === "" || v === null || v === undefined) {
-                apikey._realKey = "";
-            } else if (!String(v).includes("•")) {
-                apikey._realKey = String(v);
-                apikey.value = maskKey(apikey._realKey);
-            }
-            if (origCallback) origCallback.call(this, apikey._realKey);
-        };
+    function checkDestination() {
+        if (raw && (!bound || bound !== address() || linked())) {
+            raw = bound = "";
+            pending = true;
+            closeDialog();
+            if (input) input.value = "";
+            display();
+        }
+    }
 
-        apikey.serializeValue = function () {
-            return apikey._realKey;
-        };
+    function serialize() {
+        checkDestination();
+        if (!key || pending) return INVALID;
+        return !raw || raw.includes("•") ? raw : PREFIX + JSON.stringify([bound, raw]);
+    }
 
-        const commit = (value) => {
-            const text = String(value ?? "");
-            if (!text.trim()) {
-                apikey._realKey = "";
-                apikey.value = "";
-                return;
-            }
-            apikey._realKey = text;
-            apikey.value = maskKey(text);
-        };
+    function focus() {
+        checkDestination();
+        input.value = raw;
+    }
 
-        let boundInput = null;
+    function blur() {
+        checkDestination();
+        if (!pending && !input.value.includes("•")) commit(input.value);
+        input.value = key.value;
+    }
 
-        const bindInput = (el) => {
-            if (!el || el._mtkApiKeyBound) return;
-            el._mtkApiKeyBound = true;
-            boundInput = el;
-            el.type = "password";
-            el.autocomplete = "off";
-            el.addEventListener("focus", () => {
-                el.value = apikey._realKey;
-            });
-            el.addEventListener("blur", () => {
-                const text = el.value;
-                if (text === "") apikey._realKey = "";
-                else if (!text.includes("•")) apikey._realKey = text;
-                apikey.value = maskKey(apikey._realKey);
-                el.value = apikey.value;
-            });
-        };
-
-        // Vue 画布每次按键都会把 DOM 值写入响应式控件状态并回调；在捕获阶段拦截输入与粘贴，
-        // 只更新内存态 _realKey，让 widget.value 保持遮罩。绑定随 Vue 节点折叠/展开重建。
-        const onDocumentInput = (event) => {
-            if (!boundInput || event.target !== boundInput) return;
-            event.stopImmediatePropagation();
-            const text = boundInput.value;
-            if (text === "") apikey._realKey = "";
-            else if (!text.includes("•")) apikey._realKey = text;
-        };
-        const onDocumentPaste = (event) => {
-            if (!boundInput || event.target !== boundInput) return;
+    function edit(event) {
+        if (!input || event.target !== input) return;
+        event.stopImmediatePropagation();
+        if (event.type === "paste") {
             const text = event.clipboardData?.getData("text/plain");
             if (!text) return;
             event.preventDefault();
-            event.stopImmediatePropagation();
-            apikey._realKey = text;
-            boundInput.value = text;
-        };
-        document.addEventListener("input", onDocumentInput, true);
-        document.addEventListener("paste", onDocumentPaste, true);
+            input.value = text;
+        }
+        const text = input.value;
+        if (!text.includes("•")) commit(text);
+        input.value = text;
+    }
 
-        const findVueInput = () => {
-            if (apikey.inputEl) return apikey.inputEl;
-            if (apikey.element?.querySelector) {
-                const input = apikey.element.querySelector("input");
-                if (input) return input;
-            }
-            const body = document.querySelector(`[data-testid="node-body-${node.id}"]`);
-            return body?.querySelector?.('input[aria-label="api_key"]') || null;
-        };
-
-        const bindIfReady = () => {
-            const input = findVueInput();
-            if (!input) {
-                if (boundInput && !boundInput.isConnected) boundInput = null;
-                return false;
-            }
-            if (input !== boundInput || !input._mtkApiKeyBound) {
-                boundInput = input;
-                bindInput(input);
-            }
-            return true;
-        };
-        bindIfReady();
-        const timer = setInterval(bindIfReady, 500);
-
-        // 经典画布：沿用宿主弹窗确认，弹窗内粘贴整栏替换旧遮罩。
-        apikey.onClick = ({ canvas, e }) => {
-            let pasted = false;
-            const dialog = canvas.prompt("API Key", apikey.value, (value) => {
-                if (value != null && (pasted || value !== apikey.value)) commit(value);
-            }, e, false);
-            const input = dialog?.querySelector("input.value");
-            if (!input) return;
+    function bindInput(next) {
+        if (input === next) return;
+        if (input) {
+            input.removeEventListener("focus", focus);
+            input.removeEventListener("blur", blur);
+            input.value = "";
+        }
+        input = next;
+        if (input) {
             input.type = "password";
             input.autocomplete = "off";
-            input.addEventListener("paste", () => {
-                pasted = true;
-                input.select();
-            });
-        };
+            input.value = key.value;
+            input.addEventListener("focus", focus);
+            input.addEventListener("blur", blur);
+        }
+    }
 
-        node._mtkApiKeyCleanup = () => {
-            clearInterval(timer);
-            document.removeEventListener("input", onDocumentInput, true);
-            document.removeEventListener("paste", onDocumentPaste, true);
+    function click({ canvas, e }) {
+        checkDestination();
+        closeDialog();
+        const state = { pasted: false };
+        const popup = canvas.prompt("API Key", key.value, value => {
+            checkDestination();
+            if (dialog !== state) return;
+            closeDialog();
+            if (value != null && (state.pasted || value !== key.value)) commit(value);
+        }, e, false);
+        const el = popup?.querySelector("input.value");
+        if (!el) return;
+        dialog = state;
+        state.input = el;
+        state.select = () => { state.pasted = true; el.select(); };
+        el.type = "password";
+        el.autocomplete = "off";
+        el.addEventListener("paste", state.select);
+    }
+
+    function bindKey(field) {
+        label = field.label;
+        const { callback, serializeValue, onClick } = field;
+        field.callback = function (value, ...args) {
+            if (field !== key) return;
+            if (!String(value ?? "").includes("•")) commit(value);
+            return callback?.call(this, key.value, ...args);
         };
+        field.serializeValue = serialize;
+        field.onClick = click;
+        return () => Object.assign(field, { callback, serializeValue, onClick });
+    }
+
+    function bindBase(field) {
+        const original = field.callback;
+        field.callback = function (...args) {
+            const result = original?.apply(this, args);
+            checkDestination();
+            return result;
+        };
+        return () => { field.callback = original; };
+    }
+
+    // 控件可晚于 nodeCreated 出现，Vue 折叠后也可能仅替换输入元素。
+    function refresh(configured = false) {
+        if (timer == null) return;
+        const next = widget("api_key");
+        if (next !== key) {
+            closeDialog();
+            bindInput(null);
+            detachKey?.();
+            key = next;
+            detachKey = key && bindKey(key);
+            if (key && !pending && !raw) commit(key.value);
+            else display();
+        }
+        if (!key) return;
+        if (base !== widget("base_url")) {
+            detachBase?.();
+            base = widget("base_url");
+            detachBase = base && bindBase(base);
+        }
+        if (configured && key.value !== maskKey(raw) && (key.value || !pending)) commit(key.value);
+        checkDestination();
+        const el = key.inputEl ?? key.element?.querySelector?.("input")
+            ?? document.querySelector(`[data-testid="node-body-${node.id}"]`)?.querySelector?.('input[aria-label="api_key"]');
+        bindInput(el?.isConnected === false ? null : el);
+    }
+
+    function attach() {
+        if (timer != null) return;
+        timer = setInterval(refresh, 500);
+        document.addEventListener("input", edit, true);
+        document.addEventListener("paste", edit, true);
+        refresh();
+    }
+
+    function remove() {
+        if (timer == null) return;
+        clearInterval(timer);
+        timer = null;
+        document.removeEventListener("input", edit, true);
+        document.removeEventListener("paste", edit, true);
+        closeDialog();
+        bindInput(null);
+        detachKey?.();
+        detachBase?.();
+        key = base = detachKey = detachBase = null;
+        raw = bound = "";
+    }
+
+    const { onAdded, onRemoved, onConfigure, onWidgetChanged } = node;
+    node.onRemoved = function (...args) {
+        remove();
+        return onRemoved?.apply(this, args);
+    };
+    node.onAdded = function (...args) {
+        const result = onAdded?.apply(this, args);
+        attach();
+        return result;
+    };
+    node.onConfigure = function (...args) {
+        const result = onConfigure?.apply(this, args);
+        refresh(true);
+        return result;
+    };
+    node.onWidgetChanged = function (...args) {
+        const result = onWidgetChanged?.apply(this, args);
+        if (args[0] === "base_url") checkDestination();
+        return result;
+    };
+    attach();
+}
+
+app.registerExtension({
+    name: "MediaToolkit.ImageApiKey",
+    nodeCreated(node) {
+        if (node.comfyClass !== "MediaToolkit_GenerateImageByAPI" || installed.has(node)) return;
+        installed.add(node);
+        install(node);
     },
 });

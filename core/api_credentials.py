@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 from threading import Lock
 
+BOUND_KEY_PREFIX = "⟦mtk:1⟧"
 MASK_CHARACTER = "•"
 LEGACY_CIPHER_PREFIX = "mtk-rsa1:"
 STORE_FILE = Path(__file__).resolve().parent.parent / "api_key_store.json"
@@ -128,6 +129,15 @@ def forget_key(node_id):
 
 def resolve_submitted_key(value, base_url, node_id=None):
     """解析提交的直填值：明文直接使用并按节点 ID 与地址记录，遮罩只在记录匹配时恢复。"""
+    # 仅浏览器新填的明文携带地址。实际连线值在执行时才确定，核对通过前不能写记录。
+    if value.startswith(BOUND_KEY_PREFIX):
+        try:
+            pair = json.loads(value[len(BOUND_KEY_PREFIX):])
+        except (ValueError, RecursionError):
+            pair = None
+        if not (isinstance(pair, list) and len(pair) == 2 and pair[0] == base_url and isinstance(pair[1], str)):
+            raise ValueError("API Key 服务地址已变化或绑定无效，请重新填写完整密钥")
+        value = pair[1].strip()
     if has_mask(value):
         stored = lookup_saved_key(node_id, base_url)
         if stored is None or not mask_matches(stored, value):

@@ -164,7 +164,7 @@ class BatchLog:
         self.preparation = ImageTrace()
         self.items = {}
 
-    def start(self, config, node_id, references, active):
+    def start(self, config, node_id, references, capability):
         self.private = (config["api_key"], config["prompt"])
         host = urlsplit(config["base_url"]).hostname
         model = config["model"]
@@ -176,10 +176,14 @@ class BatchLog:
         if not re.fullmatch(r"[a-zA-Z0-9_:-]{1,64}", node) or node in self.private:
             node = "-"
         shape = config["aspect_ratio"]
-        if "resolution" in active:
+        if shape == "auto":
+            shape += "（" + capability["auto_hint"] + "）"
+        if "resolution" in capability["active_fields"] and not (
+            config["aspect_ratio"] == "auto" and config.get("request_format") == "GPT Image 2"
+        ):
             shape += " " + config["resolution"]
         logger.info(
-            "%s 节点 %s | %s | %s · %s · %s | %s · 参考图 %d 张 · 目标 %d 张 · 最大并发 %d · 超时 %ds",
+            "%s 节点 %s | %s | %s · %s · %s | %s · 参考图 %d 张 · 目标 %d 张 · 最大并发 %d · 生成请求超时 %ds",
             self.prefix, node, datetime.now().astimezone().isoformat(timespec="seconds"),
             host, config["api_format"], model, shape, references,
             config["image_count"], config["max_concurrency"], config["timeout_seconds"],
@@ -202,11 +206,14 @@ class BatchLog:
             parts.append(reason)
         logger.log(logging.WARNING if reason else logging.INFO, " | ".join(parts))
 
-    def finish(self, target, sent, failed):
-        outcome = "完成" if not failed else ("全部失败" if len(failed) == target else "部分成功")
-        summary = f"目标 {target} · 已发 {sent} · 成功 {target - len(failed)} · 失败 {len(failed)}"
+    def finish(self, target, sent, failed, skipped):
+        success = target - len(failed) - len(skipped)
+        outcome = "完成" if not failed else ("部分成功" if success else "全部失败")
+        summary = f"目标 {target} · 已发 {sent} · 成功 {success} · 失败 {len(failed)}"
         if failed:
             summary += "（" + "、".join(f"#{n}" for n, _ in failed) + "）"
+        if skipped:
+            summary += f" · 未提交 {len(skipped)}（" + "、".join(f"#{n}" for n in skipped) + "）"
         logger.log(
             logging.WARNING if failed else logging.INFO,
             "%s %s | %s | %s", self.prefix, outcome, _duration(monotonic() - self.started), summary,

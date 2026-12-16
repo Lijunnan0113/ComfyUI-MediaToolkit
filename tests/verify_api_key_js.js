@@ -17,9 +17,21 @@ const documentStub = {
 };
 const app = { registerExtension: (ext) => { extension = ext; } };
 new Function('app', 'document', source)(app, documentStub);
-// nodeCreated 的 100ms 等待只为等宿主挂载控件；测试里直接提供控件元素，不必等待真实延时。
-const realSetTimeout = setTimeout;
-globalThis.setTimeout = (fn) => realSetTimeout(fn, 0);
+const timers = new Map();
+let seq = 0;
+globalThis.setInterval = globalThis.setTimeout = fn => { timers.set(++seq, fn); return seq; };
+globalThis.clearInterval = globalThis.clearTimeout = id => timers.delete(id);
+const tick = () => [...timers.values()].forEach(fn => fn());
+const counts = () => ['input', 'paste'].map(k => documentStub.listeners[k]?.length ?? 0).concat(timers.size);
+const originalBase = 'https://api.apiyi.com';
+function submitted(key) {
+  const value = key.serializeValue();
+  if (!value || value.includes('•')) return value;
+  assert.ok(value.startsWith('⟦mtk:1⟧'));
+  const [address, raw] = JSON.parse(value.slice('⟦mtk:1⟧'.length));
+  assert.equal(address, originalBase);
+  return raw;
+}
 
 function maskKey(value) {
   const text = String(value ?? '');
@@ -35,6 +47,7 @@ function fakeElement() {
     isConnected: true,
     select() { this.start = 0; this.end = this.value.length; },
     addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
+    removeEventListener(name, fn) { listeners[name] = (listeners[name] || []).filter(f => f !== fn); },
     fire(name, event = {}) { for (const fn of listeners[name] || []) fn(event); },
   };
   return element;
@@ -53,7 +66,7 @@ async function create(initial = '') {
   const node = { comfyClass: 'MediaToolkit_GenerateImageByAPI', id: 136, widgets: [key, other] };
   await extension.nodeCreated(node);
   createdWidgets.push({ node, key, input });
-  return { key, input };
+  return { key, input, node, base: other };
 }
 
 function openClassicDialog(key) {
@@ -73,7 +86,9 @@ function openClassicDialog(key) {
 
 async function verify() {
   const other = { name: 'base_url', value: '', options: {} };
-  await extension.nodeCreated({ comfyClass: 'MediaToolkit_GenerateImageByAPI', id: 135, widgets: [other] });
+  const incomplete = { comfyClass: 'MediaToolkit_GenerateImageByAPI', id: 135, widgets: [other] };
+  await extension.nodeCreated(incomplete);
+  incomplete.onRemoved?.();
   assert.equal(other.serializeValue, undefined);
   assert.equal(other.callback, undefined);
 
@@ -90,14 +105,14 @@ async function verify() {
     partial += ch;
     key.value = partial;
     key.callback(partial);
-    assert.equal(key.serializeValue(), partial);
+    assert.equal(submitted(key), partial);
     assert.ok(key.value.includes('•') || key.value === '');
     assert.ok(!JSON.stringify({ v: key.value }).includes(partial));
   }
   input.value = partial;
   input.fire('blur');
   assert.equal(key.value, maskKey(secret));
-  assert.equal(key.serializeValue(), secret);
+  assert.equal(submitted(key), secret);
   const maskedWorkflow = key.value;
 
   // Vue 画布整栏粘贴：粘贴经 document 捕获阶段委托，整栏替换内存态明文并写回输入框。
@@ -109,7 +124,7 @@ async function verify() {
     let prevented = false;
     let stopped = false;
     const pasteEvent = {
-      target: el,
+      type: "paste", target: el,
       clipboardData: { getData: () => raw },
       preventDefault() { prevented = true; },
       stopImmediatePropagation() { stopped = true; },
@@ -119,12 +134,12 @@ async function verify() {
     assert.equal(stopped, true);
     assert.equal(el.value, raw);
     assert.ok(field.key.value.includes('•'));
-    assert.equal(field.key.serializeValue(), raw);
+    assert.equal(submitted(field.key), raw);
     // Vue 响应式状态随后把输入框值经 callback 写回；明文不进入控件值。
     field.key.callback(field.key.value);
     el.fire('blur');
     assert.equal(field.key.value, maskKey(raw));
-    assert.equal(field.key.serializeValue(), raw);
+    assert.equal(submitted(field.key), raw);
     pasted.push(raw);
   }
 
@@ -144,7 +159,7 @@ async function verify() {
     assert.equal(dialog.input.end, maskedWorkflow.length);
     dialog.commit(raw);
     assert.equal(field.key.value, maskKey(raw));
-    assert.equal(field.key.serializeValue(), raw);
+    assert.equal(submitted(field.key), raw);
     pasted.push(raw);
   }
 
@@ -153,7 +168,7 @@ async function verify() {
   const cancelDialog = openClassicDialog(cancelled.key);
   cancelDialog.commit(maskedWorkflow);
   assert.equal(cancelled.key.serializeValue(), maskedWorkflow);
-  cancelDialog.commit('');
+  openClassicDialog(cancelled.key).commit('');
   assert.equal(cancelled.key.value, '');
   assert.equal(cancelled.key.serializeValue(), '');
 
@@ -171,13 +186,92 @@ async function verify() {
   assert.equal(maskKey('test-secret'), '•'.repeat('test-secret'.length));
   assert.equal(maskKey(secret), secret.slice(0, 6) + '•'.repeat(secret.length - 12) + secret.slice(-6));
 
-  // 清理后台轮询定时器，让 Node 进程自然退出。
-  for (const created of createdWidgets) created.node?._mtkApiKeyCleanup?.();
+  const bound = key.serializeValue();
+  const switcher = await create();
+  switcher.key.callback(secret);
+  switcher.base.value = '  https://api.apiyi.com/// ';
+  switcher.base.callback(switcher.base.value);
+  assert.equal(switcher.key.serializeValue(), bound);
+  switcher.input.fire('focus');
+  assert.equal(switcher.input.value, secret);
+  switcher.base.value = 'https://api.apiyi.com:444';
+  switcher.base.callback(switcher.base.value);
+  const invalid = switcher.key.serializeValue();
+  assert.ok(invalid && !invalid.includes(secret));
+  assert.equal(switcher.key.value, '');
+  assert.equal(switcher.input.value, '');
+  switcher.input.fire('blur');
+  assert.equal(switcher.key.serializeValue(), invalid);
+  assert.equal(key.serializeValue(), bound);
+  const newKey = 'new-test-value-098765';
+  openClassicDialog(switcher.key).commit(newKey);
+  const paired = switcher.key.serializeValue();
+  assert.ok(paired.includes(newKey) && !paired.includes(secret));
+  switcher.base.value += '/prefix';
+  assert.equal(switcher.key.serializeValue(), invalid);
+  switcher.key.callback('');
+  assert.equal(switcher.key.serializeValue(), '');
+  const linked = await create(secret);
+  linked.node.inputs = [{name: 'base_url', link: 0}];
+  assert.equal(linked.key.serializeValue(), invalid);
+  const loaded = await create();
+  loaded.key.value = maskedWorkflow;
+  loaded.base.value = 'https://other.example';
+  loaded.node.onConfigure();
+  assert.equal(loaded.key.serializeValue(), maskedWorkflow);
+  loaded.base.value = originalBase;
+  assert.equal(loaded.key.serializeValue(), invalid);
+
+  for (const {node} of createdWidgets) node.onRemoved();
+  const start = counts();
+  assert.deepEqual(start, [0, 0, 0]);
+  for (let i = 0; i < 20; i++) {
+    const node = {
+      comfyClass: 'MediaToolkit_GenerateImageByAPI', widgets: [],
+      onRemoved(arg) { assert.equal(this, node); return arg; },
+      onAdded(arg) { assert.equal(this, node); return arg; },
+    };
+    extension.nodeCreated(node);
+    assert.equal(node.onRemoved(i), i);
+    tick();
+    assert.deepEqual(counts(), start);
+    node.widgets = [{name:'api_key', value:''}, {name:'base_url',value:originalBase}];
+    assert.equal(node.onAdded(i), i);
+    node.onAdded(i);
+    const first = node.widgets[0];
+    const old = fakeElement();
+    first.inputEl = old;
+    tick();
+    first.callback(secret);
+    old.fire('focus');
+    const fresh = fakeElement();
+    first.inputEl = fresh;
+    tick();
+    assert.equal(old.value, '');
+    assert.equal(old.listeners.focus.length, 0);
+    let handled = 0;
+    for (const fn of documentStub.listeners.paste) fn({
+      type: "paste", target:fresh, clipboardData:{getData:()=>secret}, preventDefault(){handled++;}, stopImmediatePropagation(){}
+    });
+    assert.equal(handled, 1);
+    const dialog = openClassicDialog(first);
+    node.widgets[0] = {name:'api_key', value:maskedWorkflow, inputEl: fakeElement()};
+    tick();
+    assert.equal(fresh.value, '');
+    assert.equal(submitted(node.widgets[0]), secret);
+    const late = node.widgets[0].serializeValue;
+    node.onRemoved(i);
+    node.onRemoved(i);
+    dialog.commit(secret);
+    tick();
+    assert.ok(!late().includes(secret));
+    assert.deepEqual(counts(), start);
+  }
 
   process.stdout.write(JSON.stringify({
     mask: maskKey('test-secret'),
     secret,
-    maskedWorkflow,
+    maskedWorkflow, bound, invalid, paired, newKey,
     widgetValueStaysMasked: true,
     pastedCount: pasted.length,
     pastedMasks: pasted.map(maskKey),

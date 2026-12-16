@@ -17,11 +17,11 @@
 | base_url | STRING | https://api.apiyi.com | 服务根地址，仅 HTTPS，允许末尾斜杠；Gemini 另接受以 /v1beta 结尾的地址。拒绝查询串、片段、凭据与完整请求地址。默认 API易：https://api.apiyi.com |
 | model | STRING | gemini-nano-banana-2.1 | 服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。 |
 | image_count | INT | 1 | 本次生成的目标张数（1～16）。每张单独请求并携带全部参考图，失败不补发。大批量 4K 会显著增加内存与费用。 |
-| aspect_ratio | COMBO | 1:1 | 成图比例；auto 让模型选择。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。仅约束成图，不裁切或缩放参考图。 |
-| resolution | COMBO | 2K | 成图分辨率档位（1K/2K/4K）；其他协议按实际尺寸能力发送。 |
-| timeout_seconds | INT | 360 | 每个请求从实际发出时起单独计时（60～1200 秒）；超时记为该项失败，不重试。 |
+| aspect_ratio | COMBO | 1:1 | 成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，RunningHub 实际发送 1:1，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。仅约束成图，不裁切或缩放参考图。 |
+| resolution | COMBO | 2K | 成图分辨率档位（1K/2K/4K）。Chat 不使用。GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。 |
+| timeout_seconds | INT | 360 | 生成请求的网络超时（60～1200 秒），不含排队，不是整批或端到端时限。RunningHub 上传 60 秒，轮询总预算 600 秒，单次查询最多 30 秒且不超过剩余预算。成图下载 120 秒。生成超时不重试。 |
 | google_search | BOOLEAN | False | 开启后 Gemini 请求携带 googleSearch 工具；可能单独计费。 |
-| max_concurrency | INT | 2 | 本节点单批同时处理的张数上限（1～16，默认 2）。设为 1 时逐张生成。每张成功或失败后立即启动下一张，查询和下载期间仍占用名额。 |
+| max_concurrency | INT | 2 | 本节点单批同时处理的张数上限（1～16，默认 2）。设为 1 时逐张生成。每张成功或普通失败后立即补位，查询和下载期间仍占用名额。创建遇到 HTTP 401、403、404、413 或 429 时停止补位，保留在途结果。 |
 
 ## 输出
 
@@ -29,4 +29,4 @@
 |---|---|---|---|
 | 0 | images | IMAGE | 成功图按原请求编号升序逐张组成的列表，每项为 CPU float32 RGB 张量 [1,H,W,3]，值域 0–1。保留每张图解码后的原始分辨率和像素，不缩放、裁切或补边，可按索引取单张。 |
 | 1 | response | STRING | 成功请求的模型正文：单张直接输出，多张按编号标注；纯图或无正文为空串。 |
-| 2 | status | STRING | 目标、已发、成功、失败数量与失败编号、原因与费用风险；全部失败时抛中文错误。 |
+| 2 | status | STRING | 目标、已发、成功、失败与未提交统计，列出对应编号、原因及费用风险。无成功图时抛中文错误。 |
