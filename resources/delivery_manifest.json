@@ -980,12 +980,28 @@
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
   },
   {
+    "path": "openspec/changes/limit-api-image-concurrency/proposal.md",
+    "sha256": "c9e23ee103901c6bab63914fe3ddb656ecbd3a5f29264397881e7e37abe7e0e2"
+  },
+  {
+    "path": "openspec/changes/limit-api-image-concurrency/specs/api-image-generation/spec.md",
+    "sha256": "d5f502f25118a4afb7972591959a0424175c3c33398e3cb2c2341f70f78ff9bf"
+  },
+  {
+    "path": "openspec/changes/limit-api-image-concurrency/specs/node-package/spec.md",
+    "sha256": "ee4d8066ebc361fc8f9e007a2853ff58c102292f20aa376477b794fc8bea9fdc"
+  },
+  {
+    "path": "openspec/changes/limit-api-image-concurrency/tasks.md",
+    "sha256": "d6e8e0130203bd890a815871bfe480ff488c866c2b7ba6a0cc9a5147b82afd1b"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "4b0c515412b0cf98f6e9bfe6056f6ce7a599480323cc953ba919439d4ebbfeed"
+    "sha256": "727d7b77699a06f10eea5aa536695f009481150f3ec65e144042d09c260671c6"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -1001,7 +1017,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "38595bb844b17d195905e41b467aff30116d31cda5cef5b18150b75ddb577af0"
+    "sha256": "4f3f23d5aa7a95fb36b9e7bd35dffedf088fc066c095a0561ff07d578f236b61"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",

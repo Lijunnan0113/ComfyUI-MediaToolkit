@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、输出对齐与凭据隔离（IMG-01 至 IMG-07），以及参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-16）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
+定义「API 图像生成」原生 V3 节点（`MediaToolkit_GenerateImageByAPI`）的输入输出契约、四种接口协议、并发与参考图组规则、原尺寸输出与凭据隔离（IMG-01 至 IMG-07），以及参数联动、请求编排、取消、响应解析与安全诊断（IMG-08 至 IMG-16）。协议逻辑复用 ComfyUI-relayapi@aa5173f（MIT）按设计改写；实现见 `nodes/image/generate_image_by_api.py`、`core/api_protocols.py`、`core/api_http.py`。D1（每次运行都生成 vs 普通缓存）未决时保留宿主普通缓存；线上效果与真实服务行为待用户手动验收。
 
 ## Requirements
 
@@ -14,11 +14,11 @@
 
 - **WHEN** 新建节点，只填测试密钥和提示词，使用默认配置并接入预览输出
 - **THEN** 默认 Gemini 原生、`https://api.apiyi.com`、`gemini-nano-banana-2.1`、1 张、1:1、2K、medium、IMAGE、搜索关闭、360 秒，执行一次纯文本生成
-- **AND** 可以直接更改地址、模型和密钥，无 info、seed、轮次、并发字段、额外运行按钮或隐藏的第三方节点依赖
+- **AND** 可以直接更改地址、模型和密钥，最大并发数 max_concurrency 作为末尾可选整数控件，范围 1～16，默认 2，旧输入缺省同样取 2。无 info、seed、轮次、额外运行按钮或隐藏的第三方节点依赖
 
 #### Scenario: Reject invalid configuration before transmission
 
-- **WHEN** 密钥缺失、提示词全空白、模型为空、地址非法、参数类型或枚举不合法，或生成张数为 0、17、非整数或布尔值
+- **WHEN** 密钥缺失、提示词全空白、模型为空、地址非法、参数类型或枚举不合法，或生成张数、最大并发数任一为 0、17、非整数或布尔值
 - **THEN** 在网络调用前给出指向控件的中文错误，上传和生成调用数均为零
 
 ### Requirement: IMG-02 Complete ordered references
@@ -62,31 +62,37 @@
 #### Scenario: RunningHub asynchronous integration
 
 - **WHEN** 选择 RunningHub，接三张图生成四张，模拟上传乱序和多次查询
-- **THEN** 三张图各上传一次，恢复引用顺序后并发创建四个带完整 imageUrls 的任务。每个 taskId 只查询其自身状态，查询不增加生成数
+- **THEN** 三张图各上传一次，恢复引用顺序后按并发上限创建四个带完整 imageUrls 的任务。每个 taskId 只查询其自身状态，查询不增加生成数
 - **AND** 无图跳过上传并选择文生图。任一上传失败时创建数为零。已提交但响应未知、查询超时或终态失败均不得重建任务。查询遇到瞬时传输失败或无法解析的响应时在剩余预算内继续轮询，不立即判定失败
 
 ### Requirement: IMG-04 One generation per requested image
 
-预检与素材准备成功后，系统 SHALL 一次并发启动 N 个生成请求，N 等于生成张数。任何编号最多提交一次，不设额外的十路上限，不自动补发、重试创建或切换服务商。上传、查询和下载不计入生成数。
+预检与素材准备成功后，系统 SHALL 按编号调度 N 张，N 等于生成张数。同时处理的编号数不超过 min(N, max_concurrency)，从请求构造直至终态、下载与解码完成才释放名额。任何编号最多提交一次，不设额外的十路上限，不自动补发、重试创建或切换服务商。上传、查询和下载不计入生成数。
 
 #### Scenario: Concurrency independent of input count
 
-- **WHEN** 对每个整数 N 从 1 到 16 分别执行，模拟传输层暂不放行任一生成响应
+- **WHEN** 对每个整数 N 从 1 到 16 分别执行，最大并发数设为 16，模拟传输层暂不放行任一生成响应
 - **THEN** 首个响应返回前已观察到 N 个生成提交，每份请求有完整的参考图组。释放响应后本次总提交数仍为 N
+
+#### Scenario: Bounded rolling concurrency
+
+- **WHEN** 目标 4，最大并发数 2，第 1 张被阻塞，第 2 张失败、第 3 张成功
+- **THEN** 首先只启动 1、2。第 2 张失败即启动 3，3 完成即启动 4，无需等待 1。每项均只处理一次，每次完成均更新进度，等待名额不占用网络超时
+- **AND** 上限 1 时串行。取消后不再启动待处理编号，已发仅按真正进入生成传输的编号计算
 
 #### Scenario: Interrupt and timeouts
 
-- **WHEN** 在素材准备期间取消，或在 N 个生成请求已发出后取消
+- **WHEN** 在素材准备期间取消，或部分或全部生成请求已发出后取消
 - **THEN** 不再启动新的网络操作，释放本地待处理任务与连接并传播宿主中断，不宣称远端已撤销。单项正常超时仅记为该项失败，不触发补发
 
 ### Requirement: IMG-05 Stable results and failures
 
-系统 SHALL 返回槽 0 `images` IMAGE 列表（`is_output_list=True`）、槽 1 `response` STRING、槽 2 `status` STRING。成功图按原请求编号升序逐张组成 CPU float32 RGB 张量列表，每项形状 [1,H,W,3]，值域 0–1，项数等于成功数。禁止自动写图或使用占位图。
+系统 SHALL 返回槽 0 `images` IMAGE 列表（`is_output_list=True`）、槽 1 `response` STRING、槽 2 `status` STRING。成功图按原请求编号升序逐张组成 CPU float32 RGB 张量列表，每项形状 [1,H,W,3]，值域 0–1，项数等于成功数。每项 SHALL 保留各自解码所得的分辨率与 RGB 像素，禁止缩放、裁切、补边、二次插值、自动写图或使用占位图。
 
 #### Scenario: Out-of-order partial success
 
-- **WHEN** 4、2、3、1 依次完成，3 超时，其他图中有尺寸差异
-- **THEN** 输出列表顺序 1、2、4，每项为单项张量 [1,H,W,3]。以 1 的尺寸为准，等比缩放并居中补黑边。状态列明目标 4、已发 4、成功 3、失败 1、失败编号与原因、尺寸变化和费用风险
+- **WHEN** 并发上限为 4，4、2、3、1 依次完成，3 超时，其他图中有尺寸差异
+- **THEN** 输出列表顺序 1、2、4，每项为单项张量 [1,H,W,3]。各图尺寸可不同。状态列明目标 4、已发 4、成功 3、失败 1、失败编号与原因和费用风险
 - **AND** 有正文时与成功图片编号对应。纯图或无正文返回空串。进度按完成数更新，失败也计入完成数
 
 #### Scenario: Downstream list selection
@@ -263,7 +269,7 @@
 #### Scenario: First request failed and later images differ in size
 
 - **WHEN** 1 失败，2 与 3 成功且尺寸不同，3 先于 2 返回
-- **THEN** 输出按 2、3 排列，以 2 为基准，仅报告 3 被调整。正文、失败和尺寸说明均使用原始编号
+- **THEN** 输出按 2、3 排列并保留两张各自的尺寸。正文、失败和日志均使用原始编号，不报告尺寸对齐
 
 #### Scenario: SDK progress updates
 
@@ -336,7 +342,7 @@ Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdo
 #### Scenario: Concurrent completion and repeated batches
 
 - **WHEN** 同一节点连续生成，前一批的 3 先失败，1、2 随后成功
-- **THEN** 各批使用独立短编号。开头给出节点、时间、服务主机、协议、模型、有效画面设置、参考图数、目标并发及超时。每项完成后立即打印原编号和耗时，成功含原图尺寸，失败按 WARNING 给出受控原因。正常 INFO 不逐张重复打印开始
+- **THEN** 各批使用独立短编号。开头给出节点、时间、服务主机、协议、模型、有效画面设置、参考图数、目标张数、并发上限及超时。每项完成后立即打印原编号和耗时，成功含原图尺寸，失败按 WARNING 给出受控原因。正常 INFO 不逐张重复打印开始
 - **AND** 汇总含耗时、目标、已发、成功、失败和失败编号。按原编号交付成图。准备失败明确已发 0，中断不把迟到结果报为完成
 
 #### Scenario: Response truncated or absent
@@ -344,3 +350,9 @@ Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdo
 - **WHEN** 生成 POST 在响应头前失败、收到 HTTP 200 后读取中断、完整返回却无法解析，或后续查询与下载失败
 - **THEN** 区分上述阶段，报告可观察的 HTTP 状态、等到响应头和读取响应体的耗时。IncompleteRead 仅按异常可证明的字节数报告已读与缺口，分块未知时不推算总长。不把传输失败定性为供应商故障或已扣费
 - **AND** 不重复生成，不将下载、查询的响应归到创建请求。日志不保留响应体、签名地址、密钥、提示词、任意异常原文或原始响应头。仅允许从指定响应头提取通过格式与敏感值检查的请求 ID，缺失或无效时省略，不影响成图
+
+#### Scenario: TLS diagnostics and timing
+
+- **WHEN** 生成、上传、查询或下载遇到直接或由 URLError 包装的 SSL 异常，或正文读取期间发生 TLS 错误
+- **THEN** 区分未取到响应头和读取中断，区分证书验证、提前 EOF、协议错误及无法细分的 SSL 异常。仅输出允许的 library、reason 及数值 errno、证书验证码等，不拼接异常原文、证书内容或未验证字段，不猜测责任方或重发
+- **AND** 生成日志记录相对本批起点的实际传输开始时间及请求体字节数。等待并发名额与响应等待分开，普通超时和连接重置可区分
