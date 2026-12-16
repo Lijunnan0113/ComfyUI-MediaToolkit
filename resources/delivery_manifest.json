@@ -1048,6 +1048,18 @@
     "sha256": "776ab4e4e00520ad2e9adbf2a259d992e4a0fabd771dd682fec60064bbbffd63"
   },
   {
+    "path": "openspec/changes/clarify-node-responsibilities/proposal.md",
+    "sha256": "47f4a1b3a21a31b0df7e07eb2dedd9a193d243449a8c46b551e1612e518216d6"
+  },
+  {
+    "path": "openspec/changes/clarify-node-responsibilities/specs/delivery-verification/spec.md",
+    "sha256": "53343223fd74b5d816f360c2004a27d3496e576330183ff21e3eaea2cf5d344d"
+  },
+  {
+    "path": "openspec/changes/clarify-node-responsibilities/tasks.md",
+    "sha256": "1422adcfed444e813d7c9d78eedbde3cd566ab6db306211ed84d8cc752472977"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
