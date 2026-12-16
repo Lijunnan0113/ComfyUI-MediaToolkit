@@ -13,7 +13,7 @@
 | images | COMFY_AUTOGROW_V3 | — | 可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；合计上限 14 张，保留重复引用与各自比例。留空或空批次/空列表端口视为无参考图。 |
 | prompt | STRING |  | 多行文本，可直填或连接单个 STRING。保留内部换行，去除首尾空白后不能为空。图 1、图 2 按参考图展开次序理解。 |
 | api_format | COMFY_DYNAMICCOMBO_V3 | — | 按所选协议构造请求与解析响应：Gemini 原生（默认 API易路径）、OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。切换协议只显示适用字段，不自动发送请求。 |
-| api_key | STRING |  | 默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 记录在节点目录 api_key_store.json（权限 0600，勿分享）；重新打开工作流或重启宿主后可恢复，更换地址后仍沿用该节点记录。直接粘贴完整密钥可替换旧值（经典画布弹窗内按回车确认）。未启用扩展时明文可能随工作流或图片元数据保存。 |
+| api_key | STRING |  | 默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 与 Base URL 记录在节点目录 api_key_store.json（权限 0600，勿分享）；重新打开工作流或重启宿主后可恢复；更换服务地址后需重新填写。直接粘贴完整密钥可替换旧值（经典画布弹窗内按回车确认）。未启用扩展时明文可能随工作流或图片元数据保存。 |
 | base_url | STRING | https://api.apiyi.com | 服务根地址，仅 HTTPS，允许末尾斜杠；Gemini 另接受以 /v1beta 结尾的地址。拒绝查询串、片段、凭据与完整请求地址。默认 API易：https://api.apiyi.com |
 | model | STRING | gemini-nano-banana-2.1 | 服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。 |
 | image_count | INT | 1 | 本次希望得到的成图总数（1～16），同时决定并发请求数量：选 N 张即同时发起 N 个生成请求，每个请求都带齐全部参考图。默认预设每张单独请求，大批量 4K 会显著增加内存与费用。 |

@@ -19,6 +19,20 @@ def has_mask(value):
     return isinstance(value, str) and MASK_CHARACTER in value
 
 
+def mask_matches(stored_key, submitted):
+    """遮罩与已存密钥是否一致：长度须一致且非圆点字符逐位一致；全圆点旧版遮罩按兼容接受。"""
+    if not isinstance(submitted, str) or MASK_CHARACTER not in submitted:
+        return False
+    if all(character == MASK_CHARACTER for character in submitted):
+        return True
+    if len(submitted) != len(stored_key):
+        return False
+    return all(
+        character == MASK_CHARACTER or character == stored_key[index]
+        for index, character in enumerate(submitted)
+    )
+
+
 def _node_key(node_id):
     if node_id is None:
         return None
@@ -33,9 +47,12 @@ def _load_nodes():
         return {}
     except (OSError, ValueError):
         logger.warning("API Key 本机记录无法读取，将按未保存处理。")
-        return {}
+        return None
     nodes = payload.get("nodes") if isinstance(payload, dict) else None
-    return nodes if isinstance(nodes, dict) else {}
+    if not isinstance(nodes, dict):
+        logger.warning("API Key 本机记录形态不符合预期，将按未保存处理。")
+        return None
+    return nodes
 
 
 def _write_nodes(nodes):
@@ -52,22 +69,29 @@ def _write_nodes(nodes):
         except OSError:
             pass
         os.replace(temp_path, STORE_FILE)
+        return True
     except OSError:
         logger.warning("API Key 本机记录无法写入，重新打开工作流后可能需要重新填写。")
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
+        return False
 
 
-def lookup_saved_key(node_id):
+def lookup_saved_key(node_id, base_url=None):
     node_key = _node_key(node_id)
     if node_key is None:
         return None
     with _store_lock:
-        entry = _load_nodes().get(node_key)
+        nodes = _load_nodes()
+    if nodes is None:
+        return None
+    entry = nodes.get(node_key)
     if not isinstance(entry, dict):
         return None
     stored_key = entry.get("api_key")
     if not isinstance(stored_key, str) or not stored_key or has_mask(stored_key):
+        return None
+    if base_url is not None and entry.get("base_url") != base_url:
         return None
     return stored_key
 
@@ -75,14 +99,19 @@ def lookup_saved_key(node_id):
 def save_key(node_id, api_key, base_url):
     node_key = _node_key(node_id)
     if node_key is None:
-        return
+        return False
     with _store_lock:
         nodes = _load_nodes()
+        if nodes is None:
+            logger.warning("API Key 本机记录无法读取，未覆盖已有文件。")
+            return False
         if nodes.get(node_key) == {"api_key": api_key, "base_url": base_url}:
-            return
+            return True
         nodes[node_key] = {"api_key": api_key, "base_url": base_url}
-        _write_nodes(nodes)
+        written = _write_nodes(nodes)
+    if written:
         logger.info("API Key 已按节点 %s 写入本机记录。", node_key)
+    return written
 
 
 def forget_key(node_id):
@@ -91,17 +120,18 @@ def forget_key(node_id):
         return
     with _store_lock:
         nodes = _load_nodes()
-        if node_key in nodes:
-            del nodes[node_key]
-            _write_nodes(nodes)
+        if not nodes or node_key not in nodes:
+            return
+        del nodes[node_key]
+        _write_nodes(nodes)
 
 
 def resolve_submitted_key(value, base_url, node_id=None):
-    """解析提交的直填值：明文直接使用并按节点 ID 记录，遮罩从该节点本机记录恢复。"""
+    """解析提交的直填值：明文直接使用并按节点 ID 与地址记录，遮罩只在记录匹配时恢复。"""
     if has_mask(value):
-        stored = lookup_saved_key(node_id)
-        if stored is None:
-            raise ValueError("API Key 仅剩遮罩且本机无保存记录，请重新填写完整密钥")
+        stored = lookup_saved_key(node_id, base_url)
+        if stored is None or not mask_matches(stored, value):
+            raise ValueError("API Key 仅剩遮罩且与本机记录不匹配（节点或服务地址已变化），请重新填写完整密钥")
         logger.info("API Key 按节点 %s 从本机记录恢复。", _node_key(node_id))
         return stored
     if value.startswith(LEGACY_CIPHER_PREFIX):

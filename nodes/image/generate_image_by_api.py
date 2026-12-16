@@ -61,7 +61,7 @@ def _validate_config(
     if aspect_ratio not in capability["ratios"]:
         _reject("画面比例必须从当前协议支持的选项中选择；请重新选择画面比例")
     clean_base_url = validate_base_url(base_url, api_format)
-    clean_model = validate_model_id(model)
+    clean_model = validate_model_id(model, api_format)
     clean_key = resolve_api_key(api_key, api_format, base_url, node_id=node_id)
     return {
         **selection,
@@ -330,8 +330,8 @@ class GenerateImageByAPI(io.ComfyNode):
                     tooltip=(
                         "默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。"
                         "直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。"
-                        "启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 记录在节点目录 api_key_store.json（权限 0600，勿分享）；"
-                        "重新打开工作流或重启宿主后可恢复，更换地址后仍沿用该节点记录。直接粘贴完整密钥可替换旧值（经典画布弹窗内按回车确认）。"
+                        "启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 与 Base URL 记录在节点目录 api_key_store.json（权限 0600，勿分享）；"
+                        "重新打开工作流或重启宿主后可恢复；更换服务地址后需重新填写。直接粘贴完整密钥可替换旧值（经典画布弹窗内按回车确认）。"
                         "未启用扩展时明文可能随工作流或图片元数据保存。"
                     ),
                 ),

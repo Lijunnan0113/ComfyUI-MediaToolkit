@@ -4,8 +4,19 @@ const fs = require('node:fs');
 delete globalThis.crypto;
 const source = fs.readFileSync('web/api_key.js', 'utf8').replace(/^import .*;$/gm, '');
 let extension;
+// web/api_key.js 在 Vue 兜底查询与文档级事件委托时使用 document；离线测试提供最小 stub。
+const documentStub = {
+  listeners: {},
+  addEventListener(name, fn) { (this.listeners[name] ||= []).push(fn); },
+  removeEventListener(name, fn) {
+    const list = this.listeners[name] || [];
+    const index = list.indexOf(fn);
+    if (index >= 0) list.splice(index, 1);
+  },
+  querySelector: () => null,
+};
 const app = { registerExtension: (ext) => { extension = ext; } };
-new Function('app', source)(app);
+new Function('app', 'document', source)(app, documentStub);
 // nodeCreated 的 100ms 等待只为等宿主挂载控件；测试里直接提供控件元素，不必等待真实延时。
 const realSetTimeout = setTimeout;
 globalThis.setTimeout = (fn) => realSetTimeout(fn, 0);
@@ -19,13 +30,17 @@ function maskKey(value) {
 
 function fakeElement() {
   const listeners = {};
-  return {
+  const element = {
     value: '', type: 'text', autocomplete: '', listeners, start: 0, end: 0,
+    isConnected: true,
     select() { this.start = 0; this.end = this.value.length; },
     addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
     fire(name, event = {}) { for (const fn of listeners[name] || []) fn(event); },
   };
+  return element;
 }
+
+const createdWidgets = [];
 
 async function create(initial = '') {
   const input = fakeElement();
@@ -35,7 +50,9 @@ async function create(initial = '') {
     element: { querySelector: (selector) => selector === 'input' ? input : null },
   };
   const other = { name: 'base_url', value: 'https://api.apiyi.com/' };
-  await extension.nodeCreated({ comfyClass: 'MediaToolkit_GenerateImageByAPI', id: 136, widgets: [key, other] });
+  const node = { comfyClass: 'MediaToolkit_GenerateImageByAPI', id: 136, widgets: [key, other] };
+  await extension.nodeCreated(node);
+  createdWidgets.push({ node, key, input });
   return { key, input };
 }
 
@@ -65,7 +82,7 @@ async function verify() {
   assert.equal(input.type, 'password');
   assert.equal(input.autocomplete, 'off');
 
-  // Vue 画布逐字输入：每次按键回调都不能把遮罩拼进后续字符。
+  // Vue 画布逐字输入：明文只留在输入元素与内存态，控件值保持遮罩（工作流快照不含明文）。
   const secret = 'sk-' + 'a'.repeat(30) + '-tail6';
   input.fire('focus');
   let partial = '';
@@ -73,8 +90,9 @@ async function verify() {
     partial += ch;
     key.value = partial;
     key.callback(partial);
-    assert.equal(key.value, partial);
     assert.equal(key.serializeValue(), partial);
+    assert.ok(key.value.includes('•') || key.value === '');
+    assert.ok(!JSON.stringify({ v: key.value }).includes(partial));
   }
   input.value = partial;
   input.fire('blur');
@@ -82,19 +100,29 @@ async function verify() {
   assert.equal(key.serializeValue(), secret);
   const maskedWorkflow = key.value;
 
-  // Vue 画布整栏粘贴：即使输入框里仍是旧遮罩，也以粘贴的完整值替换。
+  // Vue 画布整栏粘贴：粘贴经 document 捕获阶段委托，整栏替换内存态明文并写回输入框。
   const pasted = [];
   for (const raw of ['vue-paste-key-1234567890', 'vue-paste-key-0987654321']) {
     const field = await create(maskedWorkflow);
     const el = field.input;
     el.fire('focus');
     let prevented = false;
-    el.fire('paste', {
+    let stopped = false;
+    const pasteEvent = {
+      target: el,
       clipboardData: { getData: () => raw },
       preventDefault() { prevented = true; },
-    });
+      stopImmediatePropagation() { stopped = true; },
+    };
+    for (const fn of documentStub.listeners.paste || []) fn(pasteEvent);
     assert.equal(prevented, true);
-    assert.equal(el.value, maskKey(raw));
+    assert.equal(stopped, true);
+    assert.equal(el.value, raw);
+    assert.ok(field.key.value.includes('•'));
+    assert.equal(field.key.serializeValue(), raw);
+    // Vue 响应式状态随后把输入框值经 callback 写回；明文不进入控件值。
+    field.key.callback(field.key.value);
+    el.fire('blur');
     assert.equal(field.key.value, maskKey(raw));
     assert.equal(field.key.serializeValue(), raw);
     pasted.push(raw);
@@ -143,10 +171,14 @@ async function verify() {
   assert.equal(maskKey('test-secret'), '•'.repeat('test-secret'.length));
   assert.equal(maskKey(secret), secret.slice(0, 6) + '•'.repeat(secret.length - 12) + secret.slice(-6));
 
+  // 清理后台轮询定时器，让 Node 进程自然退出。
+  for (const created of createdWidgets) created.node?._mtkApiKeyCleanup?.();
+
   process.stdout.write(JSON.stringify({
     mask: maskKey('test-secret'),
     secret,
     maskedWorkflow,
+    widgetValueStaysMasked: true,
     pastedCount: pasted.length,
     pastedMasks: pasted.map(maskKey),
   }));

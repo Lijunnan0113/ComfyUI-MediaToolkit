@@ -10,6 +10,7 @@ import ipaddress
 import json
 import logging
 import os
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -67,8 +68,16 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         )
 
 
+class _GuardedHTTPSHandler(urllib.request.HTTPSHandler):
+    """连接前复核域名解析地址均为全局公网地址，防止解析到内网或回环。"""
+
+    def https_open(self, req):
+        _ensure_connection_destination(req.full_url)
+        return super().https_open(req)
+
+
 def build_opener() -> urllib.request.OpenerDirector:
-    return urllib.request.build_opener(_NoRedirect())
+    return urllib.request.build_opener(_NoRedirect(), _GuardedHTTPSHandler())
 
 
 def _reject(reason: str):
@@ -140,8 +149,11 @@ def validate_base_url(base_url, protocol):
     return f"https://{parsed.netloc}{path}"
 
 
-def validate_model_id(model):
-    """校验模型名（设计 §2.1）：非空、去首尾空白、拒绝 URL/查询参数/路径分隔符。"""
+_PATH_MODEL_PROTOCOLS = frozenset(("v1beta/models", "runninghub-/openapi/v2"))
+
+
+def validate_model_id(model, protocol=None):
+    """校验模型名（设计 §2.1）：URL 路径段协议拒绝分隔符，JSON 协议允许厂商前缀斜杠。"""
     if not isinstance(model, str):
         _reject("模型名必须是文本")
     value = model.strip()
@@ -151,8 +163,13 @@ def validate_model_id(model):
         _reject("模型名不允许是完整 URL，请仅填写模型 ID")
     if "?" in value or "&" in value or "=" in value:
         _reject("模型名不允许包含查询参数")
-    if "/" in value or "\\" in value or ".." in value:
+    path_segment = protocol is None or protocol in _PATH_MODEL_PROTOCOLS
+    if path_segment and ("/" in value or "\\" in value or ".." in value):
         _reject("模型名不允许包含路径分隔符或目录跳转")
+    if "\\" in value or ".." in value:
+        _reject("模型名不允许包含路径分隔符或目录跳转")
+    if any(character.isspace() or not character.isprintable() for character in value):
+        _reject("模型名不允许包含空白或控制字符")
     return value
 
 
@@ -172,22 +189,98 @@ def validate_download_url(url):
     return raw
 
 
-def _check_public_host(host, label):
+def _parse_ip_literal(host):
+    """识别标准与历史简写 IPv4（127.1、十进制、十六进制、八进制）及 IPv6 字面量。"""
     try:
-        addr = ipaddress.ip_address(host)
+        return ipaddress.ip_address(host)
     except ValueError:
-        if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
-            _reject(f"{label}地址不允许指向本机或本地域")
-        return
-    if (
+        pass
+    parts = host.split(".")
+    if not 1 <= len(parts) <= 4 or any(part == "" for part in parts):
+        return None
+    values = []
+    for part in parts:
+        try:
+            if part.lower().startswith("0x"):
+                values.append(int(part, 16))
+            elif len(part) > 1 and part.startswith("0"):
+                values.append(int(part, 8))
+            else:
+                values.append(int(part, 10))
+        except ValueError:
+            return None
+    if any(value < 0 or value > 0xFFFFFFFF for value in values):
+        return None
+    last = values.pop()
+    if any(value > 255 for value in values):
+        return None
+    if last >= 256 ** (4 - len(values)):
+        return None
+    number = 0
+    for value in values:
+        number = (number << 8) | value
+    number = (number << (8 * (4 - len(values)))) | last
+    try:
+        return ipaddress.IPv4Address(number)
+    except ValueError:
+        return None
+
+
+def _is_global_address(addr):
+    return bool(addr.is_global) and not (
         addr.is_private
         or addr.is_loopback
         or addr.is_link_local
         or addr.is_reserved
         or addr.is_multicast
         or addr.is_unspecified
+    )
+
+
+def _check_public_host(host, label):
+    if not isinstance(host, str) or not host.strip():
+        _reject(f"{label}缺少主机名")
+    if host != host.rstrip("."):
+        _reject(f"{label}地址不允许使用尾部点形式")
+    normalized = host.lower()
+    if (
+        normalized == "localhost"
+        or normalized.endswith(".localhost")
+        or normalized.endswith(".local")
+        or normalized.endswith(".internal")
     ):
+        _reject(f"{label}地址不允许指向本机或本地域")
+    addr = _parse_ip_literal(normalized)
+    if addr is None:
+        if "." not in normalized:
+            _reject(f"{label}地址不允许使用本机或内网单标签主机名")
+        return
+    if not _is_global_address(addr):
         _reject(f"{label}地址不允许指向内网或本机")
+
+
+def _ensure_connection_destination(url):
+    """默认传输连接前复核：域名解析后的全部地址必须为全局公网地址。"""
+    parsed = _split_url(url, "请求地址")
+    host = parsed.hostname or ""
+    _check_public_host(host, "请求地址")
+    normalized = host.lower()
+    if _parse_ip_literal(normalized) is not None:
+        return
+    try:
+        infos = socket.getaddrinfo(normalized, parsed.port or 443, type=socket.SOCK_STREAM)
+    except OSError:
+        _reject("请求地址域名解析失败，已拒绝连接")
+    if not infos:
+        _reject("请求地址域名解析失败，已拒绝连接")
+    for info in infos:
+        address = str(info[4][0]).split("%", 1)[0]
+        try:
+            addr = ipaddress.ip_address(address)
+        except ValueError:
+            _reject("请求地址解析结果无效，已拒绝连接")
+        if not _is_global_address(addr):
+            _reject("请求地址解析到内网或本机，已拒绝连接")
 
 
 def resolve_api_key(api_key, protocol, base_url, node_id=None):

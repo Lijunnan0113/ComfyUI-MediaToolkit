@@ -563,14 +563,22 @@ def runninghub_poll(control, config, task_id):
         remaining = RH_POLL_TOTAL_SECONDS - (control.clock() - start)
         if remaining < 1:
             break
-        status, body = post_json(
-            control, url, config["api_key"], {"taskId": task_id},
-            timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
-        )
+        try:
+            status, body = post_json(
+                control, url, config["api_key"], {"taskId": task_id},
+                timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
+            )
+        except TransportError:
+            logger.warning("RunningHub 查询传输失败，继续等待。")
+            continue
         if status != 200:
             logger.warning("RunningHub 查询返回 HTTP %s，继续等待。", status)
             continue
-        parsed = _parse_json(body, "RunningHub 查询")
+        try:
+            parsed = _parse_json(body, "RunningHub 查询")
+        except ProtocolError:
+            logger.warning("RunningHub 查询响应无法解析，继续等待。")
+            continue
         data_section = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
         state = str(parsed.get("status") or data_section.get("status") or "").upper()
         if state == "FAILED":

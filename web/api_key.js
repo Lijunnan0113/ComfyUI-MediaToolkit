@@ -22,8 +22,9 @@ app.registerExtension({
         if (!apikey) return;
 
         // ── apikey 密码遮盖（参照 ComfyUI-relayapi 的 _realKey / callback / serializeValue）──
+        // 控件值（widget.value）始终只保存遮罩；明文只存在于输入元素与内存态 _realKey，
+        // 避免编辑期间工作流序列化或队列元数据写入明文。
         apikey._realKey = apikey.value || "";
-        apikey._editing = false;
         if (apikey._realKey) apikey.value = maskKey(apikey._realKey);
 
         const origCallback = apikey.callback;
@@ -32,9 +33,6 @@ app.registerExtension({
                 apikey._realKey = "";
             } else if (!String(v).includes("•")) {
                 apikey._realKey = String(v);
-            }
-            // Vue 画布每次按键都会回调：编辑期间保持输入框显示正在输入的值，结束编辑后再写回遮罩。
-            if (!apikey._editing && !String(apikey.value).includes("•")) {
                 apikey.value = maskKey(apikey._realKey);
             }
             if (origCallback) origCallback.call(this, apikey._realKey);
@@ -55,31 +53,46 @@ app.registerExtension({
             apikey.value = maskKey(text);
         };
 
+        let boundInput = null;
+
         const bindInput = (el) => {
             if (!el || el._mtkApiKeyBound) return;
             el._mtkApiKeyBound = true;
+            boundInput = el;
             el.type = "password";
             el.autocomplete = "off";
             el.addEventListener("focus", () => {
-                apikey._editing = true;
                 el.value = apikey._realKey;
             });
-            el.addEventListener("paste", (event) => {
-                const text = event.clipboardData?.getData("text/plain");
-                if (!text) return;
-                event.preventDefault();
-                apikey._editing = true;
-                commit(text);
-                el.value = apikey.value;
-            });
             el.addEventListener("blur", () => {
-                apikey._editing = false;
                 const text = el.value;
                 if (text === "") apikey._realKey = "";
                 else if (!text.includes("•")) apikey._realKey = text;
                 apikey.value = maskKey(apikey._realKey);
+                el.value = apikey.value;
             });
         };
+
+        // Vue 画布每次按键都会把 DOM 值写入响应式控件状态并回调；在捕获阶段拦截输入与粘贴，
+        // 只更新内存态 _realKey，让 widget.value 保持遮罩。绑定随 Vue 节点折叠/展开重建。
+        const onDocumentInput = (event) => {
+            if (!boundInput || event.target !== boundInput) return;
+            event.stopImmediatePropagation();
+            const text = boundInput.value;
+            if (text === "") apikey._realKey = "";
+            else if (!text.includes("•")) apikey._realKey = text;
+        };
+        const onDocumentPaste = (event) => {
+            if (!boundInput || event.target !== boundInput) return;
+            const text = event.clipboardData?.getData("text/plain");
+            if (!text) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            apikey._realKey = text;
+            boundInput.value = text;
+        };
+        document.addEventListener("input", onDocumentInput, true);
+        document.addEventListener("paste", onDocumentPaste, true);
 
         const findVueInput = () => {
             if (apikey.inputEl) return apikey.inputEl;
@@ -93,16 +106,18 @@ app.registerExtension({
 
         const bindIfReady = () => {
             const input = findVueInput();
-            if (!input) return false;
-            bindInput(input);
+            if (!input) {
+                if (boundInput && !boundInput.isConnected) boundInput = null;
+                return false;
+            }
+            if (input !== boundInput || !input._mtkApiKeyBound) {
+                boundInput = input;
+                bindInput(input);
+            }
             return true;
         };
-        if (!bindIfReady()) {
-            let tries = 0;
-            const timer = setInterval(() => {
-                if (bindIfReady() || ++tries >= 40) clearInterval(timer);
-            }, 250);
-        }
+        bindIfReady();
+        const timer = setInterval(bindIfReady, 500);
 
         // 经典画布：沿用宿主弹窗确认，弹窗内粘贴整栏替换旧遮罩。
         apikey.onClick = ({ canvas, e }) => {
@@ -118,6 +133,12 @@ app.registerExtension({
                 pasted = true;
                 input.select();
             });
+        };
+
+        node._mtkApiKeyCleanup = () => {
+            clearInterval(timer);
+            document.removeEventListener("input", onDocumentInput, true);
+            document.removeEventListener("paste", onDocumentPaste, true);
         };
     },
 });

@@ -63,7 +63,7 @@
 
 - **WHEN** 选择 RunningHub，接三张图生成四张，模拟上传乱序和多次查询
 - **THEN** 三张图各上传一次，恢复引用顺序后并发创建四个带完整 imageUrls 的任务。每个 taskId 只查询其自身状态，查询不增加生成数
-- **AND** 无图跳过上传并选择文生图。任一上传失败时创建数为零。已提交但响应未知、查询超时或终态失败均不得重建任务
+- **AND** 无图跳过上传并选择文生图。任一上传失败时创建数为零。已提交但响应未知、查询超时或终态失败均不得重建任务。查询遇到瞬时传输失败或无法解析的响应时在剩余预算内继续轮询，不立即判定失败
 
 ### Requirement: IMG-04 One generation per requested image
 
@@ -96,14 +96,14 @@
 
 ### Requirement: IMG-06 Credential isolation
 
-系统 SHALL 优先使用直填 Key，仅当 Gemini 协议、精确默认服务地址和空 Key 同时成立时才回退至 `APIYI_API_KEY`。鉴权凭据只能传给配置的 API 服务。节点 SHALL 明示未受控件保护的明文输入、排队请求及本机记录可能包含原文；宿主进程 SHALL 按节点 ID 将直填密钥登记在节点目录本机记录 `api_key_store.json`（权限 0600，已加入 `.gitignore`），参照 ComfyUI-relayapi 的节点设置持久化。
+系统 SHALL 优先使用直填 Key，仅当 Gemini 协议、精确默认服务地址和空 Key 同时成立时才回退至 `APIYI_API_KEY`。鉴权凭据只能传给配置的 API 服务。节点 SHALL 明示未受控件保护的明文输入、排队请求及本机记录可能包含原文；宿主进程 SHALL 按节点 ID 与 Base URL 将直填密钥登记在节点目录本机记录 `api_key_store.json`（权限 0600，已加入 `.gitignore`），参照 ComfyUI-relayapi 的节点设置持久化。画布、普通工作流及队列内嵌工作流只保留遮罩；编辑期间明文不得进入控件序列化值或工作流快照。
 
 #### Scenario: Browser-entered API key
 
 - **WHEN** 在任意访问地址（包括经 HTTP 访问 127.0.0.1 或局域网地址，不要求安全上下文）的已加载扩展节点中填写密钥并排队
-- **THEN** 画布与普通工作流只保留遮罩，执行时使用本次填写的完整密钥；前端不依赖 Web Crypto、HTTPS 或 localhost
-- **AND** 首次提交的完整密钥按节点 ID 写入本机记录；重新打开工作流或重启宿主进程后仅剩遮罩时，执行从本机记录恢复同一密钥。同一密钥重复排队保持相同的输入值
-- **AND** 排队校验不拒绝仅遮罩字面量；执行阶段仅剩遮罩且无节点记录或收到旧版密文占位时阻止生成，不回退到明文或环境密钥。遮罩恢复按节点 ID 匹配，不因服务地址变化拒绝。外部客户端原有的明文 API 输入仍可用
+- **THEN** 画布与普通工作流只保留遮罩，执行时使用本次填写的完整密钥；前端不依赖 Web Crypto、HTTPS 或 localhost。编辑期间明文只存在于输入元素与内存态，不写入控件值与工作流序列化快照
+- **AND** 首次提交的完整密钥按节点 ID 与 Base URL 写入本机记录；重新打开工作流或重启宿主进程后仅剩遮罩时，执行仅在节点 ID 与 Base URL 精确匹配且遮罩长度及非圆点字符与记录密钥一致时恢复同一密钥；地址变化、遮罩不匹配或无记录时要求重填，不向新地址发送旧密钥。同一密钥重复排队保持相同的输入值
+- **AND** 排队校验不拒绝仅遮罩字面量；执行阶段仅剩遮罩且无匹配记录或收到旧版密文占位时阻止生成，不回退到明文或环境密钥。外部客户端原有的明文 API 输入仍可用
 
 #### Scenario: Replace a masked key by pasting
 
@@ -173,6 +173,16 @@
 - **THEN** 保留代理前缀，按完整末尾路径段拼接一次版本与端点。Images 的 generations 与 edits 均适用。RunningHub 沿用根地址拼接 /openapi/v2 的规则
 - **AND** 版本路径重复、已知错配版本、完整请求端点、查询串、片段或内嵌凭据在本地拒绝。不得把路径中间的 v1 字样当成版本删除
 
+#### Scenario: Public destination enforcement
+
+- **WHEN** Base URL 或结果图地址使用回环、私网、链路本地、CGNAT、保留地址、本地域或尾点/短写/十进制/十六进制/八进制 IPv4 形式，或域名解析到上述非全局地址
+- **THEN** 地址预检与默认传输连接前校验拒绝该目标；域名在连接前解析且任一解析地址非全局即拒绝。拒绝信息不回显敏感值
+
+#### Scenario: Model IDs by transport
+
+- **WHEN** 模型名含 `/`、`\` 或 `..`，分别用于 URL 路径段协议（Gemini、RunningHub）与 JSON 请求体协议（Images、Chat）
+- **THEN** URL 路径段协议在本地拒绝路径分隔符与目录跳转；JSON 请求体协议允许带厂商前缀的 `/`，仍拒绝完整 URL、查询参数、控制字符与首尾空白外的空白
+
 #### Scenario: Mixed tensors and invalid references
 
 - **WHEN** 宿主列表或批次中包含 CPU 可读的有限浮点图像，包括 BF16、FP16 和 FP32，像素范围为 [0,1]
@@ -222,7 +232,7 @@
 #### Scenario: Independent request and polling deadlines
 
 - **WHEN** 单项请求超时、服务端限流、创建结果未知或查询耗尽预算
-- **THEN** 普通单项失败不取消其他编号，任何编号至多尝试一次创建。RunningHub 仅查询原 taskId，等待和查询都受剩余 600 秒轮询预算约束，预算耗尽后不再发请求
+- **THEN** 普通单项失败不取消其他编号，任何编号至多尝试一次创建。RunningHub 仅查询原 taskId，等待和查询都受剩余 600 秒轮询预算约束，预算耗尽后不再发请求；预算内的瞬时查询传输失败或无法解析响应继续轮询
 - **AND** 明确终态立即停止查询。状态未知时不得宣称任务未创建或建议自动重建
 
 #### Scenario: Stopped transport and late results
