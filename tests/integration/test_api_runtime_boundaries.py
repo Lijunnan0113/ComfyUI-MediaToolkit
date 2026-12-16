@@ -108,7 +108,7 @@ def test_untrusted_diagnostics_do_not_echo(stage, monkeypatch, caplog):
     elif stage == "construction":
         monkeypatch.setattr(protocols, "build_generation_request", fail)
     elif stage == "encode":
-        monkeypatch.setattr(protocols, "compress_png", fail)
+        monkeypatch.setattr(protocols, "encode_png", fail)
         overrides["images"] = {"image_1": [tensor_from_color(RED)]}
     elif stage == "chat":
         branch = "chat"

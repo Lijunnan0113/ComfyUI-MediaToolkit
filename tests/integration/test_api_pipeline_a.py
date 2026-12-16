@@ -399,9 +399,38 @@ def test_a07_fourteen_references_kept_fifteen_rejected_duplicates_kept():
 def test_a07_preparation_does_not_mutate_input_tensor():
     frame = tensor_from_color(RED).clone()
     before = frame.clone()
-    protocols.collect_reference_images({"image_1": [frame]})
-    protocols.compress_png(protocols.collect_reference_images({"image_1": [frame]})[0].pixels, "x")
+    run_node(RecordingTransport(("generateContent", gemini_ok())), images={"image_1": [frame]})
     assert torch.equal(frame, before)
+
+
+def test_gemini_five_references_above_six_mib_sent_intact():
+    pixels = np.random.default_rng(51).integers(0, 256, size=(5, 680, 680, 3), dtype=np.uint8)
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    run_node(transport, images={"image_1": [torch.from_numpy(pixels).float() / 255]}, image_count=[2])
+    bodies = transport.bodies("generateContent")
+    assert len(bodies) == len(transport.calls) == 2
+    for body in bodies:
+        parts = json.loads(body)["contents"][0]["parts"]
+        images = [base64.b64decode(part["inlineData"]["data"]) for part in parts if "inlineData" in part]
+        assert len(images) == 5 and sum(map(len, images)) > 6_291_456
+        for data, expected in zip(images, pixels):
+            with Image.open(io.BytesIO(data)) as image:
+                np.testing.assert_array_equal(np.asarray(image), expected)
+
+
+def test_gemini_custom_endpoint_large_image_and_remote_413(caplog):
+    pixels = np.random.default_rng(8).integers(0, 256, size=(300, 2304, 3), dtype=np.uint8)
+    transport = RecordingTransport(("generateContent", FakeResponse(413, b"private-response")))
+    with pytest.raises(RuntimeError, match="已发 1.*HTTP 413.*请求体过大") as exc:
+        run_node(
+            transport, base_url=["https://api.example/v1beta"],
+            images={"image_1": [torch.from_numpy(pixels).float().unsqueeze(0) / 255]},
+        )
+    assert len(transport.calls) == 1 and "private-response" not in str(exc.value) + caplog.text
+    part = json.loads(transport.calls[0][1])["contents"][0]["parts"][1]
+    data = base64.b64decode(part["inlineData"]["data"])
+    with Image.open(io.BytesIO(data)) as image:
+        np.testing.assert_array_equal(np.asarray(image), pixels)
 
 
 def test_a03_js_linkage_subsets_ratios_and_isolates_instances():

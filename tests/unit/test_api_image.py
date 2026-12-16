@@ -515,12 +515,11 @@ def test_runninghub_extract_image_url_shapes():
     assert protocols.runninghub_extract_image_url({"status": "SUCCESS"}) is None
 
 
-# ── 素材压缩预算（设计 §3.2） ────────────────────────────────────────
-
-
-def test_compress_png_downscales_large_noise_image():
-    rng = np.random.default_rng(7)
-    noisy = rng.integers(0, 256, size=(3000, 3000, 3), dtype="uint8")
-    data = protocols.compress_png(noisy, "参考图 1")
-    image = Image.open(io.BytesIO(data))
-    assert max(image.size) <= protocols.api_http.GEMINI_COMPRESS_LONG_EDGE
+def test_gemini_large_reference_retains_original_rgb_pixels():
+    pixels = np.random.default_rng(7).integers(0, 256, size=(300, 2304, 3), dtype=np.uint8)
+    prepared = prepared_with([torch.from_numpy(pixels).float().unsqueeze(0) / 255])
+    (data,) = prepared.encoded
+    assert len(data) > 1_572_864
+    with Image.open(io.BytesIO(data)) as image:
+        assert image.format == "PNG" and image.size == (2304, 300)
+        np.testing.assert_array_equal(np.asarray(image), pixels)

@@ -23,10 +23,6 @@ from .api_diagnostics import HttpTrace, network_failure
 DEFAULT_BASE_URL = "https://api.apiyi.com"
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
 ENV_API_KEY = "APIYI_API_KEY"
-# Gemini 首版本地预算（设计 §3.2，不宣称为接口硬限制）。
-GEMINI_SINGLE_IMAGE_MAX_BYTES = 1_572_864  # 1.5 MB
-GEMINI_REQUEST_MAX_BYTES = 6_291_456  # 6 MB
-GEMINI_COMPRESS_LONG_EDGE = 2048
 # 远程成图下载的本地预算（设计 §3.1 实现边界）。
 DOWNLOAD_MAX_BYTES = 64 * 1024 * 1024
 DOWNLOAD_TIMEOUT_SECONDS = 120

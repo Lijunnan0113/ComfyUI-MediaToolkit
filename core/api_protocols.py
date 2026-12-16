@@ -147,19 +147,17 @@ class ProtocolError(RuntimeError):
 
 
 class PreparationError(RuntimeError):
-    """素材准备阶段失败（上传/编码/预算）；消息只含受控原因，整批未提交。"""
+    """素材准备阶段失败（上传/编码）；消息只含受控原因，整批未提交。"""
 
 
 def prepare_batch_media(control, config, references):
     """IMG-10：整批只读素材在并发前准备一次，供 N 个请求共享。
 
-    - Gemini：每张压缩一次并执行 1.5 MiB 单图 / 6 MiB 组预算；
-    - Images / Chat：每张 PNG 编码一次（惰性编码已移出请求构造）；
+    - Gemini / Images / Chat：每张参考图按原尺寸编码为 PNG，所有请求复用；
     - RunningHub：每个位置上传一次，按位置保存远端地址；任一失败抛 PreparationError，
       此时还没有任何创建请求发出。
     """
-    fmt = config["api_format"]
-    if fmt == "runninghub-/openapi/v2":
+    if config["api_format"] == "runninghub-/openapi/v2":
         uploaded = []
         for reference in references:
             control.cancel_check()
@@ -171,29 +169,17 @@ def prepare_batch_media(control, config, references):
         return PreparedRequest(config["prompt"], remote_urls=tuple(uploaded))
 
     encoded = []
-    total = 0
-    gemini = fmt == "v1beta/models"
     for reference in references:
         control.cancel_check()
-        data = _encode_reference(reference, compress=gemini)
-        if gemini:
-            total += len(data)
-            if total > api_http.GEMINI_REQUEST_MAX_BYTES:
-                raise PreparationError("参考图压缩后合计超过 Gemini 单请求 6 MB 预算，请减少参考图或降低分辨率")
-        encoded.append(data)
+        encoded.append(_encode_reference(reference))
     return PreparedRequest(config["prompt"], encoded=tuple(encoded))
 
 
-def _encode_reference(reference, *, compress=False):
-    label = f"参考图 {reference.index}"
+def _encode_reference(reference):
     try:
-        if compress:
-            return compress_png(reference.pixels, label)
         return encode_png(reference.pixels)
-    except PreparationError:
-        raise
     except Exception:
-        raise PreparationError(f"{label}编码失败，请检查素材和分辨率") from None
+        raise PreparationError(f"参考图 {reference.index}编码失败，请检查素材和分辨率") from None
 
 
 def _reject(reason):
@@ -321,28 +307,6 @@ def encode_png(pixels):
     stream = io.BytesIO()
     Image.fromarray(pixels).save(stream, format="PNG")
     return stream.getvalue()
-
-
-def compress_png(pixels, label):
-    """单图等比压缩：超过 1.5 MB 时限制长边至 2048 像素（仅缩小，不放大）。"""
-    data = encode_png(pixels)
-    if len(data) <= api_http.GEMINI_SINGLE_IMAGE_MAX_BYTES:
-        return data
-    height, width = pixels.shape[:2]
-    long_edge = max(height, width)
-    scale = min(1.0, api_http.GEMINI_COMPRESS_LONG_EDGE / long_edge)
-    if scale < 1.0:
-        new_size = (max(1, round(width * scale)), max(1, round(height * scale)))
-        resized = np.array(Image.fromarray(pixels.astype("uint8")).resize(new_size, Image.LANCZOS))
-        data = encode_png(resized)
-    if len(data) > api_http.GEMINI_SINGLE_IMAGE_MAX_BYTES:
-        # 长边已压到 2048 仍超预算：按比例继续对半压缩长边，直到达标或到达下限。
-        while len(data) > api_http.GEMINI_SINGLE_IMAGE_MAX_BYTES and max(height, width) > 256:
-            height, width = height // 2, width // 2
-            data = encode_png(np.array(Image.fromarray(pixels.astype("uint8")).resize((width, height), Image.LANCZOS)))
-        if len(data) > api_http.GEMINI_SINGLE_IMAGE_MAX_BYTES:
-            raise PreparationError(f"{label}压缩后仍超过单图 1.5 MB 预算，请降低分辨率或改用更小素材")
-    return data
 
 
 # ── GPT Image 2 尺寸换算（复用原仓库规则） ─────────────────────────────
@@ -837,6 +801,7 @@ def parse_generation_response(api_format, status, body):
             401: "鉴权失败，请核对 API Key",
             403: "无权限访问该模型或地址",
             404: "地址或模型不存在，请核对 Base URL 与模型名",
+            413: "HTTP 413，服务端报告请求体过大",
         }.get(status, f"HTTP {status}")
         raise ProtocolError(f"生成请求失败（{hint}）；未回显服务端正文。")
     result = _parse_json(body, "生成")
