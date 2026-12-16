@@ -880,6 +880,18 @@
     "sha256": "c368b96a22f89c39d9ab6fd94abb5a33fa4e761864d9ce93ed505c261ea89814"
   },
   {
+    "path": "openspec/changes/fix-api-key-memory-only/proposal.md",
+    "sha256": "2bf8dc2abdbfd727e67c5634025c927f1b7bf731670e107ee2fa42cbcef3f46e"
+  },
+  {
+    "path": "openspec/changes/fix-api-key-memory-only/specs/api-image-generation/spec.md",
+    "sha256": "ce6ea5dc4441203476a6e5e47843ac99e843630f8abb8fd30231e9d91c8a46ee"
+  },
+  {
+    "path": "openspec/changes/fix-api-key-memory-only/tasks.md",
+    "sha256": "54e709e1ced0b20816dc58438d7690997780d40c727570b9d19d3066a889453a"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
