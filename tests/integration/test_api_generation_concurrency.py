@@ -1,12 +1,12 @@
 """API 图像生成节点层测试（IMG-01/04/05/07 离线模拟）。
 
-核心断言：并发数等于生成张数（屏障放行前观察到 N 个提交）、
-乱序部分成功按编号对齐、宿主列表不触发逐项执行。
+核心断言：并发上限与完成补位、乱序部分成功按编号保留原图、宿主列表不触发逐项执行。
 """
 
 import base64
 import io
 import json
+import logging
 import threading
 import time
 
@@ -195,6 +195,11 @@ def test_sdk_dynamic_protocol_and_multiline_prompt(monkeypatch, protocol, select
           "api_format.request_format.quality": ["high"], "api_format.request_format.moderation": []}, "审核"),
         ({"model": [""]}, "模型名"),
         ({"base_url": ["http://api.apiyi.com"]}, "HTTPS"),
+        ({"max_concurrency": [0]}, "最大并发数"),
+        ({"max_concurrency": [17]}, "最大并发数"),
+        ({"max_concurrency": [True]}, "最大并发数必须是整数"),
+        ({"max_concurrency": [2.0]}, "最大并发数必须是整数"),
+        ({"max_concurrency": [1, 2]}, "最大并发数收到多个值"),
         ({"image_count": [0]}, "生成张数"),
         ({"image_count": [17]}, "生成张数"),
         ({"image_count": [True]}, "生成张数必须是整数"),
@@ -217,15 +222,15 @@ def test_multi_value_scalar_rejected_not_silently_first():
     assert transport.submitted == []
 
 
-# ── IMG-04：并发数等于张数，屏障放行前可观察 ───────────────────────────
+# ── IMG-04：最大并发数、补位与取消 ───────────────────────────
 
 
 @pytest.mark.parametrize("count", list(range(1, 17)))
-def test_concurrency_equals_image_count_for_1_to_16(count):
+def test_full_concurrency_when_limit_allows_1_to_16(count):
     transport = BarrierTransport([gemini_ok() for _ in range(count)])
 
     def run():
-        run_node(transport, image_count=[count])
+        run_node(transport, image_count=[count], max_concurrency=[16])
 
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
@@ -239,11 +244,53 @@ def test_concurrency_equals_image_count_for_1_to_16(count):
     assert not thread.is_alive()
 
 
-def test_barrier_release_keeps_total_submissions_at_n():
-    transport = BarrierTransport([gemini_ok() for _ in range(4)])
-    output = run_node(transport, image_count=[4])
-    assert len(transport.submitted) == 4  # 放行后总提交数仍为 N
-    assert len(output.result[0]) == 4
+def test_concurrency_appended_as_optional_control():
+    schema = GenerateImageByAPI.define_schema()
+    assert schema.inputs[-1].id == "max_concurrency"
+    kind, field = GenerateImageByAPI.INPUT_TYPES()["optional"]["max_concurrency"]
+    assert kind == "INT"
+    assert (field["default"], field["min"], field["max"]) == (2, 1, 16)
+
+
+@pytest.mark.parametrize("limit", [None, 1, 3])
+def test_rolling_limit_refills_after_failure_and_success(monkeypatch, limit):
+    """阻塞首项，其他名额持续推进。缺省参数模拟旧工作流。"""
+    cap = limit or 2
+    first_wave = threading.Barrier(cap, timeout=3)
+    last_started = threading.Event()
+    lock = threading.Lock()
+    active = set()
+    starts = []
+    peak = []
+    original = protocols.execute_generation
+
+    def tracked(control, config, prepared):
+        slot = control._slot_local.slot
+        with lock:
+            starts.append(slot)
+            active.add(slot)
+            peak.append(len(active))
+        try:
+            if slot < cap:
+                first_wave.wait()
+            if slot == 4:
+                last_started.set()
+            if cap > 1 and slot == 0:
+                assert last_started.wait(3)
+            elif slot == 1:
+                raise ValueError("local construction failure")
+            return original(control, config, prepared)
+        finally:
+            with lock:
+                active.remove(slot)
+
+    monkeypatch.setattr(protocols, "execute_generation", tracked)
+    transport = InstantTransport([gemini_ok()] * 4)
+    inputs = {} if limit is None else {"max_concurrency": [limit]}
+    output = run_node(transport, image_count=[5], **inputs)
+    assert sorted(starts) == list(range(5)) and max(peak) == cap
+    assert len(transport.submitted) == 4
+    assert "成功编号：1、3、4、5" in output.result[2]
 
 
 def test_each_request_carries_full_reference_group():
@@ -267,64 +314,40 @@ def test_each_request_carries_full_reference_group():
 # ── IMG-05：乱序部分成功 ──────────────────────────────────────────────
 
 
-def test_out_of_order_completion_aligns_by_number():
-    """完成顺序 4、2、3、1（3 超时）：输出按 1、2、4 对齐，基准为编号 1 的尺寸。"""
-    sizes = {1: (6, 8), 2: (4, 4), 4: (5, 5)}  # 编号 → 尺寸；槽位 3（编号 3）超时
-    completion_order = [3, 1, 0, 2]  # 依次完成：编号 4、2、3、1
+def test_out_of_order_completion_preserves_pixels_and_numbers(monkeypatch):
+    """4、2、3、1 依次返回，3 超时。每个编号的像素和尺寸保持不变。"""
+    order = [3, 1, 2, 0]
+    ready = [threading.Event() for _ in order]
+    ready[3].set()
+    images = [torch.zeros(1, h, w, 3) for h, w in [(8, 6), (4, 4), (1, 1), (5, 7)]]
 
-    class OrderedTransport(InstantTransport):
-        def __init__(self):
-            plan = [gemini_ok(RED, sizes[i]) for i in (1, 2, 4)]  # 编号 3 由 plan[2] 置为超时
-            super().__init__(plan)
-            self.plan.insert(2, TimeoutError("simulated timeout"))
-            self._seq_lock = threading.Lock()
-            self._done = 0
+    def generate(control, config, prepared):
+        slot = control._slot_local.slot
+        assert ready[slot].wait(3)
+        pos = order.index(slot)
+        if pos + 1 < len(order):
+            ready[order[pos + 1]].set()
+        if slot == 2:
+            raise protocols.ProtocolError("模拟超时")
+        return images[slot], f"text-{slot + 1}"
 
-        def opener(self, request, timeout=None):
-            with self._lock:
-                slot = len(self.submitted)
-                self.submitted.append(request.full_url)
-            item = self.plan[slot]
-            # 等待自己的完成轮次。
-            position = completion_order.index(slot)
-            while True:
-                with self._seq_lock:
-                    done = self._done
-                if done >= position:
-                    break
-                time.sleep(0.001)
-            with self._seq_lock:
-                self._done += 1
-            if isinstance(item, Exception):
-                raise item
-            body = item() if callable(item) else item
-            return _FakeResponse(200, body)
-
-    transport = OrderedTransport()
-    output = run_node(transport, image_count=[4])
-    images = output.result[0]
-    assert len(images) == 3 and all(image.shape == (1, 8, 6, 3) for image in images)  # 基准为编号 1（6×8），成功 3 张
-    status = output.result[2]
-    assert "目标 4，已发 4，成功 3，失败 1" in status
-    assert "第 3 张失败" in status and "超时" in status
-    assert "1、2、4" in status
-    response = output.result[1]
-    assert "[1]" in response and "[2]" in response and "[4]" in response
+    monkeypatch.setattr(protocols, "execute_generation", generate)
+    result = run_node(InstantTransport([]), image_count=[4], max_concurrency=[4]).result
+    assert len(result[0]) == 3
+    for actual, idx in zip(result[0], [0, 1, 3]):
+        assert actual is images[idx]
+    assert result[1] == "[1] text-1\n[2] text-2\n[4] text-4"
+    assert "成功编号：1、2、4" in result[2] and "第 3 张失败" in result[2]
 
 
-def test_size_alignment_pixel_check_identity_markers():
-    """尺寸偏差场景：编号 1 为 8×6（H×W）红、编号 2 为 4×4 绿 → 绿等比放大至 6×6 居中补黑边。"""
+def test_original_png_sizes_and_edge_pixels_preserved(caplog):
+    caplog.set_level(logging.INFO)
     transport = InstantTransport([gemini_ok(RED, (6, 8)), gemini_ok(GREEN, (4, 4))])
-    output = run_node(transport, image_count=[2])
-    images = output.result[0]
-    assert len(images) == 2 and all(image.shape == (1, 8, 6, 3) for image in images)
-    second = images[1][0]
-    # 等比：scale = min(6/4, 8/4) = 1.5 → 6×6；居中 → 上下黑边各 1 行，左右黑边各 0 列。
-    assert (second[0:1].numpy() == 0).all()
-    assert (second[7:8].numpy() == 0).all()
-    center = second[1:7].numpy()
-    green = np.array(GREEN, dtype="float32") / 255.0
-    assert ((center == green).all(axis=2)).sum() == 6 * 6  # 全部为绿（无变形）
+    images, _, status = run_node(transport, image_count=[2], max_concurrency=[1]).result
+    assert len(images) == 2
+    assert torch.equal(images[0], tensor_from_color(RED, (6, 8)))
+    assert torch.equal(images[1], tensor_from_color(GREEN, (4, 4)))
+    assert all(word not in status + caplog.text for word in ("缩放", "补黑边", "尺寸已对齐", "尺寸基准"))
 
 
 def test_images_output_is_per_image_list_selectable_by_index():

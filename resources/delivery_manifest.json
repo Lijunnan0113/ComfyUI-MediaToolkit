@@ -21,15 +21,15 @@
   },
   {
     "path": "core/api_diagnostics.py",
-    "sha256": "cd79ac6dc0c601a8c1c4394e3cfe717e2a737fec69264838a0e4086302cc3ed3"
+    "sha256": "4625484662ae76f12da7a9644f2a2000b40ea6b9c7abb8725466685d2e8ba4dc"
   },
   {
     "path": "core/api_http.py",
-    "sha256": "ca4132996b23124c4ec119a0339c430035ac8c3feb23c1ba962f8c56d7bf8829"
+    "sha256": "00726187590c31003ea6919756652e453e52e9939cb015dda8271bbaeffcde39"
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "3eaa30ba75604ff7dfb3bb525b73ca2f4c331f098e11f2cc84b2ed47c94bf658"
+    "sha256": "2e2b3cd339a67e887f832031c6fed79c465b5710dc7f69287239339ae39faf99"
   },
   {
     "path": "core/color.py",
@@ -197,7 +197,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "e367ad7d913e7b4367fc8f881e1478212df25dcc7bf00449e6035986905f6253"
+    "sha256": "31213301b3864bbc6dd483a7df16035b90fd71ecf6f7d9c3b5681d4016907190"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -341,7 +341,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "6d707b1912efe8cb3318f6ba55f1f617cb8bf48ebd02b9f95c19d12e3f2a0049"
+    "sha256": "1fadc3e21205e7e0f6b71dea83e386b98fbb748be79841b9e9ec9c4c0683bfc5"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -357,7 +357,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "95738dd3c87516c659471c1494b7c3c388960b8fe0586743b87b432be4b137f4"
+    "sha256": "d4bee9b22c676909c7f59cadad40669286d06c3ff06f250d57c4dc8ed4f4b957"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -437,7 +437,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "979d910472f5bcdecfd58f9546bb143496bee7f069482eb3929ff3a1d1cb2965"
+    "sha256": "a1380272ecf47c6442db7d3d074286846a458e7838ce3acce43ba7f08d45ee12"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -944,6 +944,22 @@
     "sha256": "2a417318ba801acd636bbf589e85ed5bf384e78cf80048873f04ce76769e6d05"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-limit-api-image-concurrency/proposal.md",
+    "sha256": "c9e23ee103901c6bab63914fe3ddb656ecbd3a5f29264397881e7e37abe7e0e2"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-limit-api-image-concurrency/specs/api-image-generation/spec.md",
+    "sha256": "d5f502f25118a4afb7972591959a0424175c3c33398e3cb2c2341f70f78ff9bf"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-limit-api-image-concurrency/specs/node-package/spec.md",
+    "sha256": "ee4d8066ebc361fc8f9e007a2853ff58c102292f20aa376477b794fc8bea9fdc"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-limit-api-image-concurrency/tasks.md",
+    "sha256": "ae0fec7667641fb5fdcf26fd3d95eaeb4f6fe24ed2bafe306034d4d80205d9f2"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-15-redesign-api-image-logs/proposal.md",
     "sha256": "09fd6cd63521907db7cc6a0290ad379455d4aa473ab8edd28e190f0f4d19d0bb"
   },
@@ -978,22 +994,6 @@
   {
     "path": "openspec/changes/archive/2026-12-15-support-empty-reference-batches/tasks.md",
     "sha256": "9c650f389f7d4690b293b0f7495966551c0fe7a515f5072b464bdf0055f002d6"
-  },
-  {
-    "path": "openspec/changes/limit-api-image-concurrency/proposal.md",
-    "sha256": "c9e23ee103901c6bab63914fe3ddb656ecbd3a5f29264397881e7e37abe7e0e2"
-  },
-  {
-    "path": "openspec/changes/limit-api-image-concurrency/specs/api-image-generation/spec.md",
-    "sha256": "d5f502f25118a4afb7972591959a0424175c3c33398e3cb2c2341f70f78ff9bf"
-  },
-  {
-    "path": "openspec/changes/limit-api-image-concurrency/specs/node-package/spec.md",
-    "sha256": "ee4d8066ebc361fc8f9e007a2853ff58c102292f20aa376477b794fc8bea9fdc"
-  },
-  {
-    "path": "openspec/changes/limit-api-image-concurrency/tasks.md",
-    "sha256": "d6e8e0130203bd890a815871bfe480ff488c866c2b7ba6a0cc9a5147b82afd1b"
   },
   {
     "path": "openspec/project.md",
@@ -1049,7 +1049,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "1c3f48d12f47d69ebc76845886af8f478322e4b5d516d9958c040b61fe3725a7"
+    "sha256": "66c3f99abedd50436c17dfa104db59e6abfe931b7ce51fd050a0c47620f36ad5"
   },
   {
     "path": "tools/convert_workflow.py",

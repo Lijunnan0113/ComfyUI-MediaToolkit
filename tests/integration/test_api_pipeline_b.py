@@ -160,7 +160,11 @@ def test_b04_creates_visible_before_first_response_and_no_resubmission(count):
     transport.gate = gate
     transport.plan = [("generateContent", gemini_ok())] * count
     results = []
-    thread = threading.Thread(target=lambda: results.append(run_node(transport, image_count=[count])), daemon=True)
+
+    def run():
+        results.append(run_node(transport, image_count=[count], max_concurrency=[count]))
+
+    thread = threading.Thread(target=run, daemon=True)
     thread.start()
     deadline = time.monotonic() + 10
     while transport.count("generateContent") < count and time.monotonic() < deadline:
@@ -240,7 +244,7 @@ def test_b06_interrupt_exits_while_response_is_still_blocked():
 
     def run_and_capture():
         try:
-            results.append(run_node(transport, image_count=[2]))
+            results.append(run_node(transport, image_count=[5], max_concurrency=[2]))
         except BaseException as error:  # noqa: BLE001 - 官方中断直接继承 BaseException，用于断言类型
             results.append(error)
 
@@ -254,6 +258,7 @@ def test_b06_interrupt_exits_while_response_is_still_blocked():
     try:
         assert not thread.is_alive(), "节点应在中断后退出，而非等待远端响应"
         assert isinstance(results[0], interrupt_type)
+        assert transport.count("generateContent") == 2
     finally:
         gate.set()
         thread.join(timeout=5)
@@ -313,6 +318,16 @@ def test_b07_poll_exhausts_budget_without_extra_query_and_never_recreates():
             assert 1 <= timeout <= protocols.RH_QUERY_TIMEOUT_SECONDS
 
 
+def test_runninghub_serial_limit_includes_query_and_download():
+    transport = RunningHubTransport()
+    run_rh(transport, count=3, images={}, max_concurrency=[1])
+    stages = [
+        "create" if "to-image" in url else "query" if "query" in url else "download"
+        for url, _, _ in transport.calls
+    ]
+    assert stages == ["create", "query", "download"] * 3
+
+
 def test_b07_interleaved_tasks_do_not_cross_poll():
     transport = PollTransport([])
     # 两个创建响应都准备好后再放行。避免通过超时释放屏障造成假通过。
@@ -368,7 +383,7 @@ def test_b08_upload_failure_summary_lists_zero_sent_and_reason():
     assert SENSITIVE not in str(error.value)
 
 
-def test_b09_first_fails_later_sizes_differ_base_is_second_number():
+def test_b09_first_fails_later_sizes_preserved():
     sizes = {2: (4, 4), 3: (6, 8)}
     transport = RecordingTransport()
     original = transport.opener
@@ -385,11 +400,11 @@ def test_b09_first_fails_later_sizes_differ_base_is_second_number():
             return gemini_ok(RED if n == 2 else BLUE, sizes[n])
         return original(request, timeout)
     transport.opener = sized
-    output = run_node(transport, image_count=[3])
+    output = run_node(transport, image_count=[3], max_concurrency=[1])
     images = output.result[0]
-    assert len(images) == 2 and all(image.shape == (1, 4, 4, 3) for image in images)
+    assert [tuple(image.shape) for image in images] == [(1, 4, 4, 3), (1, 8, 6, 3)]
     status = output.result[2]
-    assert "成功编号：2、3" in status and "基准为编号 2" in status and "第 3 张" in status and "缩放" in status
+    assert "成功编号：2、3" in status and "第 1 张失败" in status and "缩放" not in status
     assert output.result[1] == ""
 
 

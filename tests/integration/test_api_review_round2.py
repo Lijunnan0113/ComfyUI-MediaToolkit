@@ -158,7 +158,7 @@ def test_r1_batch_exit_is_bounded_after_interrupt():
     started = time.monotonic()
     try:
         with pytest.raises(InterruptProcessingException):
-            run_node(transport, image_count=[8])
+            run_node(transport, image_count=[8], max_concurrency=[8])
         elapsed = time.monotonic() - started
     finally:
         transport.release.set()

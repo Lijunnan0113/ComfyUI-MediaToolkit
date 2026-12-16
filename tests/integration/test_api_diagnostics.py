@@ -3,10 +3,11 @@
 import io
 import logging
 import re
+import ssl
 import threading
 from http.client import HTTPResponse
 from types import SimpleNamespace
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import pytest
 from mediatoolkit.core import api_diagnostics
@@ -48,7 +49,7 @@ def test_early_failure_logged_while_other_requests_still_blocked(monkeypatch, ca
     truncated = wire_response(b"Content-Length: 100\r\nX-Request-ID: req-12345678\r\n\r\nabc")
     transport = RecordingTransport(("generateContent", [truncated, gemini_ok(), gemini_ok()]))
     try:
-        output = run_node(transport, hidden_node_id="146", image_count=[3], images=three_references())
+        output = run_node(transport, hidden_node_id="146", image_count=[3], max_concurrency=[3], images=three_references())
     finally:
         caplog.handler.removeFilter(on_log)
     assert len(transport.calls) == 3 and len(output.result[0]) == 2
@@ -57,7 +58,7 @@ def test_early_failure_logged_while_other_requests_still_blocked(monkeypatch, ca
     lines = batch_lines(caplog)
     assert len(lines) == 5
     assert all(line.startswith(lines[0].split("]")[0] + "]") for line in lines)
-    assert "节点 146" in lines[0] and "参考图 3 张 · 并发 3 张" in lines[0] and "360s" in lines[0]
+    assert "节点 146" in lines[0] and "参考图 3 张 · 目标 3 张 · 最大并发 3" in lines[0] and "360s" in lines[0]
     assert "#3 失败" in lines[1] and "生成 HTTP 200" in lines[1] and "IncompleteRead" in lines[1]
     assert "已收 3 / 100 B，缺 97 B" in lines[1] and "请求ID=req-12345678" in lines[1]
     assert all("成功 4×3" in line and "req-" not in line for line in lines[2:4])
@@ -166,3 +167,84 @@ def test_interrupt_does_not_log_late_success(caplog):
     with pytest.raises(InterruptedError):
         run_node(transport)
     assert "宿主中断 | 已发 1" in caplog.text and "成功" not in caplog.text
+
+
+@pytest.mark.parametrize("wrapped", [True, False])
+def test_certificate_failure_redacts_details_and_does_not_repeat(wrapped, caplog):
+    error = ssl.SSLCertVerificationError(1, SENSITIVE)
+    error.library = "SSL"
+    error.reason = "CERTIFICATE_VERIFY_FAILED"
+    error.verify_code = 20
+    error.verify_message = SENSITIVE
+    transport = RecordingTransport(("generateContent", URLError(error) if wrapped else error))
+    with pytest.raises(RuntimeError) as exc:
+        run_node(transport)
+    assert len(transport.calls) == 1
+    assert "生成 · 未收到响应头" in caplog.text
+    for field in ("证书验证失败", "library=SSL", "reason=CERTIFICATE_VERIFY_FAILED", "errno=1", "verify_code=20"):
+        assert field in caplog.text
+    assert SENSITIVE not in caplog.text + str(exc.getrepr(showlocals=False, style="short"))
+    assert "超时或断线" not in caplog.text
+
+
+@pytest.mark.parametrize(("error", "category"), [
+    (ssl.SSLEOFError(8, SENSITIVE), "TLS 连接提前结束"),
+    (ssl.SSLError(1, SENSITIVE), "TLS 错误，具体原因未知"),
+    (URLError(ConnectionResetError(SENSITIVE)), "连接被重置"),
+    (URLError(TimeoutError(SENSITIVE)), "超时（TimeoutError）"),
+])
+def test_network_failure_after_headers(error, category, caplog):
+    def broken_body():
+        raise error
+
+    if isinstance(error, ssl.SSLError):
+        error.reason = SENSITIVE
+        error.library = SENSITIVE
+    response = FakeResponse(200, b"", {"X-Request-ID": "req-12345678"})
+    response.read = broken_body
+    transport = RecordingTransport(("generateContent", [response, gemini_ok()]))
+    output = run_node(transport, image_count=[2], max_concurrency=[1])
+    assert len(transport.calls) == 2 and "成功编号：2" in output.result[2]
+    assert "生成 HTTP 200" in caplog.text and "读取中断" in caplog.text and "req-12345678" in caplog.text
+    assert category in caplog.text and category in output.result[2]
+    assert SENSITIVE not in caplog.text + output.result[2]
+
+
+def test_queued_ssl_failure_uses_actual_request_start(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    error = ssl.SSLError(1, SENSITIVE)
+    error.library = "SSL"
+    error.reason = "WRONG_VERSION_NUMBER"
+    transport = RecordingTransport(("generateContent", [gemini_ok(), URLError(error)]))
+    monkeypatch.setattr(api_diagnostics, "monotonic", transport.clock)
+    transport.before_return = lambda url: transport.sleeper(80 if len(transport.calls) == 1 else 3)
+    run_node(transport, max_concurrency=[1], image_count=[2], timeout_seconds=[600])
+    assert len(transport.calls) == 2 and transport.calls[1][2] == 600
+    second = next(line for line in batch_lines(caplog) if "#2 失败" in line)
+    assert "批次 +80.00s 发起" in second and "未收到响应头 · 等待 3.00s" in second
+    assert f"请求体 {len(transport.calls[1][1]):,} B" in second
+    assert "TLS 协议版本不匹配" in second and "reason=WRONG_VERSION_NUMBER" in second
+
+
+def test_runninghub_ssl_query_then_download_keeps_stage_and_does_not_recreate(caplog):
+    transport = RecordingTransport(
+        ("text-to-image", FakeResponse(200, {"taskId": SENSITIVE})),
+        ("query", [URLError(ssl.SSLEOFError(8, SENSITIVE)), FakeResponse(200, {
+            "status": "SUCCESS", "results": [{"url": f"https://cdn.example/a.png?sig={SENSITIVE}"}]
+        })]),
+        ("cdn.example", ssl.SSLCertVerificationError(1, SENSITIVE)),
+    )
+    with pytest.raises(RuntimeError, match="下载成图失败"):
+        run_branch(transport, "runninghub")
+    assert transport.count("text-to-image") == 1 and transport.count("query") == 2
+    assert "查询 · 未收到响应头" in caplog.text and "TLS 连接提前结束" in caplog.text
+    assert "下载 · 未收到响应头" in caplog.text and "证书验证失败" in caplog.text
+    assert SENSITIVE not in caplog.text
+
+
+def test_ssl_upload_failure_has_no_generation_or_charge_warning(caplog):
+    transport = RecordingTransport(("upload", URLError(ssl.SSLEOFError(8, SENSITIVE))))
+    with pytest.raises(ValueError, match="已发 0"):
+        run_branch(transport, "runninghub", images=three_references())
+    assert "上传 · 未收到响应头" in caplog.text and "TLS 连接提前结束" in caplog.text
+    assert "计费" not in caplog.text and SENSITIVE not in caplog.text and len(transport.calls) == 1

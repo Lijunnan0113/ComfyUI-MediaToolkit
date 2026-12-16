@@ -1,8 +1,7 @@
 """API 图像生成节点（MediaToolkit_GenerateImageByAPI）。
 
-并发编排与输出组批按 add-api-image-generation 设计 §2.2/§3.3 实现：
-生成张数 N 即并发请求数，素材一组供 N 个请求复用；成功图按原请求编号
-升序逐张组成列表（is_output_list），每张以编号最小的成功图为尺寸基准等比缩放居中补黑边。
+每张图独立请求，按最大并发数动态补位，整批共享同一组参考图。
+成功图按原编号升序逐张输出，保留各自解码后的分辨率与像素。
 D1 未决（设计 §2.2）：保留宿主普通缓存，不设 fingerprint_inputs、
 不设 not_idempotent。
 """
@@ -12,7 +11,6 @@ import logging
 import threading
 from queue import Empty, SimpleQueue
 
-import torch
 from comfy_api.latest import io
 
 from ...core import api_protocols as protocols
@@ -28,6 +26,7 @@ from ...core.api_http import (
 from ...core.api_protocols import TIMEOUT_DEFAULT, TIMEOUT_MAX, TIMEOUT_MIN
 
 logger = logging.getLogger(__name__)
+DEFAULT_MAX_CONCURRENCY = 2
 
 
 def _reject(reason):
@@ -46,6 +45,7 @@ def _validate_config(
     resolution,
     google_search,
     timeout_seconds,
+    max_concurrency,
     node_id=None,
 ):
     """标量类型已在解包时校验，这里检查取值范围、分支约束和连接配置。"""
@@ -55,6 +55,8 @@ def _validate_config(
         _reject("提示词必填：去除首尾空白后不能为空")
     if not protocols.IMAGE_COUNT_MIN <= image_count <= protocols.IMAGE_COUNT_MAX:
         _reject(f"生成张数必须在 {protocols.IMAGE_COUNT_MIN}～{protocols.IMAGE_COUNT_MAX} 之间")
+    if not protocols.IMAGE_COUNT_MIN <= max_concurrency <= protocols.IMAGE_COUNT_MAX:
+        _reject(f"最大并发数必须在 {protocols.IMAGE_COUNT_MIN}～{protocols.IMAGE_COUNT_MAX} 之间")
     if not TIMEOUT_MIN <= timeout_seconds <= TIMEOUT_MAX:
         _reject(f"单次超时必须在 {TIMEOUT_MIN}～{TIMEOUT_MAX} 秒之间")
     if resolution not in protocols.RESOLUTIONS:
@@ -71,6 +73,7 @@ def _validate_config(
         "model": clean_model,
         "prompt": prompt,
         "image_count": image_count,
+        "max_concurrency": max_concurrency,
         "aspect_ratio": aspect_ratio,
         "resolution": resolution,
         "google_search": google_search,
@@ -184,35 +187,6 @@ class BatchStopped(RuntimeError):
     """停止信号触发后的受控退出；由协调者统一转换为中断传播，不计为单图失败。"""
 
 
-def align_images_to_base(tensors):
-    """以编号最小的成功图为尺寸基准，等比缩放并居中补黑边（设计 §3.3）。
-
-    返回 (逐张张量列表，每项 [1,H,W,3]；尺寸被调整的编号列表，1 起)。
-    """
-    base = tensors[0]
-    _, base_h, base_w, _ = base.shape
-    aligned = [base]
-    adjusted = []
-    for position, tensor in enumerate(tensors[1:], start=2):
-        _, h, w, _ = tensor.shape
-        if h == base_h and w == base_w:
-            aligned.append(tensor)
-            continue
-        scale = min(base_w / w, base_h / h)
-        new_w = max(1, int(round(w * scale)))
-        new_h = max(1, int(round(h * scale)))
-        resized = torch.nn.functional.interpolate(
-            tensor.permute(0, 3, 1, 2), size=(new_h, new_w), mode="bilinear", align_corners=False
-        ).permute(0, 2, 3, 1)
-        canvas = torch.zeros((1, base_h, base_w, 3), dtype=tensor.dtype)
-        top = (base_h - new_h) // 2
-        left = (base_w - new_w) // 2
-        canvas[:, top : top + new_h, left : left + new_w, :] = resized
-        aligned.append(canvas)
-        adjusted.append(position)
-    return aligned, adjusted
-
-
 class GenerateImageByAPI(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -222,7 +196,7 @@ class GenerateImageByAPI(io.ComfyNode):
             category="MediaToolkit/图像",
             description=(
                 "在一个节点中直填中转地址、密钥与模型，用一组参考图并发生成多张候选图。"
-                "生成张数同时决定并发请求数量（1～16），每个请求都携带完整的参考图组与相同提示词。"
+                "生成张数与最大并发数独立设置，每个请求都携带完整的参考图组与相同提示词。"
                 "参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。"
                 "四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、"
                 "Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。"
@@ -379,8 +353,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     max=protocols.IMAGE_COUNT_MAX,
                     step=1,
                     tooltip=(
-                        "本次希望得到的成图总数（1～16），同时决定并发请求数量：选 N 张即同时发起"
-                        " N 个生成请求，每个请求都带齐全部参考图。默认预设每张单独请求，"
+                        "本次生成的目标张数（1～16）。每张单独请求并携带全部参考图，失败不补发。"
                         "大批量 4K 会显著增加内存与费用。"
                     ),
                 ),
@@ -419,6 +392,19 @@ class GenerateImageByAPI(io.ComfyNode):
                     label_off="关闭",
                     tooltip="开启后 Gemini 请求携带 googleSearch 工具；可能单独计费。",
                 ),
+                io.Int.Input(
+                    "max_concurrency",
+                    display_name="最大并发数",
+                    optional=True,
+                    default=DEFAULT_MAX_CONCURRENCY,
+                    min=protocols.IMAGE_COUNT_MIN,
+                    max=protocols.IMAGE_COUNT_MAX,
+                    step=1,
+                    tooltip=(
+                        "本节点单批同时处理的张数上限（1～16，默认 2）。设为 1 时逐张生成。"
+                        "每张成功或失败后立即启动下一张，查询和下载期间仍占用名额。"
+                    ),
+                ),
             ],
             outputs=[
                 io.Image.Output(
@@ -427,7 +413,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     is_output_list=True,
                     tooltip=(
                         "成功图按原请求编号升序逐张组成的列表，每项为 CPU float32 RGB 张量 [1,H,W,3]，"
-                        "值域 0–1；项数等于成功数，可按索引取单张。"
+                        "值域 0–1。保留每张图解码后的原始分辨率和像素，不缩放、裁切或补边，可按索引取单张。"
                     ),
                 ),
                 io.String.Output(
@@ -438,7 +424,7 @@ class GenerateImageByAPI(io.ComfyNode):
                 io.String.Output(
                     "status",
                     display_name="执行状态",
-                    tooltip="目标、已发、成功、失败数量与失败编号原因、尺寸调整与费用风险；全部失败时抛中文错误。",
+                    tooltip="目标、已发、成功、失败数量与失败编号、原因与费用风险；全部失败时抛中文错误。",
                 ),
             ],
             hidden=[io.Hidden.unique_id],
@@ -458,6 +444,7 @@ class GenerateImageByAPI(io.ComfyNode):
         timeout_seconds,
         google_search,
         images=None,
+        max_concurrency=DEFAULT_MAX_CONCURRENCY,
     ):
         """宿主整批调用一次。动态控件按字典嵌套，仅叶子值带列表包装。"""
         prompt = cls._unwrap_scalar(prompt, "提示词", str)
@@ -467,6 +454,7 @@ class GenerateImageByAPI(io.ComfyNode):
         base_url = cls._unwrap_scalar(base_url, "Base URL", str)
         model = cls._unwrap_scalar(model, "模型名", str)
         image_count = cls._unwrap_scalar(image_count, "生成张数", int)
+        max_concurrency = cls._unwrap_scalar(max_concurrency, "最大并发数", int)
         aspect_ratio = cls._unwrap_scalar(aspect_ratio, "画面比例", str)
         branch = protocols.branch_key(selection["api_format"], selection.get("request_format", "通用"))
         capability = protocols.PROTOCOL_CAPABILITIES[branch]
@@ -478,7 +466,7 @@ class GenerateImageByAPI(io.ComfyNode):
         node_id = cls._hidden_node_id()
         config = _validate_config(
             selection, capability, api_key, base_url, model, prompt, image_count, aspect_ratio,
-            resolution, google_search, timeout_seconds, node_id=node_id,
+            resolution, google_search, timeout_seconds, max_concurrency, node_id=node_id,
         )
         control = BatchControl(cls._transport())
         # IMG-10：整批先校验和备料（编码一次 / RunningHub 逐位置上传一次），成功后才并发创建。
@@ -587,17 +575,13 @@ class GenerateImageByAPI(io.ComfyNode):
             _reject(f"{label}必须是文本")
         return value
 
-    # ── 并发执行（IMG-04：一次启动 N 个请求，不补发） ───────────────────
+    # ── 并发执行（IMG-04：完成一项后补位，不重试） ───────────────────
 
     @classmethod
     def _run_concurrent(cls, control, config, prepared):
-        """并发 N 个生成请求，收集 (tensor, text, status) 结果（IMG-04/11/12）。
-
-        线程同时启动全部请求；传输屏障放行前可观察到全部 N 个提交。每项失败独立记录，
-        不补发、不重试。宿主中断只抛一次：由 BatchControl 记录第一个中断并向全部工作单元
-        广播停止信号，最后向宿主重新抛出原中断，不返回部分结果。
-        """
+        """协调线程按完成事件释放名额，整个生成、轮询和下载过程共用一个名额。"""
         count = config["image_count"]
+        limit = config["max_concurrency"]
         results = [None] * count
         reasons = [""] * count
         finished = SimpleQueue()
@@ -618,11 +602,12 @@ class GenerateImageByAPI(io.ComfyNode):
 
         # 等待完成事件而非按编号 join。只有协调线程接触宿主进度注册表。
         try:
-            for slot in range(count):
-                control.cancel_check()
-                threading.Thread(target=worker, args=(slot,), daemon=True).start()
-            done = 0
+            started = done = 0
             while done < count:
+                while started < count and started - done < limit:
+                    control.cancel_check()
+                    threading.Thread(target=worker, args=(started,), daemon=True).start()
+                    started += 1
                 control.cancel_check()
                 try:
                     slot = finished.get(timeout=0.05)
@@ -666,13 +651,10 @@ class GenerateImageByAPI(io.ComfyNode):
             raise RuntimeError(
                 f"API 图像生成全部失败：目标 {target_count}，已发 {sent}，成功 0。{billing}{summary}"
             )
-        images, adjusted_positions = align_images_to_base(image_tensors)
-        # 尺寸调整位置（成功列表内序号）映射回原始编号。
-        adjusted = [succeeded[position - 1] for position in adjusted_positions]
-        status_text = _format_status(config, target_count, failed, succeeded, adjusted, sent_records)
-        log.finish(target_count, sent, failed, adjusted)
+        status_text = _format_status(config, target_count, failed, succeeded, sent_records)
+        log.finish(target_count, sent, failed)
         response_text = _format_responses(response_texts, succeeded)
-        return io.NodeOutput(images, response_text, status_text)
+        return io.NodeOutput(image_tensors, response_text, status_text)
 
 
 def _format_responses(texts, numbers):
@@ -700,7 +682,7 @@ def _describe_failure(error, sent):
     return f"{reason.rstrip('。；')}；{hint}"
 
 
-def _format_status(config, target_count, failed, succeeded, adjusted, sent_records):
+def _format_status(config, target_count, failed, succeeded, sent_records):
     sent = len(sent_records)
     lines = [
         f"目标 {target_count}，已发 {sent}，成功 {len(succeeded)}，失败 {len(failed)}。",
@@ -708,11 +690,6 @@ def _format_status(config, target_count, failed, succeeded, adjusted, sent_recor
     ]
     for number, reason in failed:
         lines.append(f"第 {number} 张失败：{reason}")
-    if adjusted:
-        lines.append(
-            f"尺寸基准为编号 {succeeded[0]}（成功组中最小编号）；第 {'、'.join(str(n) for n in adjusted)} 张"
-            "尺寸不同，已等比缩放并居中补黑边。"
-        )
     if any(number - 1 in sent_records for number, _ in failed):
         lines.append("已发的请求可能已计费；节点不会自动补发或重试。")
     if config["api_format"] == "v1beta/models" and config["google_search"]:

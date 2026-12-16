@@ -2,15 +2,74 @@
 
 import logging
 import re
+import ssl
 from dataclasses import dataclass, field
 from datetime import datetime
 from time import monotonic
+from urllib.error import URLError
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 _STAGES = {"generation": "生成", "upload": "上传", "query": "查询", "download": "下载"}
 _ID_HEADERS = ("X-Request-ID", "Request-ID", "X-Oneapi-Request-Id", "X-Goog-Request-Id")
+
+
+# SSL 异常可含主机、证书和第三方原文。只映射已知的结构化原因。
+_SSL_REASONS = {
+    "CERTIFICATE_VERIFY_FAILED": "证书验证失败",
+    "UNEXPECTED_EOF_WHILE_READING": "TLS 连接提前结束",
+    "WRONG_VERSION_NUMBER": "TLS 协议版本不匹配",
+    "UNSUPPORTED_PROTOCOL": "TLS 协议不受支持",
+    "TLSV1_ALERT_PROTOCOL_VERSION": "TLS 协议版本告警",
+    "SSLV3_ALERT_HANDSHAKE_FAILURE": "TLS 握手失败",
+    "TLSV1_ALERT_INTERNAL_ERROR": "TLS 内部错误告警",
+    "TLSV1_ALERT_DECODE_ERROR": "TLS 解码错误告警",
+    "DECRYPTION_FAILED_OR_BAD_RECORD_MAC": "TLS 记录解密或校验失败",
+    "BAD_LENGTH": "TLS 记录长度异常",
+    "RECORD_LAYER_FAILURE": "TLS 记录层错误",
+    "SSLV3_ALERT_BAD_RECORD_MAC": "TLS 记录校验失败",
+    "SSLV3_ALERT_BAD_CERTIFICATE": "TLS 证书告警",
+    "TLSV1_ALERT_UNKNOWN_CA": "TLS 证书颁发机构未知",
+}
+
+
+def network_failure(error):
+    """urllib 可能包装连接阶段的 OSError。禁止输出 reason 原文或证书文本。"""
+    if isinstance(error, URLError) and isinstance(error.reason, OSError):
+        error = error.reason
+    if isinstance(error, ssl.SSLError):
+        reason = getattr(error, "reason", None)
+        library = getattr(error, "library", None)
+        if type(reason) is not str or reason not in _SSL_REASONS:
+            reason = None
+        if isinstance(error, ssl.SSLCertVerificationError):
+            category = "证书验证失败"
+        elif isinstance(error, ssl.SSLEOFError):
+            category = "TLS 连接提前结束"
+        elif isinstance(error, ssl.SSLZeroReturnError):
+            category = "TLS 连接已关闭"
+        elif isinstance(error, ssl.SSLSyscallError):
+            category = "TLS 系统调用失败"
+        else:
+            category = _SSL_REASONS.get(reason, "TLS 错误，具体原因未知")
+        fields = ["SSLError"]
+        if type(library) is str and library in ("SSL", "X509", "PEM", "SYS"):
+            fields.append(f"library={library}")
+        if reason:
+            fields.append(f"reason={reason}")
+        for name in ("errno", "verify_code"):
+            value = getattr(error, name, None)
+            if type(value) is int and 0 <= value <= 2**31 - 1:
+                fields.append(f"{name}={value}")
+        return f"{category}（{' · '.join(fields)}）"
+    if isinstance(error, TimeoutError):
+        return "超时（TimeoutError）"
+    if isinstance(error, ConnectionResetError):
+        return "连接被重置（ConnectionResetError）"
+    if isinstance(error, ConnectionRefusedError):
+        return "连接被拒绝（ConnectionRefusedError）"
+    return f"连接异常（{type(error).__name__}）"
 
 
 def _duration(seconds):
@@ -42,6 +101,7 @@ class HttpTrace:
 
     kind: str
     started: float = field(default_factory=lambda: monotonic())
+    request_bytes: int = 0
     status: int | None = None
     wait: float = 0
     read_started: float = field(init=False, repr=False)
@@ -50,6 +110,9 @@ class HttpTrace:
     missing: int | None = None
     truncated: bool = False
     request_id: str = ""
+
+    def headers_missing(self):
+        self.wait = monotonic() - self.started
 
     def headers_received(self, status, response, private):
         self.wait = monotonic() - self.started
@@ -63,7 +126,7 @@ class HttpTrace:
     def describe(self):
         stage = _STAGES[self.kind]
         if self.status is None:
-            return f"{stage} · 未收到响应头"
+            return f"{stage} · 未收到响应头 · 等待 {_duration(self.wait)}"
         fields = [f"{stage} HTTP {self.status}", f"等响应头 {_duration(self.wait)}"]
         if self.read is not None:
             fields.append(f"读取 {_duration(self.read)}")
@@ -116,9 +179,10 @@ class BatchLog:
         if "resolution" in active:
             shape += " " + config["resolution"]
         logger.info(
-            "%s 节点 %s | %s | %s · %s · %s | %s · 参考图 %d 张 · 并发 %d 张 · 超时 %ds",
+            "%s 节点 %s | %s | %s · %s · %s | %s · 参考图 %d 张 · 目标 %d 张 · 最大并发 %d · 超时 %ds",
             self.prefix, node, datetime.now().astimezone().isoformat(timespec="seconds"),
-            host, config["api_format"], model, shape, references, config["image_count"], config["timeout_seconds"],
+            host, config["api_format"], model, shape, references,
+            config["image_count"], config["max_concurrency"], config["timeout_seconds"],
         )
 
     def result(self, slot, tensor, reason):
@@ -129,18 +193,20 @@ class BatchLog:
             _, height, width, _ = tensor.shape
             result = f"成功 {width}×{height}"
         parts = [f"{self.prefix} #{slot + 1} {result} | {_duration(item.elapsed)}"]
+        generation = item.requests.get("generation")
+        if generation is not None:
+            offset = generation.started - self.started
+            parts.append(f"批次 +{offset:.2f}s 发起 · 请求体 {generation.request_bytes:,} B")
         parts.extend(http.describe() for http in item.requests.values())
         if reason:
             parts.append(reason)
         logger.log(logging.WARNING if reason else logging.INFO, " | ".join(parts))
 
-    def finish(self, target, sent, failed, adjusted=()):
+    def finish(self, target, sent, failed):
         outcome = "完成" if not failed else ("全部失败" if len(failed) == target else "部分成功")
         summary = f"目标 {target} · 已发 {sent} · 成功 {target - len(failed)} · 失败 {len(failed)}"
         if failed:
             summary += "（" + "、".join(f"#{n}" for n, _ in failed) + "）"
-        if adjusted:
-            summary += " | 尺寸已对齐 " + "、".join(f"#{n}" for n in adjusted)
         logger.log(
             logging.WARNING if failed else logging.INFO,
             "%s %s | %s | %s", self.prefix, outcome, _duration(monotonic() - self.started), summary,

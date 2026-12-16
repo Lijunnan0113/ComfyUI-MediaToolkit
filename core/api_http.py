@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .api_credentials import forget_key, resolve_submitted_key
-from .api_diagnostics import HttpTrace
+from .api_diagnostics import HttpTrace, network_failure
 
 DEFAULT_BASE_URL = "https://api.apiyi.com"
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
@@ -297,7 +297,7 @@ _POST_STAGE_LABELS = {
 
 def _receive(transport, request, timeout, kind):
     """共享 POST 和有上限的成图读取。保留原有 read 方式与异常类型。"""
-    trace = HttpTrace(kind)
+    trace = HttpTrace(kind, request_bytes=len(request.data or b""))
     item = getattr(transport, "current_trace", None)
     if item is not None:
         item.requests[kind] = trace
@@ -306,6 +306,9 @@ def _receive(transport, request, timeout, kind):
         response = transport.opener(request, timeout=timeout)
     except urllib.error.HTTPError as error:
         trace.headers_received(error.code, error, private)
+        raise
+    except Exception:
+        trace.headers_missing()
         raise
     with response as stream:
         trace.headers_received(stream.status, stream, private)
@@ -335,7 +338,7 @@ def _post(transport, request, timeout, kind="generation"):
         raise TransportError(f"{label}传输失败（HTTP {error.code}）{hint}") from None
     except OSError as error:
         # 超时与断线都不推断远端已撤销；异常链不保留原始异常文本。
-        raise TransportError(f"{label}超时或断线（{type(error).__name__}）{hint}") from None
+        raise TransportError(f"{label}失败，{network_failure(error)}{hint}") from None
     except Exception as error:
         # opener/响应读取抛出的任意异常（含 ValueError 等）：只公开类型名，不拼接原文（IMG-15）。
         raise TransportError(f"{label}传输失败（{type(error).__name__}）{hint}") from None
@@ -378,6 +381,8 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
     except urllib.error.HTTPError as error:
         # 重定向与 HTTP 错误均不回显 Location 或正文。
         raise TransportError(f"下载成图失败（HTTP {error.code}）；节点不跟随重定向，请核对服务商结果链接。") from None
+    except OSError as error:
+        raise TransportError(f"下载成图失败，{network_failure(error)}") from None
     except Exception as error:
         # 读取响应的任意异常：只公开类型名（IMG-15）。
         raise TransportError(f"下载成图失败（{type(error).__name__}）") from None

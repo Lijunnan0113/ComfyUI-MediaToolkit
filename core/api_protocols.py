@@ -570,7 +570,9 @@ def runninghub_poll(control, config, task_id):
                 timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
             )
         except TransportError as error:
-            logger.warning("%s %s，继续等待。", prefix, error)
+            item = getattr(control, "current_trace", None)
+            trace = item.requests.get("query") if item is not None else None
+            logger.warning("%s %s%s，继续等待。", prefix, trace.describe() + " | " if trace else "", error)
             continue
         if status != 200:
             logger.warning("%s 查询返回 HTTP %s，继续等待。", prefix, status)
