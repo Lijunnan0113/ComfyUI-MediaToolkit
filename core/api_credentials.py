@@ -33,10 +33,16 @@ async def public_key_response(request):
     return web.Response(text=base64.b64encode(data).decode("ascii"), headers={"Cache-Control": "no-store"})
 
 
+def masked_key_error(value):
+    if isinstance(value, str) and "•" in value:
+        return "API Key 含遮罩，请在节点中重新填写完整密钥。仅默认 API易 Gemini 可清空后使用 APIYI_API_KEY"
+    return None
+
+
 def decode_api_key(value, base_url):
     """保留外部 API 客户端直填。密文和遮罩解析失败时绝不作为原始 Key 发送。"""
-    if "•" in value:
-        raise ValueError("API Key 仅剩遮罩，请重新填写或清空使用环境变量")
+    if error := masked_key_error(value):
+        raise ValueError(error)
     if not value.startswith(PREFIX):
         return value
     try:

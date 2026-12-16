@@ -17,7 +17,7 @@
   },
   {
     "path": "core/api_credentials.py",
-    "sha256": "2857c3749d7f73a3f637c305554b3e09fd4b663194bb2eb78639d0a0bc8c7b79"
+    "sha256": "3eb4db6ce45c33f7e531266d97ed6668f10ae4851da0643d413cb54039e34a24"
   },
   {
     "path": "core/api_http.py",
@@ -193,7 +193,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "4e2443d65f0fc0cfbbf6a2ff9b850fbfd4b96c41d9a0fd8203712fb0929d04bc"
+    "sha256": "4805841106ab227dad00479db71a3751ee61be5e14365c24489e185b5707c794"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "5e9055cc4d4c2a44d674f0219bf2c45000ce193f328bb607bb81e187c5946f52"
+    "sha256": "8d0607b815b154dc17741f20202d05a50b37eb6873471bec3ef65a712f68b9ce"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "bcc46cebfe64c23407f9b1a62f62e99fed5bfe2303fe187bf5e8e57b223104b9"
+    "sha256": "2cc032d98aa3e78f01819e8f16c24eba2c27fa0ff0b0ca33744d4a8062609d51"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -433,7 +433,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "0b67b94d28ad72f80b2edbd8504e00cbebc285fcc205776d93e4b915c88810e4"
+    "sha256": "09e8eb5f2643b86559096d766a2c7e5ae40fc96551357aafc6887e7f50c55e3b"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -844,16 +844,16 @@
     "sha256": "837d5a3559d338e77088ff955da32525c6b38d7b6bdcae6e1acfdef615d6cea7"
   },
   {
-    "path": "openspec/changes/fix-api-key-paste/proposal.md",
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-paste/proposal.md",
     "sha256": "2f41cd6eb121e9544f0d6e290fbc001b8d26d044e0f7dc5f2f4fcaf27a298104"
   },
   {
-    "path": "openspec/changes/fix-api-key-paste/specs/api-image-generation/spec.md",
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-paste/specs/api-image-generation/spec.md",
     "sha256": "3584ec50f18d89a2ee6f5823b90348a8202d4cd1bbd11b6bddd2deb8073e5cfe"
   },
   {
-    "path": "openspec/changes/fix-api-key-paste/tasks.md",
-    "sha256": "893fec2671338a198df19df5a8c0aae197f7db5be38d37e591d06d04c2cf24a6"
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-paste/tasks.md",
+    "sha256": "c368b96a22f89c39d9ab6fd94abb5a33fa4e761864d9ce93ed505c261ea89814"
   },
   {
     "path": "openspec/project.md",
@@ -861,7 +861,7 @@
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "b4044534537d791e7ddcd9ee5068efd6edfa8b665bb70681bd4a382bb23efc84"
+    "sha256": "423338234fb2945d1a2ff67f79bb2c2000f1296f1f76963a569a77218f8f49b9"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -909,7 +909,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "145e5d2b8b1cc28956318d0252e83d5965e2c8c518c59cbdbf90306fc3c80037"
+    "sha256": "7c1da9a5b8127a134c4003ace1838230aa9f395d5ca693a46dc52c556b049b93"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -929,7 +929,7 @@
   },
   {
     "path": "web/api_key.js",
-    "sha256": "7dd8dc95490c98abb1d5d4f3edd8d43cf2d2af3c8402a630a98d4d4e95089db8"
+    "sha256": "72895b1ee557152f68c1b3cc6d64d1d58ebb86d0fb8e7a1fb9f75ff31730c3b1"
   },
   {
     "path": "web/api_linkage.js",

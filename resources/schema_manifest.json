@@ -3543,7 +3543,7 @@
       {
         "display_name": "API Key",
         "optional": false,
-        "tooltip": "默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。直填原始密钥（无需 Bearer 前缀，最多 318 字节），请先核对 Base URL。在 localhost 或 HTTPS 下启用本包前端扩展后，普通工作流只保存遮罩，执行时密文绑定首次提交的地址。重新打开工作流、重启宿主或更换地址后请重新填写。未启用扩展时明文可能随工作流或图片元数据保存。",
+        "tooltip": "默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。直填原始密钥（无需 Bearer 前缀，最多 318 字节），请先核对 Base URL。在 localhost 或 HTTPS 下启用本包前端扩展后，普通工作流只保存遮罩，执行时密文绑定首次提交的地址。重新打开工作流、重启宿主或更换地址后请重新填写。直接粘贴完整密钥可替换旧值，弹窗内按回车确认。未启用扩展时明文可能随工作流或图片元数据保存。",
         "default": "",
         "multiline": false,
         "id": "api_key",

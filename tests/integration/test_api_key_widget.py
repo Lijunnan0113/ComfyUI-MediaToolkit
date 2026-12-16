@@ -10,8 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 from aiohttp import web
+from comfy_api.internal import make_locked_method_func
 from mediatoolkit.core import api_credentials
 from mediatoolkit.core.api_http import DEFAULT_BASE_URL, resolve_api_key
+from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,9 +45,14 @@ def test_browser_key_round_trip(monkeypatch):
         text=True,
         input=json.dumps({"path": route.path, "publicKey": response.text}),
     )
-    token = result.stdout.strip()
-    assert "test-secret" not in token
+    assert "test-secret" not in result.stdout
+    payload = json.loads(result.stdout)
+    token = payload["token"]
+    assert [resolve_api_key(value, "v1beta/models", DEFAULT_BASE_URL) for value in payload["pasted"]] == [
+        "test-canvas-restored", "test-canvas-replacement", "test-vue-restored", "test-vue-replacement",
+    ]
     assert resolve_api_key(token, "v1beta/models", DEFAULT_BASE_URL) == "test-secret"
+    assert resolve_api_key(payload["rebound"], "v1beta/models", "https://relay.example") == "test-secret"
     monkeypatch.setenv("APIYI_API_KEY", "do-not-fallback")
     for value, endpoint in [
         (token, "https://relay.example"),
@@ -57,3 +64,14 @@ def test_browser_key_round_trip(monkeypatch):
     monkeypatch.setattr(api_credentials, "_private_key", None)
     with pytest.raises(ValueError, match="重新填写"):
         resolve_api_key(token, "v1beta/models", DEFAULT_BASE_URL)
+
+
+def test_mask_fails_during_prompt_validation_before_upstream_execution(monkeypatch):
+    monkeypatch.setenv("APIYI_API_KEY", "do-not-fallback")
+    node = GenerateImageByAPI
+    validate = make_locked_method_func(node, "validate_inputs", node.PREPARE_CLASS_CLONE({"hidden_inputs": {}}))
+    for masked in ("••••••••", "test-secret••••", "••••test-secret"):
+        error = validate(api_key=[masked])
+        assert "重新填写" in error and "test-secret" not in error
+    for valid in ([""], ["direct"], (None,)):  # 未求值的连线由宿主传 (None,)
+        assert validate(api_key=valid) is True

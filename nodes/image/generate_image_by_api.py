@@ -16,6 +16,7 @@ import torch
 from comfy_api.latest import io
 
 from ...core import api_protocols as protocols
+from ...core.api_credentials import masked_key_error
 from ...core.api_http import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
@@ -340,7 +341,8 @@ class GenerateImageByAPI(io.ComfyNode):
                         "默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。"
                         "直填原始密钥（无需 Bearer 前缀，最多 318 字节），请先核对 Base URL。"
                         "在 localhost 或 HTTPS 下启用本包前端扩展后，普通工作流只保存遮罩，执行时密文绑定首次提交的地址。"
-                        "重新打开工作流、重启宿主或更换地址后请重新填写。未启用扩展时明文可能随工作流或图片元数据保存。"
+                        "重新打开工作流、重启宿主或更换地址后请重新填写。直接粘贴完整密钥可替换旧值，弹窗内按回车确认。"
+                        "未启用扩展时明文可能随工作流或图片元数据保存。"
                     ),
                 ),
                 io.String.Input(
@@ -430,6 +432,15 @@ class GenerateImageByAPI(io.ComfyNode):
                 ),
             ],
         )
+
+    @classmethod
+    def validate_inputs(cls, api_key=None):
+        # 排队校验时直填值为单元素列表，未求值的连线留给执行阶段。
+        values = api_key if isinstance(api_key, (list, tuple)) else [api_key]
+        for value in values:
+            if error := masked_key_error(value):
+                return error
+        return True
 
     @classmethod
     def execute(
