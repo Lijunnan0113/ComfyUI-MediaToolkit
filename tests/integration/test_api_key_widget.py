@@ -1,13 +1,13 @@
-"""API Key 遮罩与进程内存记录：离线验证前端控件、宿主解析和节点执行。"""
+"""API Key 遮罩与本机记录：离线验证前端控件、宿主解析和节点执行。"""
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
-from comfy_api.internal import make_locked_method_func
-from comfy_api.latest import io
+from comfy_api.internal import first_real_override
 from mediatoolkit.core import api_credentials
 from mediatoolkit.core import api_protocols as protocols
 from mediatoolkit.core.api_http import DEFAULT_BASE_URL, resolve_api_key
@@ -20,14 +20,18 @@ ROOT = Path(__file__).resolve().parents[2]
 BASE = DEFAULT_BASE_URL
 
 
-def test_browser_widget_masks_without_webcrypto():
+def _frontend_payload():
     node = shutil.which("node")
     if not node:
         pytest.skip("需要 Node.js 验证前端控件")
     result = subprocess.run(
         [node, "tests/verify_api_key_js.js"], cwd=ROOT, check=True, capture_output=True, text=True
     )
-    payload = json.loads(result.stdout)
+    return json.loads(result.stdout)
+
+
+def test_browser_widget_masks_without_webcrypto():
+    payload = _frontend_payload()
     assert payload["mask"] == "•" * len("test-secret")
     assert "•" in payload["maskedWorkflow"] and payload["secret"] not in payload["maskedWorkflow"]
     assert payload["pastedCount"] == 4 and len(payload["pastedMasks"]) == 4
@@ -35,27 +39,22 @@ def test_browser_widget_masks_without_webcrypto():
 
 
 def test_frontend_mask_resolves_after_plain_key_saved():
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("需要 Node.js 验证前端控件")
-    result = subprocess.run(
-        [node, "tests/verify_api_key_js.js"], cwd=ROOT, check=True, capture_output=True, text=True
-    )
-    payload = json.loads(result.stdout)
+    payload = _frontend_payload()
     assert resolve_api_key(payload["secret"], "v1beta/models", BASE, node_id="139") == payload["secret"]
     assert resolve_api_key(payload["maskedWorkflow"], "v1beta/models", BASE, node_id="139") == payload["secret"]
+    assert api_credentials.lookup_saved_key("139") == payload["secret"]
 
 
-def test_masked_submission_restores_memory_key_by_node_and_base(monkeypatch):
+def test_masked_submission_restores_saved_key_by_node(monkeypatch):
     monkeypatch.setenv("APIYI_API_KEY", "env-secret")
     secret = "test-secret-key-1234567890"
     mask = "••••••••••••••••••"
     assert resolve_api_key(secret, "v1beta/models", BASE, node_id="139") == secret
     assert resolve_api_key(mask, "v1beta/models", BASE, node_id="139") == secret
+    # 与 relayapi 的 get_node_api_key(unique_id) 一致：按节点 ID 恢复，不因服务地址变化拒绝。
+    assert resolve_api_key(mask, "v1beta/models", "https://relay.example", node_id="139") == secret
     with pytest.raises(ValueError, match="重新填写"):
         resolve_api_key(mask, "v1beta/models", BASE, node_id="140")
-    with pytest.raises(ValueError, match="重新填写"):
-        resolve_api_key(mask, "v1beta/models", "https://relay.example", node_id="139")
     with pytest.raises(ValueError, match="重新填写"):
         resolve_api_key(mask, "v1beta/models", BASE)
     with pytest.raises(ValueError, match="重新填写"):
@@ -73,36 +72,24 @@ def test_masked_submission_restores_memory_key_by_node_and_base(monkeypatch):
     assert resolve_api_key(mask, "v1beta/models", BASE, node_id="139") == replacement
 
 
-def test_process_restart_clears_saved_key(monkeypatch):
+def test_local_store_survives_host_restart(monkeypatch):
     monkeypatch.delenv("APIYI_API_KEY", raising=False)
-    resolve_api_key("before-restart-123456", "v1beta/models", BASE, node_id="139")
-    assert api_credentials.lookup_saved_key("139", BASE) == "before-restart-123456"
-    # 模拟宿主重启：进程内存清空，仅剩遮罩必须重填。
-    api_credentials._saved_keys.clear()
-    with pytest.raises(ValueError, match="重新填写"):
-        resolve_api_key("••••••••", "v1beta/models", BASE, node_id="139")
+    secret = "before-restart-123456"
+    resolve_api_key(secret, "v1beta/models", BASE, node_id="139")
+    stored = json.loads(api_credentials.STORE_FILE.read_text(encoding="utf-8"))
+    assert stored == {"nodes": {"139": {"api_key": secret, "base_url": BASE}}}
+    if os.name == "posix":
+        assert api_credentials.STORE_FILE.stat().st_mode & 0o777 == 0o600
+    # 与 relayapi 的 relay_config.json 一致：记录落盘，重启宿主后仅剩遮罩仍可恢复。
+    assert api_credentials.lookup_saved_key("139") == secret
+    assert resolve_api_key("••••••••", "v1beta/models", BASE, node_id="139") == secret
     assert resolve_api_key("fresh-key-123456", "v1beta/models", BASE, node_id="139") == "fresh-key-123456"
 
 
-def test_prompt_validation_uses_saved_key_for_masked_literal(monkeypatch):
-    monkeypatch.setenv("APIYI_API_KEY", "env-secret")
-    node = GenerateImageByAPI
-    validate = make_locked_method_func(
-        node, "validate_inputs", node.PREPARE_CLASS_CLONE({"hidden_inputs": {io.Hidden.unique_id: "139"}})
-    )
-    for masked in ("••••••••", "test-secret••••", "••••test-secret"):
-        error = validate(api_key=[masked])
-        assert "重新填写" in error and "test-secret" not in error
-    assert validate(api_key=[""]) is True
-    assert validate(api_key=["direct-secret-value"]) is True
-    assert validate(api_key=(None,)) is True
-    resolve_api_key("saved-secret-value", "v1beta/models", BASE, node_id="139")
-    assert validate(api_key=["••••••••"]) is True
-    # 没有宿主上下文时不提前拒绝，交给执行阶段按同一规则校验。
-    unknown = make_locked_method_func(
-        node, "validate_inputs", node.PREPARE_CLASS_CLONE({"hidden_inputs": {}})
-    )
-    assert unknown(api_key=["••••••••"]) is True
+def test_queue_validation_does_not_reject_masked_literal():
+    assert first_real_override(GenerateImageByAPI, "validate_inputs") is None
+    assert not hasattr(api_credentials, "masked_key_error")
+    assert not hasattr(api_credentials, "has_saved_key")
 
 
 def test_execute_saves_plain_key_and_reload_mask_reuses_it(monkeypatch):
@@ -117,15 +104,16 @@ def test_execute_saves_plain_key_and_reload_mask_reuses_it(monkeypatch):
     secret = "test-reload-key-1234567890"
     run_node(RecordingTransport(), hidden_node_id="139", api_key=[secret])
     assert seen[-1] == secret
-    assert api_credentials.lookup_saved_key("139", BASE) == secret
-    # 重载工作流只提交遮罩，执行前从进程内存记录恢复同一密钥。
+    assert api_credentials.lookup_saved_key("139") == secret
+    # 重载工作流只提交遮罩，执行前从本机记录恢复同一密钥。
     run_node(RecordingTransport(), hidden_node_id="139", api_key=["••••••••"])
     assert seen[-1] == secret
-    with pytest.raises(ValueError, match="重新填写"):
-        run_node(
-            RecordingTransport(), hidden_node_id="139", api_key=["••••••••"],
-            base_url=["https://relay.example"],
-        )
+    # 更换服务地址时仍按节点 ID 恢复（relayapi 行为）。
+    run_node(
+        RecordingTransport(), hidden_node_id="139", api_key=["••••••••"],
+        base_url=["https://relay.example"],
+    )
+    assert seen[-1] == secret
     with pytest.raises(ValueError, match="API Key 未提供"):
         run_node(RecordingTransport(), hidden_node_id="139", api_key=[""])
     with pytest.raises(ValueError, match="重新填写"):

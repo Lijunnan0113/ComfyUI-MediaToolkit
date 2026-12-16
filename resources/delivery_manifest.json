@@ -17,7 +17,7 @@
   },
   {
     "path": "core/api_credentials.py",
-    "sha256": "49a193dda8025bb24b0ac261f9c6335138fd2c2148b3e7dc65fc57f3828b43d8"
+    "sha256": "d68743c0f5665eec8ebf64512d152e43fe707c69ac252b2cd5abd52688a33ee4"
   },
   {
     "path": "core/api_http.py",
@@ -193,7 +193,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "9b54f0fd622a612e3d41a3a633366abeb10c3c0efd866b04a566ba97ec5fad7f"
+    "sha256": "6dea617d54870a0491d5bd6b39213362498630a3273b638021706e2f8337b154"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -337,7 +337,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "8cc663e262cbab401b4906dc7bb01487731b44c7c0ff4b16c6df389e2f410ced"
+    "sha256": "566bef19067576e0d5c21773daaa16198fe709e864b664b7d3529b58b8fe9cbb"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -353,7 +353,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "8a223dae4fc0b435308df614e4da5e2414ed565527e9bef7150c1d2a8a7dc932"
+    "sha256": "3aa3990c1f6bd535e44f854dd1939ec8649b2ed01bf50e1bef3285f8c3a8a5b1"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -433,7 +433,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "4d030b0e5f8fc67a4abc6f2d08caff883ede253a310dbeaa626a4659811783a1"
+    "sha256": "c780fa6e34e435fb22562cffce69735b239e8fece3ebc05f4c9da2e3d5b4135f"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -892,12 +892,24 @@
     "sha256": "c368b96a22f89c39d9ab6fd94abb5a33fa4e761864d9ce93ed505c261ea89814"
   },
   {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-relayapi-parity/proposal.md",
+    "sha256": "00a9fa3fdd53fc1a6a62aa7ba6d74acae3f09b4cf36e6d4ea6c09d9e1a21ddf3"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-relayapi-parity/specs/api-image-generation/spec.md",
+    "sha256": "c1625f29e11edeba59fd066656d264397a3f58ab7a9b24dce53122792c6de3eb"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-15-fix-api-key-relayapi-parity/tasks.md",
+    "sha256": "94544a4ff43fa82f2868149db64eee0f64736d430d8bd4134a34cc88c09219e4"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "7b265385c00e6460d7b6f2a300060724f7edf6ef5927523285c482123d849588"
+    "sha256": "a733a8e2f2c573b4078debb0ad1187c73b2addc36de838fd514da368aa81f1e7"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -945,7 +957,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "c6fd25cd956421045db6a3fef0d2f85d1912358c2aceb43c7ec69fcb76281e70"
+    "sha256": "f9160cb1328117ebfddeb5e5f1cef9f654675fbdbf53da12f2aa0c35948df2b4"
   },
   {
     "path": "tools/convert_workflow.py",

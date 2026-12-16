@@ -16,7 +16,6 @@ import torch
 from comfy_api.latest import io
 
 from ...core import api_protocols as protocols
-from ...core.api_credentials import has_saved_key, masked_key_error
 from ...core.api_http import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
@@ -211,7 +210,7 @@ class GenerateImageByAPI(io.ComfyNode):
                 "参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。"
                 "四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、"
                 "Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。"
-                "前端扩展以遮罩显示直填密钥，排队时提交完整密钥并由当前 ComfyUI 进程按节点 ID 与 Base URL 暂存在内存；不要求 HTTPS 或 localhost。"
+                "前端扩展以遮罩显示直填密钥，排队时提交完整密钥并按节点 ID 记录在本机 api_key_store.json；重启宿主或重新打开工作流后可恢复，不要求 HTTPS 或 localhost。"
                 "上游连线、外部 API 明文输入与旧文件可能保留原文。分享工作流前移除密钥并检查图片元数据。"
                 "节点不跟随 HTTP 重定向，下载成图不发送鉴权头。失败的请求可能已计费；"
                 "断线时远端可能已计费。线上效果与真实服务行为待用户手动验收。"
@@ -331,8 +330,8 @@ class GenerateImageByAPI(io.ComfyNode):
                     tooltip=(
                         "默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。"
                         "直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。"
-                        "启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 与 Base URL 暂存在当前 ComfyUI 进程内存（不写盘）；"
-                        "宿主进程未重启时重新打开工作流可恢复，重启宿主后请重新填写。更换地址后请重新填写。直接粘贴完整密钥可替换旧值，弹窗内按回车确认。"
+                        "启用本包前端扩展后，界面与普通工作流只保存遮罩，排队时提交完整密钥并按节点 ID 记录在节点目录 api_key_store.json（权限 0600，勿分享）；"
+                        "重新打开工作流或重启宿主后可恢复，更换地址后仍沿用该节点记录。直接粘贴完整密钥可替换旧值，弹窗内按回车确认。"
                         "未启用扩展时明文可能随工作流或图片元数据保存。"
                     ),
                 ),
@@ -424,16 +423,6 @@ class GenerateImageByAPI(io.ComfyNode):
             ],
             hidden=[io.Hidden.unique_id],
         )
-
-    @classmethod
-    def validate_inputs(cls, api_key=None):
-        # 排队校验时直填值为单元素列表，未求值的连线留给执行阶段。
-        values = api_key if isinstance(api_key, (list, tuple)) else [api_key]
-        node_id = cls._hidden_node_id()
-        for value in values:
-            if masked_key_error(value) and node_id is not None and not has_saved_key(node_id):
-                return "API Key 仅剩遮罩，请重新填写完整密钥"
-        return True
 
     @classmethod
     def execute(

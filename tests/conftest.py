@@ -20,9 +20,7 @@ def prohibit_outgoing_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def reset_saved_api_keys():
+def isolate_api_key_store(tmp_path, monkeypatch):
     from mediatoolkit.core import api_credentials
 
-    api_credentials._saved_keys.clear()
-    yield
-    api_credentials._saved_keys.clear()
+    monkeypatch.setattr(api_credentials, "STORE_FILE", tmp_path / "api_key_store.json")
