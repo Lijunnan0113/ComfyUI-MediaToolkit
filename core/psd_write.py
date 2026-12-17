@@ -1,7 +1,6 @@
 """pytoshop PSD 写入：惰性导入、混合模式映射、背景适配与画布计算。
 
-行为与旧 HAIGC_SavePSD（haigc_psd.py:1378-2330）冻结一致；print 改 logger，
-pytoshop 改为执行时惰性导入（缺失时报中文错误，不影响节点注册）。
+图层混合模式按名称写入。pytoshop 在执行时惰性导入，缺失时报中文错误，不影响节点注册。
 """
 
 import base64
@@ -16,72 +15,33 @@ from .psd_layers import hex_to_rgb
 
 logger = logging.getLogger(__name__)
 
-# 16 中英混合模式名 → pytoshop 枚举（旧 get_blend_mode 表原样，haigc_psd.py:26-69）。
-_BLEND_MODE_NAMES_EN = (
-    "normal",
-    "multiply",
-    "screen",
-    "overlay",
-    "darken",
-    "lighten",
-    "color_dodge",
-    "color_burn",
-    "hard_light",
-    "soft_light",
-    "difference",
-    "exclusion",
-    "hue",
-    "saturation",
-    "color",
-    "luminosity",
-)
-_BLEND_MODE_NAMES_CN = (
-    "正常",
-    "正片叠底",
-    "滤色",
-    "叠加",
-    "变暗",
-    "变亮",
-    "颜色减淡",
-    "颜色加深",
-    "强光",
-    "柔光",
-    "差值",
-    "排除",
-    "色相",
-    "饱和度",
-    "颜色",
-    "明度",
-)
+# 只允许约定的 16 对名称，组的 pass_through 由 build_batch_group 单独设置。
+_BLEND_MODES = {
+    "正常": "normal",
+    "正片叠底": "multiply",
+    "滤色": "screen",
+    "叠加": "overlay",
+    "变暗": "darken",
+    "变亮": "lighten",
+    "颜色减淡": "color_dodge",
+    "颜色加深": "color_burn",
+    "强光": "hard_light",
+    "柔光": "soft_light",
+    "差值": "difference",
+    "排除": "exclusion",
+    "色相": "hue",
+    "饱和度": "saturation",
+    "颜色": "color",
+    "明度": "luminosity",
+}
+_BLEND_MODES.update({name: name for name in _BLEND_MODES.values()})
 
 
 def get_blend_mode(mode_name):
-    """混合模式名 → pytoshop BlendMode；未知回退 normal（旧规则）。惰性导入 pytoshop。"""
-    pytoshop_enums = import_pytoshop_enums()
-    if not mode_name:
-        return pytoshop_enums.BlendMode.normal
-    name = str(mode_name).strip()
-    mapping = dict(zip(_BLEND_MODE_NAMES_EN, pytoshop_enums.BlendMode.__members__.values()))
-    cn_mapping = {
-        "正常": pytoshop_enums.BlendMode.normal,
-        "正片叠底": pytoshop_enums.BlendMode.multiply,
-        "滤色": pytoshop_enums.BlendMode.screen,
-        "叠加": pytoshop_enums.BlendMode.overlay,
-        "变暗": pytoshop_enums.BlendMode.darken,
-        "变亮": pytoshop_enums.BlendMode.lighten,
-        "颜色减淡": pytoshop_enums.BlendMode.color_dodge,
-        "颜色加深": pytoshop_enums.BlendMode.color_burn,
-        "强光": pytoshop_enums.BlendMode.hard_light,
-        "柔光": pytoshop_enums.BlendMode.soft_light,
-        "差值": pytoshop_enums.BlendMode.difference,
-        "排除": pytoshop_enums.BlendMode.exclusion,
-        "色相": pytoshop_enums.BlendMode.hue,
-        "饱和度": pytoshop_enums.BlendMode.saturation,
-        "颜色": pytoshop_enums.BlendMode.color,
-        "明度": pytoshop_enums.BlendMode.luminosity,
-    }
-    mapping.update(cn_mapping)
-    return mapping.get(name, pytoshop_enums.BlendMode.normal)
+    """按中英文名称查找写入枚举，空值和未知名称回退 normal。"""
+    modes = import_pytoshop_enums().BlendMode
+    name = str(mode_name).strip() if mode_name else ""
+    return modes[_BLEND_MODES.get(name, "normal")]
 
 
 def import_pytoshop_enums():
