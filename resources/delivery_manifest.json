@@ -365,15 +365,15 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "e4d3f382e34feeb974e51687c42a39e9f74fc071cdd03a5c81017f5a157369a7"
+    "sha256": "0625e45bb3880cf5ea7f95840faba8f8cbe5fb93958eb8b03a39cb260b26098a"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "00900bb232b25892432b12ba8bcbc24d0e70c93bf00633a08969ef771f822f79"
+    "sha256": "f4e6a1884b7bc1de03566492ab4a12c4461191c23f5bf45b7d3e21e0a7ffa9d9"
   },
   {
     "path": "docs/架构与开发规范.md",
-    "sha256": "510223f8e35092928a06c19579b40511d982fa19f91f04beebe0fbe344b934ae"
+    "sha256": "13c9c9de8aacc1702926c258940e109633fa74e431eb706a3f7249310bafdc20"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "b8f7c6adcd990cb887422fc87df9984b78e52fe28dc7e487a7f670a0f118f683"
+    "sha256": "53cd33cef34d166a9aa230c327638920f61b911462fe48a1481b5d7ac853fefe"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -557,7 +557,7 @@
   },
   {
     "path": "nodes/psd/load_psd.py",
-    "sha256": "013e4db927c702248b9c11cbe0f3e195f47deee72fb0a6e8fe2cd5af30757336"
+    "sha256": "1a46b08667b78fd8dd1ec83e59858ccdbeaee922ac84993003d6032d958207c9"
   },
   {
     "path": "nodes/psd/psd_background.py",
@@ -1177,7 +1177,7 @@
   },
   {
     "path": "openspec/changes/fix-load-psd-cache/tasks.md",
-    "sha256": "03b481511f97f82440efdbdca79d0a614f70b6962b5b603e276f860b6c650a05"
+    "sha256": "479e8ea29611eed107e7325f6deac1b991bead74d51cd667d4111e0aabdeea90"
   },
   {
     "path": "openspec/project.md",

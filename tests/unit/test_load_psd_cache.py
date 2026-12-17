@@ -174,7 +174,7 @@ def _resolve(value, outputs):
     return value
 
 
-async def _simulate_queues(key_type, cache_type, graphs, *, before_queue=None):
+async def _simulate_queues(key_type, cache_type, graphs, *, before_queue=None, after_key=None):
     cache = cache_type(key_type)
     totals = {"load": 0, "counter": 0}
     records = []
@@ -184,6 +184,8 @@ async def _simulate_queues(key_type, cache_type, graphs, *, before_queue=None):
         fingerprints = _QueueFingerprints(graph)
         await cache.set_prompt(graph, order, fingerprints)
         cache.clean_unused()
+        if after_key is not None:
+            after_key(index)
         executed = []
         outputs = {}
         error = None
@@ -372,7 +374,7 @@ def test_directory_fingerprint_ignores_listdir_enumeration_order(tmp_path, monke
     assert _layer_colors(result) == ["red", "blue"]
 
 
-def test_nonempty_file_path_takes_priority_and_invalid_path_never_falls_back(tmp_path):
+def test_nonempty_file_path_takes_priority_and_invalid_path_never_falls_back(tmp_path, monkeypatch):
     target = tmp_path / "target.psd"
     target.write_bytes(_psd_bytes(tmp_path, "red", (1.0, 0.0, 0.0)))
     other = tmp_path / "other"
@@ -388,14 +390,16 @@ def test_nonempty_file_path_takes_priority_and_invalid_path_never_falls_back(tmp
     assert LoadPSD.fingerprint_inputs(str(target), str(other), "完整原图层", -1) == base
 
     missing = tmp_path / "missing.psd"
-    missing_fingerprint = LoadPSD.fingerprint_inputs(str(missing), str(other), "完整原图层", -1)
-    assert missing_fingerprint == LoadPSD.fingerprint_inputs(str(missing), "", "完整原图层", -1)
-    other2 = tmp_path / "other2"
-    other2.mkdir()
-    (other2 / "z.psd").write_bytes(_psd_bytes(tmp_path, "blue2", (0.0, 0.0, 1.0)))
-    assert LoadPSD.fingerprint_inputs(str(missing), str(other2), "完整原图层", -1) == missing_fingerprint
-    with pytest.raises(ValueError, match="PSD文件路径无效"):
-        LoadPSD.execute(str(missing), str(other), "完整原图层", -1)
+    # 文件不可用时检查真实的访问范围，不能靠复用同一失败标记判断优先级。
+    def forbid_listdir(*args):
+        raise AssertionError("非空文件路径不得枚举备用目录")
+
+    with monkeypatch.context() as guard:
+        guard.setattr(os, "listdir", forbid_listdir)
+        for backup in (str(other), "", None):
+            assert LoadPSD.fingerprint_inputs(str(missing), backup, "完整原图层", -1) != base
+            with pytest.raises(ValueError, match="PSD文件路径无效"):
+                LoadPSD.execute(str(missing), backup or "", "完整原图层", -1)
 
 
 def test_unresolved_paths_use_unique_fingerprints_without_scanning(tmp_path, monkeypatch):
@@ -550,3 +554,69 @@ def test_schema_description_documents_reload_and_billing_risk():
     assert "路径未知" in description
     assert "重新读取" in description
     assert "重复计费" in description
+
+
+@pytest.mark.parametrize("scenario", ["missing-file", "missing-directory", "empty-directory"])
+def test_recovery_after_cache_check_cannot_hide_next_missing_input(tmp_path, scenario):
+    """检查缓存后才落盘的文件，在下一次排队前又被删除。"""
+    target, red, blue, _ = _prepare_replaceable(tmp_path)
+    inputs = (str(target), "") if scenario == "missing-file" else ("", str(target.parent))
+
+    def change_before_check(index):
+        if index in (0, 1):
+            target.unlink()
+            if scenario == "missing-directory":
+                target.parent.rmdir()
+        elif index == 2:
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(blue)
+
+    def restore_after_check(index):
+        if index == 0:
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(red)
+
+    records = _run(
+        [_make_graph(*inputs) for _ in range(4)],
+        before_queue=change_before_check,
+        after_key=restore_after_check,
+    )
+    assert _layer_colors(records[0]["outputs"]["load"]) == ["red"]
+    assert isinstance(records[1]["error"], ValueError)
+    assert "load" not in records[1]["outputs"] and "counter" not in records[1]["outputs"]
+    assert [_layer_colors(r["outputs"]["load"]) for r in records[2:]] == [["blue"], ["blue"]]
+    assert [r["load_total"] for r in records] == [1, 2, 3, 3]
+    assert [r["counter_total"] for r in records] == [1, 1, 2, 2]
+
+
+@pytest.mark.parametrize("scenario", ["file", "member", "listing"])
+def test_unreadable_fingerprint_cannot_reuse_previous_success(tmp_path, monkeypatch, scenario):
+    """模拟文件被短时占用。缓存检查无法确认内容，实际执行时已经可以读。"""
+    target, _, blue, stat = _prepare_replaceable(tmp_path)
+    inputs = (str(target), "") if scenario == "file" else ("", str(target.parent))
+    blocked = False
+    owner, attr = (os, "listdir") if scenario == "listing" else (load_psd_module, "file_identity")
+    original = getattr(owner, attr)
+
+    def temporarily_blocked(path):
+        if blocked:
+            raise PermissionError("busy")
+        return original(path)
+
+    monkeypatch.setattr(owner, attr, temporarily_blocked)
+
+    def before(index):
+        nonlocal blocked
+        blocked = index < 2
+        if index == 1:
+            _overwrite(target, blue, stat)
+
+    def after(_index):
+        nonlocal blocked
+        blocked = False
+
+    records = _run([_make_graph(*inputs) for _ in range(4)], before_queue=before, after_key=after)
+    assert [r["error"] for r in records] == [None] * 4
+    assert [_layer_colors(r["outputs"]["load"]) for r in records] == [["red"], ["blue"], ["blue"], ["blue"]]
+    assert [r["load_total"] for r in records] == [1, 2, 3, 3]
+    assert [r["counter_total"] for r in records] == [1, 2, 3, 3]

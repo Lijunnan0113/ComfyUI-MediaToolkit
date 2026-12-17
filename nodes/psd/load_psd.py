@@ -53,11 +53,17 @@ def _select_psd_files(psd_path, directory):
     raise ValueError("请提供PSD文件路径或目录路径。")
 
 
+def _fresh_fingerprint(reason):
+    # 检查后、执行前，文件可能恢复可读。不能把这次成功结果缓存到通用的失败标记下。
+    return (reason, uuid.uuid4().hex)
+
+
 def _streaming_identity(path):
     try:
-        return file_identity(Path(path))
+        digest = file_identity(Path(path))
     except OSError:
-        return "unreadable"
+        return _fresh_fingerprint("unreadable")
+    return _fresh_fingerprint("missing") if digest == "missing" else digest
 
 
 def _file_fingerprint(psd_path_clean):
@@ -67,10 +73,12 @@ def _file_fingerprint(psd_path_clean):
 def _directory_fingerprint(directory_clean):
     try:
         if not os.path.isdir(directory_clean):
-            return ("directory", "missing")
+            return _fresh_fingerprint("missing-directory")
         file_paths = _directory_psd_files(directory_clean)
     except OSError:
-        return ("directory", "unreadable")
+        return _fresh_fingerprint("unreadable-directory")
+    if not file_paths:
+        return _fresh_fingerprint("empty-directory")
     entries = tuple((os.path.basename(path), _streaming_identity(path)) for path in file_paths)
     return ("directory", entries)
 
@@ -227,12 +235,12 @@ class LoadPSD(io.ComfyNode):
     def fingerprint_inputs(cls, psd_path="", directory="", layer_output_mode="完整原图层", layer_index=-1):
         """按方案 A 计算缓存指纹：可确定目标时按所选文件标识，路径未知时禁止跨次复用。"""
         if psd_path is None:
-            return ("unresolved", uuid.uuid4().hex)
+            return _fresh_fingerprint("unresolved")
         psd_path_clean = _clean_psd_path(psd_path)
         if psd_path_clean:
             return _file_fingerprint(psd_path_clean)
         if directory is None:
-            return ("unresolved", uuid.uuid4().hex)
+            return _fresh_fingerprint("unresolved")
         directory_clean = _clean_psd_path(directory)
         if not directory_clean:
             return ("empty",)
