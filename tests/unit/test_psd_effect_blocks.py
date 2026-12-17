@@ -291,6 +291,10 @@ WRONG_CLASS_PAYLOAD = stream.getvalue()
 stream.close()
 
 INVALID_EFFECT_CASES = [
+    ("truncated-lrFX", raw_fx(b"\x00\x00\x00\x01", b"lrFX")),
+    ("oversized-iOpa", raw_fx(b"\x00BAD-EXTRA", b"iOpa")),
+    ("unverified-dsdw", raw_fx(b"BAD-EXTRA", b"dsdw")),
+    ("non-list-array", np.array([1, 2])),
     ("bad-key-base64", [{"key": "***", "data": b64(PAYLOAD_A)}]),
     ("bad-data-base64", [{"key": b64(b"lfx2"), "data": "***"}]),
     ("unsupported-key", [{"key": b64(b"luni"), "data": b64(PAYLOAD_A)}]),
@@ -313,11 +317,13 @@ def test_invalid_effects_are_skipped_without_harming_other_layers(tmp_path, capl
     red_layer = find_by_color(psd, (255, 100, 0))
     bad_layer = find_by_color(psd, (0, 255, 0))
     assert_lfx2(red_layer, PAYLOAD_A, opacity=50.0, distance=5.0, blur=4.0, angle=120.0)
+    assert bad_layer.fill_opacity == 255
     assert_no_effect(bad_layer)
     assert "异常层" in caplog.text
     assert "跳过" in caplog.text
     assert b64(PAYLOAD_A) not in caplog.text
     assert "not-a-descriptor-MARKER" not in caplog.text
+    assert "BAD-EXTRA" not in caplog.text
 
 
 def test_duplicate_key_keeps_first_effect_and_warns(tmp_path, caplog):
@@ -389,18 +395,22 @@ def test_unmatched_or_stale_association_skips_without_injection(tmp_path, caplog
     assert "无法" in caplog.text or "跳过" in caplog.text
 
 
-def test_ambiguous_channel_identity_skips_without_injection(caplog):
+@pytest.mark.parametrize("target_first", [False, True])
+def test_ambiguous_channel_identity_skips_without_injection(caplog, target_first):
     row = make_layer("歧义层", (255, 0, 0), uid="uid-amb", effects=raw_fx(PAYLOAD_A))
     other = make_layer("另一层", (0, 0, 255), uid="uid-other2")
     encoded = build_nested_image(row, 0, 0)
     encoded_other = build_nested_image(other, 0, 0)
-    psd = build_psd_object([encoded, encoded_other], 2, 2)
+    # 编码器会反转记录。目标先入索引时，只有歧义检查能阻止共享通道被当成唯一匹配。
+    inputs = [encoded_other, encoded] if target_first else [encoded, encoded_other]
+    psd = build_psd_object(inputs, 2, 2)
     records = psd.layer_and_mask_info.layer_info.layer_records
     target = next(
         record
         for record in records
         if any(getattr(channel, "image", None) is encoded.channels[0] for channel in record.channels.values())
     )
+    assert (records[0] is target) == target_first
     neighbor = next(record for record in records if record is not target)
     next(iter(neighbor.channels.values())).image = encoded.channels[0]
     with caplog.at_level(logging.WARNING, logger="mediatoolkit.core.psd_write"):
@@ -458,3 +468,40 @@ def test_absent_and_empty_raw_effects_produce_identical_psd_bytes(tmp_path):
     ]
     _, empty_path = save_layers(tmp_path, "empty", empty_rows)
     assert absent_path.read_bytes() == empty_path.read_bytes()
+
+
+@pytest.mark.parametrize(
+    "bad_shadow",
+    [
+        Bool(True),
+        Descriptor(classID=b"DrSh", items=[(Key.Enabled, Double(1.0))]),
+        Descriptor(classID=b"DrSh", items=[(Key.Opacity, UnitFloat(101.0, Unit.Percent))]),
+    ],
+    ids=["wrong-type", "wrong-enabled", "wrong-opacity"],
+)
+def test_invalid_shadow_does_not_displace_valid_duplicate(tmp_path, caplog, bad_shadow):
+    invalid = DescriptorBlock2(
+        classID=b"Lefx", items=[(b"masterFXSwitch", Bool(True)), (Key.DropShadow, bad_shadow)]
+    ).tobytes()
+    row = make_layer("红层", (255, 0, 0), effects=raw_fx(invalid) + raw_fx(PAYLOAD_A))
+    with caplog.at_level(logging.WARNING, logger="mediatoolkit.core.psd_write"):
+        psd, _ = save_layers(tmp_path, "invalid_shadow", [row])
+    assert_lfx2(psd[0], PAYLOAD_A, opacity=50, distance=5, blur=4, angle=120)
+    assert "红层" in caplog.text and "跳过" in caplog.text
+
+
+def test_valid_legacy_and_fill_opacity_coexist_with_lfx2(tmp_path):
+    from psd_tools.constants import EffectOSType
+    from psd_tools.psd.effects_layer import CommonStateInfo, EffectsLayer
+
+    legacy = EffectsLayer(items=[(EffectOSType.COMMON_STATE, CommonStateInfo())]).tobytes()
+    effects = raw_fx(legacy, b"lrFX") + raw_fx(b"\x80\x00\x00\x00", b"iOpa") + raw_fx(PAYLOAD_A)
+    row = make_layer("红层", (255, 0, 0), effects=effects)
+    psd, _ = save_layers(tmp_path, "legacy", [row])
+    leaf = psd[0]
+    assert leaf.fill_opacity == 128
+    assert isinstance(leaf._record.tagged_blocks[b"lrFX"].data, EffectsLayer)
+    assert {item["key"]: item["data"] for item in extract_raw_effects(leaf)} == {
+        item["key"]: item["data"] for item in effects
+    }
+    assert [shadow.opacity for shadow in leaf.effects.find("DropShadow")] == [50]

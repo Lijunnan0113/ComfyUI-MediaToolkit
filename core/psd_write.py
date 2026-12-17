@@ -13,7 +13,6 @@ import numpy as np
 import torch
 
 from .psd_layers import LAYER_UID_KEY, hex_to_rgb
-from .psd_read import _RAW_EFFECT_KEYS
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +374,10 @@ def build_psd_object(output_layers, canvas_width: int, canvas_height: int):
         )
 
 
+# 读取侧可以保留未知格式的原始块。写入侧只接受有对应校验的类型。
+_WRITABLE_EFFECT_KEYS = {b"lfx2", b"lrFX", b"iOpa"}
+
+
 def _decode_effect_base64(value):
     if isinstance(value, str):
         raw = value.encode("ascii")
@@ -387,7 +390,8 @@ def _decode_effect_base64(value):
 
 def _lfx2_payload_error(data):
     try:
-        from psd_tools.psd.descriptor import DescriptorBlock2
+        from psd_tools.psd.descriptor import Bool, Descriptor, DescriptorBlock2, UnitFloat
+        from psd_tools.terminology import Key, Unit
     except ImportError:
         return "缺少 psd-tools，无法校验 lfx2 载荷"
     stream = io.BytesIO(data)
@@ -399,8 +403,18 @@ def _lfx2_payload_error(data):
     class_id = getattr(class_id, "value", class_id)
     if class_id != b"Lefx":
         return "lfx2 描述符类不是 Lefx"
-    if any(data[stream.tell():]):
-        return "lfx2 载荷尾部包含非填充数据"
+    if Key.DropShadow in descriptor:
+        shadow = descriptor[Key.DropShadow]
+        if not isinstance(shadow, Descriptor) or shadow.classID != b"DrSh":
+            return "投影必须为 DrSh 描述符"
+        if Key.Enabled in shadow and not isinstance(shadow[Key.Enabled], Bool):
+            return "投影启用标志无效"
+        if Key.Opacity in shadow:
+            opacity = shadow[Key.Opacity]
+            if not isinstance(opacity, UnitFloat) or opacity.unit != Unit.Percent or not 0 <= opacity.value <= 100:
+                return "投影不透明度无效"
+    if len(data) - stream.tell() > 3 or any(data[stream.tell():]):
+        return "lfx2 载荷尾部填充无效"
     return None
 
 
@@ -409,7 +423,26 @@ def _raw_effect_payload_error(key, data):
         return "载荷为空"
     if key == b"lfx2":
         return _lfx2_payload_error(data)
-    return None
+    if key == b"iOpa":
+        if len(data) not in (1, 4) or any(data[1:]):
+            return "填充不透明度长度或填充无效"
+        return None
+    if key == b"lrFX":
+        try:
+            from psd_tools.psd.effects_layer import EffectsLayer
+        except ImportError:
+            return "缺少 psd-tools，无法校验 lrFX 载荷"
+        try:
+            legacy = EffectsLayer.frombytes(data)
+            canonical = legacy.tobytes()
+        except Exception:
+            return "无法解析 lrFX 效果记录"
+        # 允许省略结尾的对齐零字节，拒绝解析器忽略的额外数据。
+        padding = len(canonical) - len(data)
+        if legacy.version != 0 or not 0 <= padding <= 3 or data.ljust(len(canonical), b"\0") != canonical:
+            return "lrFX 版本或记录内容无法验证"
+        return None
+    return "缺少对应的载荷校验"
 
 
 def _effect_layer_label(index, layer):
@@ -485,7 +518,7 @@ def _inject_effects_into_record(record, effects, label):
         except Exception:
             logger.warning("PSD 效果块跳过：%s 第 %d 项键 Base64 无效", label, effect_index)
             continue
-        if len(key) != 4 or key not in _RAW_EFFECT_KEYS:
+        if len(key) != 4 or key not in _WRITABLE_EFFECT_KEYS:
             logger.warning("PSD 效果块跳过：%s 第 %d 项键不受支持", label, effect_index)
             continue
         key_text = key.decode("ascii", "replace")
@@ -532,7 +565,7 @@ def inject_raw_effects(psd, layer_rows, encoded_pairs=None):
             if not isinstance(row, dict) or "raw_effects" not in row:
                 continue
             effects = row.get("raw_effects")
-            if effects is None or effects == []:
+            if effects is None or (isinstance(effects, list) and not effects):
                 continue
             label = _effect_layer_label(index, row)
             if not isinstance(effects, list):
