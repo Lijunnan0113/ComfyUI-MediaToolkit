@@ -124,8 +124,8 @@ def test_encoder_stops_at_first_failure_in_ascending_order(tmp_path, monkeypatch
 @pytest.mark.parametrize("multi_batch", [False, True])
 def test_real_encoder_first_exception_mask_error(tmp_path, multi_batch):
     layers = [
-        _layer("A", 20, opacity=300, batch_index=0 if multi_batch else None),
-        _layer("B", 10, mask="bad", batch_index=0 if multi_batch else None),
+        _layer("A", 20, opacity=300, batch_index=0),
+        _layer("B", 10, mask="bad", batch_index=0),
     ]
     if multi_batch:
         layers.extend([_layer("C", 5, batch_index=1), _layer("D", 6, batch_index=1)])
@@ -139,8 +139,8 @@ def test_real_encoder_first_exception_tensor_error(tmp_path, multi_batch):
     requires_grad_image = torch.zeros((2, 2, 3), dtype=torch.float32)
     requires_grad_image.requires_grad_(True)
     layers = [
-        _layer("A", 20, image=bfloat16_image, batch_index=0 if multi_batch else None),
-        _layer("B", 10, image=requires_grad_image, batch_index=0 if multi_batch else None),
+        _layer("A", 20, image=bfloat16_image, batch_index=0),
+        _layer("B", 10, image=requires_grad_image, batch_index=0),
     ]
     if multi_batch:
         layers.extend([_layer("C", 5, batch_index=1), _layer("D", 6, batch_index=1)])

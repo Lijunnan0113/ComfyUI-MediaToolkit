@@ -76,8 +76,8 @@ def test_group_layers_and_sort_keys_before_encoding():
     batch_to_layers, unbatched = psd_save.group_layers_by_batch([a, b, c, d, plain])
     assert batch_to_layers == {0: [a, b], 1: [c, d]}
     assert unbatched == [plain]
-    assert psd_save.order_batch_layers(batch_to_layers[0]) == [a, b]
-    assert psd_save.order_batch_layers(batch_to_layers[1]) == [c, d]
+    assert psd_save.order_batch_layers(batch_to_layers[0]) == [b, a]
+    assert psd_save.order_batch_layers(batch_to_layers[1]) == [d, c]
 
     assert psd_save.layer_sort_key({"layer_order": "12"}) == 12
     assert psd_save.layer_sort_key({"layer_order": 7.0}) == 7

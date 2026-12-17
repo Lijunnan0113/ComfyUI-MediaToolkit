@@ -284,10 +284,16 @@ def group_layers_by_batch(layers):
 
 
 def order_batch_layers(layers):
-    """批次层按 layer_sort_key 升序后逆序（现有排序/反转语义）。"""
-    ordered = sorted(layers, key=layer_sort_key)
-    ordered.reverse()
-    return ordered
+    """批次层按 layer_sort_key 升序排列，保留随后编码的调用顺序。"""
+    return sorted(layers, key=layer_sort_key)
+
+
+def encode_batch_layers(layers, min_x, min_y):
+    """按升序调用编码器，再反转已编码子层（单批次/多批次共用）。"""
+    ordered = order_batch_layers(layers)
+    child_layers = [build_nested_image(layer, min_x, min_y) for layer in ordered]
+    child_layers.reverse()
+    return child_layers
 
 
 def build_encoded_layers(layers_to_process, bg_layer, min_x, min_y):
@@ -302,13 +308,11 @@ def build_encoded_layers(layers_to_process, bg_layer, min_x, min_y):
         if len(batch_keys) > 1:
             did_group_batches = True
             for batch_idx in batch_keys:
-                ordered = order_batch_layers(batch_to_layers[batch_idx])
-                child_layers = [build_nested_image(ld, min_x, min_y) for ld in ordered]
+                child_layers = encode_batch_layers(batch_to_layers[batch_idx], min_x, min_y)
                 output_layers.append(build_batch_group(f"批次 {batch_idx + 1}", child_layers))
         else:
             only_batch_idx = batch_keys[0]
-            ordered = order_batch_layers(batch_to_layers[only_batch_idx])
-            output_layers.extend(build_nested_image(ld, min_x, min_y) for ld in ordered)
+            output_layers.extend(encode_batch_layers(batch_to_layers[only_batch_idx], min_x, min_y))
         for layer in layers_without_batch:
             output_layers.append(build_nested_image(layer, min_x, min_y))
     else:
