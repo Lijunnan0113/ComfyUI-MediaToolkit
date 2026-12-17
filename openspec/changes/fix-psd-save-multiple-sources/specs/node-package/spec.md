@@ -1,0 +1,49 @@
+## MODIFIED Requirements
+
+### Requirement: NB-04 Inspectable PSD save preparation
+
+保存前的图层整理 SHALL 能在未打开文件、未构造编码器时验证每批的来源、去重、顺序与分组。保存服务 SHALL 保留受支持的每个媒体和图层来源，按以下规则分配并去重。保留标量、单一背景和其他节点的解包规则。
+
+#### Scenario: Distinguish a host list from a tensor batch
+
+- **GIVEN** 同尺寸红、蓝单帧 A、B 和不透明度 0.25、0.75 的掩码 M、N，无批次哨兵
+- **WHEN** 分别传入宿主列表 `image=[A,B], mask=[M,N]` 和单个拼批张量的包装 `image=[cat(A,B)], mask=[cat(M,N)]`
+- **THEN** 两者都生成一个 PSD。准备阶段及真实回读均有两层，记录顺序为图层1 蓝色 alpha 191、图层2 红色 alpha 63，RGB 及掩码逐像素对应
+- **AND** 无掩码、单掩码广播及已支持的张量短掩码回退保持 NB-05。新增的多来源掩码按来源配对，各来源内逐帧对应，单张可广播。无法确定配对时写入前给出中文错误
+
+#### Scenario: Preserve heterogeneous and named sequences
+
+- **WHEN** 无哨兵时先后输入异尺寸单帧、多帧来源，或带有平行名称的序列
+- **THEN** 帧按来源再按帧序展开，再沿用图像层逆序。每帧保留原尺寸、像素和名称，带名多帧保留编号后缀，未命名按现有图层数量续编。不得要求各来源可直接拼为同尺寸张量
+
+#### Scenario: Preserve single-layer input and identity-based deduplication
+
+- **WHEN** 将只有一个图层的扁平列表经宿主包装后交给保存节点
+- **THEN** 保留该图层，不能将图层字典当成列表再次解包
+- **WHEN** 同一保存单元中两层具有相同的非空 UID，另一层具有不同 UID 但像素相同
+- **THEN** 重复 UID 只保留第一次出现的层，不同 UID 的层仍保留。无 UID 时保持基线的对象身份与字段比较规则
+
+#### Scenario: Preserve multi-source merge and ordering
+
+- **GIVEN** F 为一个扁平图层，S 为含两批图层 B0、B1 的哨兵，各 UID 不同
+- **WHEN** 以 `[[F],S]`、`[[[F],S]]`、`[[F,S]]` 三种包装分别传给保存节点，再交换来源顺序验证
+- **THEN** 每次均输出两份 PSD。两批在去重前按来源顺序分别含 F、B0 和 F、B1，交换时相应换序。按原规则分组和编码，逐文件核对层名、像素、坐标和 UI 顺序。单份文件内去重，不跨批次去重
+- **AND** 多来源中扁平来源各自按最小 x/y 平移，原有整数层序加 `item_idx * 10000`。缺省层序沿用原有分支条件。哨兵坐标不随扁平层平移，输入字典不被改写
+
+#### Scenario: Bound media assignment before writing
+
+- **WHEN** 多个哨兵批次数不同，或哨兵同时收到新增的多个媒体来源
+- **THEN** 哨兵按索引对齐，输出批次数取最大值，缺席的哨兵不贡献层。新多来源媒体可按一份广播或每批一份分配。已有单张量和单个带名序列沿用现有切片与回退
+- **AND** 新组合有无法分配的来源时，在创建目录、编码和写入前以中文 ValueError 指明端口、来源数和目标批数，不产生部分产物。其他编码或写入失败仍按 NB-05 处理
+
+#### Scenario: Prepare image-mask pairing and batch order without writing
+
+- **GIVEN** 同尺寸红、蓝两帧 RGB 张量与 0.25、0.75 掩码，以及带 `batch_index`/`layer_order` 的 A、B、C、D 图层
+- **WHEN** 执行保存准备而不打开文件或构造编码器
+- **THEN** 图像派生图层按逆序帧与翻转后的对应掩码配对并保留名称与索引回退；层序与批次分组按 `layer_sort_key`（优先 `layer_order`，否则名称中第一段数字，否则为 0）升序准备编码，按 `batch_index` 升序分组，无 `batch_index` 的层保持输入顺序，结果可在写入前检查
+
+#### Scenario: Keep ascending layer order ready for encoding
+
+- **GIVEN** 单批次与多批次中各含层序不同的图层 A(`layer_order=20`)、B(`layer_order=10`)
+- **WHEN** 执行保存准备与层序规划，不构造编码器
+- **THEN** 批次内待编码顺序按排序键升序为 B 在 A 前，多批次按 `batch_index` 升序；准备阶段不编码、不反转原始图层；编码后的子层反转发生在编码构建阶段

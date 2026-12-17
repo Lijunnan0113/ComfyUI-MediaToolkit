@@ -116,6 +116,10 @@
     "sha256": "9b2fe1ef85cb9895472efd6bf343eaa9f66d1baed0a3e31d5304ab35ec8d02fa"
   },
   {
+    "path": "docs/PSD与提示词队列缺陷修复设计.md",
+    "sha256": "2b9f52041b2af0e64f2ad5d26a030dc353b0dcf0074218fc18a26664120482f0"
+  },
+  {
     "path": "docs/nodes/MediaToolkit_AlignImagesByFeatures.md",
     "sha256": "33964fd1ac451c41cbfaf923080a1de6b68182c66629a0cae1a3edb456e6fff0"
   },
@@ -361,7 +365,7 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "0fa8bca7bfae6d4e8fdea94f436708ff5a6024e16d7574c76c07d7c9d5c3e958"
+    "sha256": "689b31089acadf04e96c17128a45750ef671e7e24d0c416358c52a4f7939aa66"
   },
   {
     "path": "docs/手动验收清单.md",
@@ -1102,6 +1106,78 @@
   {
     "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/tasks.md",
     "sha256": "b3daab08fe08f10471879f8113cbd4c098258564623da0d136a668da2144a613"
+  },
+  {
+    "path": "openspec/changes/fix-load-psd-cache/proposal.md",
+    "sha256": "867f71f79cf2e1589e0dbda61285717b58c20df97738d0ec5df049d44c840f5d"
+  },
+  {
+    "path": "openspec/changes/fix-load-psd-cache/specs/node-package/spec.md",
+    "sha256": "0fc9824fe706bf8c794830a4a7d43ba73b4c308779637983a87a3e71e70df4c3"
+  },
+  {
+    "path": "openspec/changes/fix-load-psd-cache/tasks.md",
+    "sha256": "66fe746dc014d296a87e6989beffd14c5794e6d8c46d2b6db4b9ace336175272"
+  },
+  {
+    "path": "openspec/changes/fix-prompt-queue-fingerprint-and-rng/proposal.md",
+    "sha256": "7e5c4967ecf87b3f98a2040b1c780e2c88a84fa4eadb501b5e3b1766d4660f6b"
+  },
+  {
+    "path": "openspec/changes/fix-prompt-queue-fingerprint-and-rng/specs/node-package/spec.md",
+    "sha256": "ac0edb8db11351690496eef74487d58dbdd2dd2f13493836b78474eebeb3ef63"
+  },
+  {
+    "path": "openspec/changes/fix-prompt-queue-fingerprint-and-rng/tasks.md",
+    "sha256": "2d5144a0487516aac566d65b6bad1a2daef33c60c9c30d803a7940cc97b6bf02"
+  },
+  {
+    "path": "openspec/changes/fix-psd-blend-mode-mapping/proposal.md",
+    "sha256": "fa82ecced50ea570637cb260193013bd22ed59cfbc937b18cb41ee9cbcc95398"
+  },
+  {
+    "path": "openspec/changes/fix-psd-blend-mode-mapping/specs/node-package/spec.md",
+    "sha256": "89ccad65cdb8fb8ea9ab6ee77af93020cf9199d5c27aca4d7eba0e7614a185e9"
+  },
+  {
+    "path": "openspec/changes/fix-psd-blend-mode-mapping/tasks.md",
+    "sha256": "281db8b3493db7c16663154316b472cad6a310cb5be908262fd746de0058a7f2"
+  },
+  {
+    "path": "openspec/changes/fix-psd-effect-blocks/proposal.md",
+    "sha256": "dd3ff9c51fd898549c6d84c7c3518f6fe23236fec1b918500d3295963af2534b"
+  },
+  {
+    "path": "openspec/changes/fix-psd-effect-blocks/specs/node-package/spec.md",
+    "sha256": "76926810566e1771500318ea8a50830b2f7f3c95d014e936f30f85e65755ded3"
+  },
+  {
+    "path": "openspec/changes/fix-psd-effect-blocks/tasks.md",
+    "sha256": "a380c5e7662f39cf4f15f35ed63804b110897b499b4b80c5978f7611c0710d58"
+  },
+  {
+    "path": "openspec/changes/fix-psd-preview-mutation/proposal.md",
+    "sha256": "b994d9dbb005b98dac3970f0a267c628cb66d05faf15b0634180983eb341f495"
+  },
+  {
+    "path": "openspec/changes/fix-psd-preview-mutation/specs/node-package/spec.md",
+    "sha256": "6e09bc5aa89c64124af8880fcc897196135ea12dc782ee3fac3b96e24125166e"
+  },
+  {
+    "path": "openspec/changes/fix-psd-preview-mutation/tasks.md",
+    "sha256": "44ffe3196908971d0a5fbba5d2242e5d008e2769cbc168bc9a8b6d70ac942b9d"
+  },
+  {
+    "path": "openspec/changes/fix-psd-save-multiple-sources/proposal.md",
+    "sha256": "09d2fbc3df989c0154f33c2aeb96d37938463963d507ac6fe555cb2f935e42ac"
+  },
+  {
+    "path": "openspec/changes/fix-psd-save-multiple-sources/specs/node-package/spec.md",
+    "sha256": "b87722cca03f5e944661885d00554d3f5f4b1e4157e9cf568fd83e7aa26de030"
+  },
+  {
+    "path": "openspec/changes/fix-psd-save-multiple-sources/tasks.md",
+    "sha256": "0febdabbaebf31e03bbe5798e304afc44e6731ce90c27a70026bc25226180efe"
   },
   {
     "path": "openspec/project.md",
