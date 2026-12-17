@@ -1,6 +1,6 @@
 # 实施与验收任务
 
-[设计](design.md)给出职责分配，[NB-01 至 NB-06](specs/node-package/spec.md)给出验收条件。当前状态：Phase 1 审查与 P0 规格修订完成，Phase 2 行为基线进行中；Phase 3/4 待独立复核后开始。变更保持进行中，不归档。
+[设计](design.md)给出职责分配，[NB-01 至 NB-06](specs/node-package/spec.md)给出验收条件。当前状态：Phase 1 审查与 P0 规格修订完成；Phase 2 行为基线通过独立复核，正在按复核意见补强（PSD 缩放数值基线、NB-01 包根导入检测、分支组合样例）；Phase 3 待补强验证后开始；Phase 4/5 未开始。变更保持进行中，不归档。
 
 ## 0. 规格准备
 

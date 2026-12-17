@@ -32,7 +32,7 @@
 #### Scenario: Preserve cache hooks and hidden declarations
 
 - **WHEN** 检查 59 个节点类的缓存钩子、`not_idempotent` 与最终化 `hidden` 声明
-- **THEN** 在类 `__dict__` 中定义 `fingerprint_inputs` 的节点恰为 FolderImageLoader、ListSubfolders、LoadRGBAImage、OverlayLogoFromFile、SelectVideoWithConfirmation、PromptBatchQueue 六个；SelectVideo 每次返回不同随机值且不依赖已求值上游输入；PromptBatchQueue 哈希仅由文本/种子/最少字符数决定；其余按文件或目录身份计算
+- **THEN** 在类 `__dict__` 中定义 `fingerprint_inputs` 的节点恰为 LoadImageByFolderIndex、ListSubfolders、LoadRGBAImage、OverlayLogoFromFile、SelectVideoWithConfirmation、PromptBatchQueue 六个；SelectVideo 每次返回不同随机值且不依赖已求值上游输入；PromptBatchQueue 哈希仅由文本/种子/最少字符数决定；其余按文件或目录身份计算
 - **AND** `not_idempotent` 为真的节点恰为三个 H3 提交节点、FetchH3Regeneration、SelectVideoWithConfirmation；最终化 hidden 保持：三提交节点 `[PROMPT, UNIQUE_ID, EXTRA_PNGINFO]`、FetchH3Regeneration `[PROMPT, EXTRA_PNGINFO]`、SelectVideoWithConfirmation `[UNIQUE_ID, EXTRA_PNGINFO]`、GenerateImageByAPI `[UNIQUE_ID]`、SavePSD `[PROMPT, EXTRA_PNGINFO]`（输出节点的 PROMPT/EXTRA_PNGINFO 由 SDK finalize 自动追加）；保留 UNIQUE_ID 声明不做推测性清理
 - **AND** 固定 SDK 缓存签名对 `not_idempotent=True` 节点（三提交、FetchH3Regeneration、SelectVideoWithConfirmation）把 node_id 并入签名；该 SDK 的 `include_unique_id_in_input` 对 V3 hidden 元组返回 False，`UNIQUE_ID` 声明不额外改变签名（GenerateImageByAPI 签名无 node_id）；`PROMPT` 不是签名输入
 
@@ -80,7 +80,7 @@
 - **GIVEN** 多来源多批次（两个 4D 批次张量）、不同尺寸图层的普通列表、带名称序列，以及所有 `layout_mode` 与正负间距
 - **WHEN** 以三种批次模式调用 BuildPSDLayers；非声明模式别名按现有 COMBO 校验拒绝
 - **THEN** 图层名称、x/y/width/height、`batch_index`/`layer_order`（含多来源与单来源多批次互换的冻结缺陷值）、间隔层名称跳号与坐标、缩放结果、掩码索引回退（批次不足回退第 0 项）均与基线一致
-- **AND** 间隔层坐标在批次路径与通用路径的代数等价性保持；普通列表不缩放而带名称序列/通用路径按 `match_previous_size` 缩放的分支差异保留；多来源多批次分支不插入间隔层
+- **AND** 间隔层坐标在批次路径与通用路径的代数等价性保持；来源与模式的缩放差异按分支保留（普通列表在「所有单元合成」不缩放、在「批次展开为图层」按 `match_previous_size` 缩放；带名称序列在「所有单元合成」按 `match_previous_size` 缩放、在「单个单元合成」保持原尺寸）；多来源多批次在「所有单元合成」不插入间隔层、在「批次展开为图层」按 spacing 插入间隔层
 
 ### Requirement: NB-04 Inspectable PSD save preparation
 
@@ -113,6 +113,11 @@
 
 - **WHEN** 输出路径留空，向临时宿主输出目录保存一个有效图层
 - **THEN** 生成一份可读 PSD 和一份 PNG 预览，UI 的 `images` 依次为 PNG、PSD，文件名与实际产物一致
+
+#### Scenario: Default directory writes preview per batch
+
+- **WHEN** 输出路径留空，保存含两个有效批次的哨兵字典
+- **THEN** 按批次顺序为每批写出 PNG 预览与 PSD，UI `images` 按批次依次为 PNG、PSD（两批共四条）
 
 #### Scenario: Read grouped layers back from a real file
 

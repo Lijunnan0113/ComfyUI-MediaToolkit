@@ -49,10 +49,10 @@
 
 - 控件强转与 `MODE_ALL_ALIASES`/`MODE_EACH_ALIASES` 别名归一代码属于宿主适配，留在节点，不移入 core；非声明别名当前被 Schema COMBO 校验拒绝（`validate_parameters` 先于归一执行）。
 - 单来源多批次分支 `:498-508` 先把 x/y 全部归零再求 `batch_min_x/y` 平移，为恒 no-op 死段（可删除）；`:509-510` 的 `batch_w`/`batch_h` 统计是活代码，必须保留。
-- 间隔层：`spacing > 0` 且布局非「叠加」时插入；名称 `Spacing {len(layers)}`（随已有图层/间隔层累加而跳号）、无 `batch_index`/`layer_order`。向左/向上的批次路径表达式（`current_x + batch_w` / `current_y + batch_h`）与通用路径（`prev_x - spacing` / `prev_y - spacing`）**代数等价**：`current_x = base_x - batch_w - spacing` ⇒ `current_x + batch_w = base_x - spacing`，且批路径 `base_x` 等于前一层 x。实测 `match_previous_size` 关闭时四条方向两条路径的 spacer 与图层坐标一致；`match_previous_size` 开启时差异仅来自通用/命名路径会缩放当前层而普通列表路径不缩放（冻结分支差异，见 NB-03）。不得以「写法不同」拆成两种行为。
-- 多来源多批次分支（`len(sources) > 1` 且批次合并）不插入间隔层；其余带间隔的路径按 `spacing` 规则插入。
+- 间隔层：`spacing > 0` 且布局非「叠加」时插入；名称 `Spacing {len(layers)}`（随已有图层/间隔层累加而跳号）、无 `batch_index`/`layer_order`。向左/向上的批次路径表达式（`current_x + batch_w` / `current_y + batch_h`）与通用路径（`prev_x - spacing` / `prev_y - spacing`）**代数等价**：`current_x = base_x - batch_w - spacing` ⇒ `current_x + batch_w = base_x - spacing`，且批路径 `base_x` 等于前一层 x。实测 `match_previous_size` 关闭时四条方向两条路径的 spacer 与图层坐标一致；开启时是否缩放按模式与来源分支不同（见下一条来源差异与 NB-03），并非 spacer 表达式差异。图像与掩码缩放使用 `F.interpolate(..., mode="bilinear", align_corners=False)`（尺寸 `(target_h, target_w)`），保留现有插值与 `align_corners` 语义。不得以「写法不同」拆成两种行为。
+- 多来源多批次分支（`len(sources) > 1` 且批次合并）在「所有单元合成」不插入间隔层；同一输入在「批次展开为图层」走通用路径，按 `spacing` 插入间隔层；其余带间隔的路径按 `spacing` 规则插入。
 - `batch_index`/`layer_order` 语义：多来源（`batch_index=s_idx, layer_order=b`）与单来源多批次（`batch_index=b, layer_order=s_idx`）互换为冻结缺陷；「批次展开为图层」通用路径 `layer_order=i`、无 `batch_index`；「单个单元合成」返回批次哨兵字典。自动命名（`图层1`、`图层{s_idx+1}`、`{name} {b+1}` 等）以当前实现为准。
-- 来源差异：普通列表（3D/4D）与带名称序列走不同分支，缩放结果不同（NB-03 场景），保留。
+- 来源与模式差异（实测）：普通列表在「所有单元合成」走专用批次路径不缩放（即使 `match_previous_size` 开启）；普通列表在「批次展开为图层」走通用路径并按 `match_previous_size` 缩放。带名称序列在「所有单元合成」按 `match_previous_size` 缩放；带名称序列在「单个单元合成」走 each 分支保持原尺寸。普通列表与带名称序列的分支结果差异保留（NB-03 场景）。
 - 掩码对应使用 `slice_mask_for_index`（批次不足回退第 0 项，冻结缺陷）。
 
 ## 4. 将保存内容与实际写入分开
@@ -62,7 +62,7 @@
 1. 节点处理宿主列表包装、参数校验与输出适配。保留 `unwrap_link_input` 的取值时机（widget 标量先解包再校验），区分宿主包装和仅含一个图层的扁平列表。**`unwrap_link_input` 位于 `core/psd_layers.py`，被 5 个 `is_input_list` PSD 节点共用（SavePSD、CombinePSDUnits、FilterPSDLayers、IteratePSDLayers、ConnectPSDImages）：列表取首项、空列表回退 None 是该协议公共行为并包含已登记「多来源静默取首项」冻结缺陷；修复会同时影响 5 个节点，须单独缺陷流程，不得随 SavePSD 拆分顺手修改。**
 2. 保存准备函数处理 UID 去重（无 UID 时按对象身份与属性组合去重）、多来源合并 `_merge_layer_sources`（含单层 dict 探测、列表项坐标按组内最小 x/y 平移、`item_idx * 10000` 的 `layer_order` 偏移、`has_batches` 时扁平列表项被丢弃的冻结风险）、层序 `_layer_sort_key`、按 `batch_index` 分组、逐批取图（含图像列表反转与 mask 批量翻转规则）。给定图层即可检查每批要写入的内容，无需打开文件。避免为去重复制整批像素。
 3. 保存服务选择目录、展开 `%date`/`%time`，按批次顺序通过 `folder_paths` 取得文件名与计数器。保持自定义目录的创建与报错行为。**`compute_canvas_bounds` 在 `bg_config` 有图像且 `adapt_mode == 「图层适应背景(居中)」` 时被调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；两次调用与顺序必须保留**（实测第一次将 `(10,0,3,2)` 图层改写为 `(0,2,6,4)`，第二次返回 `(0,0,6,8)`）。
-4. 复用 [psd_write.py](../../../core/psd_write.py) 的编码和预览能力，保持可选依赖惰性导入。先写 PSD，按条件再写 PNG（`save_preview = not output_path_val`，自定义路径不生成 PNG）。服务返回产物信息，节点按原顺序封装 `SavedImages`（默认 PNG 在前、PSD 在后；多批次仅 PSD）。`save_psd.py:308` 直接导入 `psd_write` 私有 `_import_pytoshop_enums`，重构时收口为公开 helper（行为不变）。
+4. 复用 [psd_write.py](../../../core/psd_write.py) 的编码和预览能力，保持可选依赖惰性导入。先写 PSD，按条件再写 PNG（`save_preview = not output_path_val`，仅自定义输出路径不生成 PNG）。默认输出目录下多批次仍逐批写入 PNG 与 PSD（每批 UI 为 PNG 在前、PSD 在后，如两批共四条）；服务返回产物信息，节点按原顺序封装 `SavedImages`。`save_psd.py:308` 直接导入 `psd_write` 私有 `_import_pytoshop_enums`，重构时收口为公开 helper（行为不变）。
 5. 分组规则：`batch_index` 多于一个时按 sorted 批次生成 `nested_layers.Group(name=f"批次 {idx+1}")`，子层按 `_layer_sort_key` 排序并 reverse；单批次展开为子层不建 Group；无 `batch_index` 走平铺分支。
 
 保存准备和执行可先放在同一个 `core/psd_save.py` 中。改变丢层、覆盖、重试或失败后残留文件的修复单独立项。
