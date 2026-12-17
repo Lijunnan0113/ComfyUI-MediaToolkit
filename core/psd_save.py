@@ -65,9 +65,21 @@ def dedupe_layers(layer_rows):
     return result
 
 
+def _validate_layer_image_tensor(layer, location):
+    image = layer.get("image")
+    if not isinstance(image, torch.Tensor):
+        raise ValueError(f"图层端口：{location}图层 image 必须为张量（实际 {type(image).__name__}）")
+
+
+def _validate_flat_source_images(layers, position):
+    for layer_index, layer in enumerate(layers, 1):
+        _validate_layer_image_tensor(layer, f"第 {position} 个扁平来源第 {layer_index} 项")
+
+
 def _parse_flat_source_layers(item, position):
     """解析扁平来源，拒绝无法识别的嵌套项与非法图层项。"""
     if is_layer_dict(item):
+        _validate_layer_image_tensor(item, f"第 {position} 个扁平来源第 1 项")
         return [item]
     if isinstance(item, list):
         for layer_index, layer in enumerate(item):
@@ -77,6 +89,7 @@ def _parse_flat_source_layers(item, position):
                     f"图层端口：第 {position} 个扁平来源的第 {layer_index + 1} 项为{kind}"
                     f"（实际 {type(layer).__name__}，共 {len(item)} 项）"
                 )
+        _validate_flat_source_images(item, position)
         return item
     raise ValueError(
         f"图层端口：第 {position} 项既不是扁平图层列表也不是批次哨兵（实际 {type(item).__name__}）"
@@ -104,6 +117,10 @@ def _sentinel_batches_for_merge(item, position):
                     f"图层端口：第 {position} 个批次哨兵的第 {batch_index + 1} 批"
                     f"第 {layer_index + 1} 项为非法图层项（实际 {type(layer).__name__}）"
                 )
+            _validate_layer_image_tensor(
+                layer,
+                f"第 {position} 个批次哨兵的第 {batch_index + 1} 批第 {layer_index + 1} 项",
+            )
     return raw_batches
 
 
@@ -152,6 +169,13 @@ def merge_layer_sources(layer_data_in):
         if not first_is_layer_dict:
             layer_data_in = first
 
+    if isinstance(layer_data_in, list) and len(layer_data_in) == 1:
+        only = layer_data_in[0]
+        if isinstance(only, list) and all(is_layer_dict(x) for x in only):
+            layer_data_in = only
+        elif isinstance(only, dict) and LAYER_BATCHES_KEY in only:
+            layer_data_in = only
+
     if layer_data_in is None:
         return None
 
@@ -160,6 +184,7 @@ def merge_layer_sources(layer_data_in):
             _sentinel_batches_for_merge(layer_data_in, 1)
             return layer_data_in
         if is_layer_dict(layer_data_in):
+            _validate_layer_image_tensor(layer_data_in, "第 1 个扁平来源第 1 项")
             return [layer_data_in]
         raise ValueError(
             f"图层端口：无法识别的图层来源（{type(layer_data_in).__name__} 缺少图层 image 或批次哨兵键）"
@@ -172,6 +197,7 @@ def merge_layer_sources(layer_data_in):
         return layer_data_in
 
     if all(is_layer_dict(x) for x in layer_data_in):
+        _validate_flat_source_images(layer_data_in, 1)
         return layer_data_in
 
     parsed = []
@@ -295,6 +321,17 @@ def _classify_image_source_list(items):
     return "sources", list(items)
 
 
+def _classify_image_sequence(items):
+    count = len(items)
+    if count == 0:
+        return "none", None
+    for index, item in enumerate(items):
+        if not isinstance(item, torch.Tensor):
+            raise ValueError(f"图像端口：序列条目必须为张量（共 {count} 项）")
+        _validate_image_tensor(item, count=count, index=index)
+    return "sequence", list(items)
+
+
 def _classify_image_payload(image):
     if image is None:
         return "none", None
@@ -321,7 +358,7 @@ def _classify_image_payload(image):
                             raise ValueError(f"图像端口：多来源条目必须为张量（共 {len(item)} 项）")
                         _validate_image_tensor(seq_item, count=len(item), index=index)
                     return "named", item
-                return _classify_image_source_list(item)
+                return _classify_image_sequence(item)
             raise ValueError("图像端口：无法识别的输入形态（共 1 项）")
         return _classify_image_source_list(image)
     if isinstance(image, torch.Tensor):
@@ -411,6 +448,7 @@ def _image_groups_from_payload(kind, payload):
             groups.append(_frames_for_list_item(item, base_name, count=len(payload), index=index))
         return groups
     groups = []
+    # sources 与 sequence 的无哨兵展开相同；批次分配差异在 plan_batch_media。
     for index, item in enumerate(payload):
         groups.append(_frames_for_list_item(item, "", count=len(payload), index=index))
     return groups
@@ -546,6 +584,10 @@ def append_image_layers(layers_to_process, image, mask):
 
 def prepare_layers(layer_data, image, mask):
     """保存准备：UID 去重并追加图像派生图层（不访问文件系统与编码器）。"""
+    if isinstance(layer_data, list):
+        for layer_index, layer in enumerate(layer_data, 1):
+            if is_layer_dict(layer):
+                _validate_layer_image_tensor(layer, f"第 {layer_index} 项图层")
     layers_to_process = dedupe_layers(layer_data) if layer_data is not None else []
     return append_image_layers(layers_to_process, image, mask)
 
@@ -664,6 +706,21 @@ def plan_batch_media(image, mask, batch_count):
         batch_images = [_select_legacy_batch_image(image_payload, index) for index in range(batch_count)]
     elif image_kind == "named":
         batch_images = [_select_named_batch_image(image_payload, index) for index in range(batch_count)]
+    elif image_kind == "sequence":
+        sequence_count = len(image_payload)
+        if batch_count <= 0 or batch_count < sequence_count:
+            raise ValueError(f"图像端口：多来源数量 {sequence_count} 与输出批次数 {batch_count} 无法配对")
+        if sequence_count == 1:
+            only_source = image_payload[0]
+            if only_source.dim() == 4 and int(only_source.shape[0]) > 1:
+                batch_images = [_select_legacy_batch_image(only_source, index) for index in range(batch_count)]
+            else:
+                batch_images = [only_source for _ in range(batch_count)]
+        else:
+            batch_images = [
+                image_payload[index] if index < sequence_count else image_payload[0]
+                for index in range(batch_count)
+            ]
     else:
         source_count = len(image_payload)
         if batch_count <= 0 or (source_count != 1 and source_count != batch_count):

@@ -1225,3 +1225,144 @@ def test_save_invalid_nested_or_illegal_layer_sources_fail_before_any_io(tmp_pat
         error = str(exc)
     assert (events, target.exists()) == ([], False), (events, sorted(target.glob("*")), error)
     assert error and "图层端口" in error, error
+
+
+# PSD-D2 二次复核。仅在有效载荷确有多个来源时应用来源平移与层序偏移。
+
+
+@pytest.mark.parametrize("kind", ["flat", "sentinel"])
+@pytest.mark.parametrize("extra_wrapper", [False, True], ids=["direct", "wrapped"])
+def test_review2_single_layer_source_preserves_order_and_bounds(tmp_path, kind, extra_wrapper):
+    """独立原点图像可区分单来源的原始坐标与多来源平移后的坐标。"""
+    high = _box_layer("L2", (1, 0, 0), x=4, y=2, batch_index=0)
+    low = _box_layer("L1", (0, 0, 1), x=3, y=4, batch_index=0)
+    rows = [high, low]
+    source = rows if kind == "flat" else {LAYER_BATCHES_KEY: [rows]}
+    payload = [[source]] if extra_wrapper else [source]
+    snapshot = _layer_fields(rows)
+    anchor = _rgb_batch((0, 1, 0))
+    result = SavePSD.execute(["single"], [anchor], None, payload, None, [str(tmp_path)])
+    expected_file = "single_00001_.psd" if kind == "flat" else "single_1_00001_.psd"
+    assert _file_names(tmp_path) == [expected_file]
+    assert len(result.ui.results) == 1
+    size, layers = _read_layers(tmp_path / expected_file)
+    actual = [(row["name"], row["bbox"], row["pixel"]) for row in layers]
+    assert (size, actual) == (
+        (6, 6),
+        [
+            ("L2", (4, 2, 6, 4), (255, 0, 0, 255)),
+            ("L1", (3, 4, 5, 6), (0, 0, 255, 255)),
+            ("图层3", (0, 0, 2, 2), (0, 255, 0, 255)),
+        ],
+    )
+    assert _layer_fields(rows) == snapshot
+
+
+def test_review2_legacy_plain_sequence_retains_fallback(tmp_path):
+    """69a1cd1 的宿主单一普通序列按索引切片，第三批回退第一项。"""
+    red, blue = _rgb_batch((1, 0, 0)), _rgb_batch((0, 0, 1))
+    masks = torch.stack([torch.full((2, 2), 0.25), torch.full((2, 2), 0.75)])
+    sentinel = {LAYER_BATCHES_KEY: [[], [], []]}
+    result = SavePSD.execute(["seq"], [[red, blue]], [masks], [sentinel], None, [str(tmp_path)])
+    assert len(result.ui.results) == 3
+    for index, expected in enumerate([(255, 0, 0, 63), (0, 0, 255, 191), (255, 0, 0, 63)], 1):
+        _, rows = _read_layers(tmp_path / f"seq_{index}_00001_.psd")
+        assert [row["pixel"] for row in rows] == [expected]
+
+
+def test_review2_distinct_host_sources_still_require_matching_batch_count(tmp_path):
+    red, blue = _rgb_batch((1, 0, 0)), _rgb_batch((0, 0, 1))
+    sentinel = {LAYER_BATCHES_KEY: [[], [], []]}
+    target = tmp_path / "new"
+    with pytest.raises(ValueError, match=r"图像端口.*2.*3"):
+        SavePSD.execute(["multi"], [red, blue], None, [sentinel], None, [str(target)])
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("where", ["flat", "common", "second-batch"])
+def test_review2_layer_with_non_tensor_image_never_disappears(tmp_path, monkeypatch, where):
+    """无效 image 键值在去重前报错，即使同一文件另有正常图层。"""
+    import folder_paths
+
+    good = _box_layer("公共", (0, 1, 0))
+    first = _box_layer("第一批", (1, 0, 0))
+    invalid = _box_layer("无效", (0, 0, 1))
+    invalid["image"] = "bad" if where == "second-batch" else None
+    sources = {
+        "flat": [[good, invalid]],
+        "common": [[invalid], {LAYER_BATCHES_KEY: [[good], [first]]}],
+        "second-batch": [[good], {LAYER_BATCHES_KEY: [[first], [invalid]]}],
+    }[where]
+    target = tmp_path / where
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(target))
+    events = []
+
+    def watch(owner, name):
+        original = getattr(owner, name)
+
+        def record(*args, **kwargs):
+            events.append(name)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(owner, name, record)
+
+    watch(folder_paths, "get_save_image_path")
+    for name in ("build_nested_image", "build_psd_object", "write_psd_file", "render_preview", "save_preview_png"):
+        watch(save_module, name)
+    output_path = "" if where == "second-batch" else str(target)
+    error = None
+    try:
+        SavePSD.execute(["invalid"], None, None, sources, None, [output_path])
+    except ValueError as exc:
+        error = str(exc)
+    assert not events and not target.exists(), (events, list(target.glob("*")), error)
+    assert error and "图层端口" in error and "第" in error, error
+
+
+@pytest.mark.parametrize("where", ["direct-sentinel", "multi-sentinel"])
+def test_review2_non_tensor_image_rejected_in_sentinel_paths(tmp_path, monkeypatch, where):
+    import folder_paths
+
+    good = _box_layer("正常", (0, 1, 0))
+    invalid = _box_layer("无效", (0, 0, 1))
+    invalid["image"] = None
+    if where == "direct-sentinel":
+        sources = [{LAYER_BATCHES_KEY: [[good, invalid]]}]
+    else:
+        sources = [
+            [good],
+            {LAYER_BATCHES_KEY: [[good]]},
+            {LAYER_BATCHES_KEY: [[good], [invalid]]},
+        ]
+    target = tmp_path / where
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(target))
+    events = []
+
+    def watch(owner, name):
+        original = getattr(owner, name)
+
+        def record(*args, **kwargs):
+            events.append(name)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(owner, name, record)
+
+    watch(folder_paths, "get_save_image_path")
+    for name in ("build_nested_image", "build_psd_object", "write_psd_file", "render_preview", "save_preview_png"):
+        watch(save_module, name)
+    error = None
+    try:
+        SavePSD.execute(["invalid"], None, None, sources, None, [""])
+    except ValueError as exc:
+        error = str(exc)
+    assert not events and not target.exists(), (events, list(target.glob("*")), error)
+    assert error and "图层端口" in error and "第" in error, error
+
+
+def test_review2_plain_sequence_fewer_target_batches_fails_before_writing(tmp_path):
+    red, blue = _rgb_batch((1, 0, 0)), _rgb_batch((0, 0, 1))
+    masks = torch.stack([torch.full((2, 2), 0.25), torch.full((2, 2), 0.75)])
+    target = tmp_path / "seq-one"
+    with pytest.raises(ValueError, match=r"图像端口.*2.*1"):
+        SavePSD.execute(["seq"], [[red, blue]], [masks], [{LAYER_BATCHES_KEY: [[]]}], None, [str(target)])
+    assert not target.exists()
