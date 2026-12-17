@@ -47,7 +47,7 @@ def _patch_pipeline(monkeypatch, records):
 
     monkeypatch.setattr(save_module, "build_nested_image", nested)
     monkeypatch.setattr(save_module, "build_psd_object", build_psd_object)
-    monkeypatch.setattr(save_module, "inject_raw_effects", lambda psd, layers: None)
+    monkeypatch.setattr(save_module, "inject_raw_effects", lambda *args, **kwargs: None)
     monkeypatch.setattr(save_module, "lock_background_layer", lambda psd, bg: None)
     monkeypatch.setattr(save_module, "render_preview", lambda *a, **k: records["preview"].append("render"))
     monkeypatch.setattr(save_module, "save_preview_png", lambda *a, **k: records["preview"].append("png"))

@@ -618,15 +618,20 @@ def order_batch_layers(layers):
     return sorted(layers, key=layer_sort_key)
 
 
-def encode_batch_layers(layers, min_x, min_y):
+def encode_batch_layers(layers, min_x, min_y, associations=None, group_label=None):
     """按升序调用编码器，再反转已编码子层（单批次/多批次共用）。"""
     ordered = order_batch_layers(layers)
-    child_layers = [build_nested_image(layer, min_x, min_y) for layer in ordered]
+    child_layers = []
+    for layer in ordered:
+        encoded = build_nested_image(layer, min_x, min_y)
+        child_layers.append(encoded)
+        if associations is not None:
+            associations.append((layer, encoded, group_label))
     child_layers.reverse()
     return child_layers
 
 
-def build_encoded_layers(layers_to_process, bg_layer, min_x, min_y):
+def build_encoded_layers(layers_to_process, bg_layer, min_x, min_y, associations=None):
     """按背景、批次分组/无批次层顺序构造 nested_layers 列表并整体反转。"""
     output_layers = []
     if bg_layer is not None:
@@ -638,16 +643,36 @@ def build_encoded_layers(layers_to_process, bg_layer, min_x, min_y):
         if len(batch_keys) > 1:
             did_group_batches = True
             for batch_idx in batch_keys:
-                child_layers = encode_batch_layers(batch_to_layers[batch_idx], min_x, min_y)
-                output_layers.append(build_batch_group(f"批次 {batch_idx + 1}", child_layers))
+                group_name = f"批次 {batch_idx + 1}"
+                child_layers = encode_batch_layers(
+                    batch_to_layers[batch_idx],
+                    min_x,
+                    min_y,
+                    associations=associations,
+                    group_label=group_name,
+                )
+                output_layers.append(build_batch_group(group_name, child_layers))
         else:
             only_batch_idx = batch_keys[0]
-            output_layers.extend(encode_batch_layers(batch_to_layers[only_batch_idx], min_x, min_y))
+            output_layers.extend(
+                encode_batch_layers(
+                    batch_to_layers[only_batch_idx],
+                    min_x,
+                    min_y,
+                    associations=associations,
+                )
+            )
         for layer in layers_without_batch:
-            output_layers.append(build_nested_image(layer, min_x, min_y))
+            encoded = build_nested_image(layer, min_x, min_y)
+            output_layers.append(encoded)
+            if associations is not None:
+                associations.append((layer, encoded, None))
     else:
         for layer in layers_to_process:
-            output_layers.append(build_nested_image(layer, min_x, min_y))
+            encoded = build_nested_image(layer, min_x, min_y)
+            output_layers.append(encoded)
+            if associations is not None:
+                associations.append((layer, encoded, None))
     output_layers.reverse()
     return output_layers, did_group_batches
 
@@ -791,10 +816,12 @@ def _save_prepared_single(prefix, layers_to_process, bg_config, output_dir, save
     else:
         bg_layer, bg_tensor = None, None
 
-    output_layers, did_group_batches = build_encoded_layers(layers_to_process, bg_layer, min_x, min_y)
+    encoded_associations = []
+    output_layers, _ = build_encoded_layers(
+        layers_to_process, bg_layer, min_x, min_y, associations=encoded_associations
+    )
     psd = build_psd_object(output_layers, canvas_width, canvas_height)
-    if not did_group_batches:
-        inject_raw_effects(psd, layers_to_process)
+    inject_raw_effects(psd, layers_to_process, encoded_associations)
     lock_background_layer(psd, bg_config)
 
     file_path = os.path.join(full_output_folder, file_name)

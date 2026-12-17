@@ -63,7 +63,7 @@ def _patch_encoder(monkeypatch, encode):
     monkeypatch.setattr(psd_save_module, "build_nested_image", build_nested_image)
     monkeypatch.setattr(psd_save_module, "build_batch_group", build_batch_group)
     monkeypatch.setattr(psd_save_module, "build_psd_object", build_psd_object)
-    monkeypatch.setattr(psd_save_module, "inject_raw_effects", lambda psd, layers: None)
+    monkeypatch.setattr(psd_save_module, "inject_raw_effects", lambda *args, **kwargs: None)
     monkeypatch.setattr(psd_save_module, "lock_background_layer", lambda psd, bg: None)
     monkeypatch.setattr(psd_write_module, "open", lambda *args, **kwargs: _FakeStream(), raising=False)
     return records

@@ -4,6 +4,7 @@
 """
 
 import base64
+import io
 import logging
 import os
 import struct
@@ -11,7 +12,8 @@ import struct
 import numpy as np
 import torch
 
-from .psd_layers import hex_to_rgb
+from .psd_layers import LAYER_UID_KEY, hex_to_rgb
+from .psd_read import _RAW_EFFECT_KEYS
 
 logger = logging.getLogger(__name__)
 
@@ -373,31 +375,208 @@ def build_psd_object(output_layers, canvas_width: int, canvas_height: int):
         )
 
 
-def inject_raw_effects(psd, layer_rows):
-    """按倒序将 raw_effects 注入 tagged blocks（旧 2166-2196；失败记日志不中止）。"""
-    try:
-        source_infos = list(layer_rows)
-        source_infos.reverse()
-        if hasattr(psd, "layer_and_mask_info") and psd.layer_and_mask_info:
-            layer_records = psd.layer_and_mask_info.layer_info.layer_records
-            for index, record in enumerate(layer_records):
-                if index >= len(source_infos):
-                    continue
-                info = source_infos[index]
-                if "raw_effects" not in info:
-                    continue
-                for effect in info["raw_effects"]:
-                    try:
-                        key = base64.b64decode(effect["key"])
-                        data = base64.b64decode(effect["data"])
-                        from pytoshop.tagged_block import GenericTaggedBlock
+def _decode_effect_base64(value):
+    if isinstance(value, str):
+        raw = value.encode("ascii")
+    elif isinstance(value, bytes):
+        raw = value
+    else:
+        raise TypeError("effect field must be str or bytes")
+    return base64.b64decode(raw, validate=True)
 
-                        block = GenericTaggedBlock(code=key, data=data)
-                        record.tagged_blocks[key] = block
-                    except Exception as exc:
-                        logger.warning("注入效果块失败：%s", exc)
+
+def _lfx2_payload_error(data):
+    try:
+        from psd_tools.psd.descriptor import DescriptorBlock2
+    except ImportError:
+        return "缺少 psd-tools，无法校验 lfx2 载荷"
+    stream = io.BytesIO(data)
+    try:
+        descriptor = DescriptorBlock2.read(stream)
+    except Exception:
+        return "载荷不是可解析的 lfx2 描述符"
+    class_id = getattr(descriptor, "classID", None)
+    class_id = getattr(class_id, "value", class_id)
+    if class_id != b"Lefx":
+        return "lfx2 描述符类不是 Lefx"
+    if any(data[stream.tell():]):
+        return "lfx2 载荷尾部包含非填充数据"
+    return None
+
+
+def _raw_effect_payload_error(key, data):
+    if not data:
+        return "载荷为空"
+    if key == b"lfx2":
+        return _lfx2_payload_error(data)
+    return None
+
+
+def _effect_layer_label(index, layer):
+    name = layer.get("name") if isinstance(layer, dict) else None
+    uid = layer.get(LAYER_UID_KEY) if isinstance(layer, dict) else None
+    label = f"图层 {index}「{name if isinstance(name, str) else ''}」"
+    if isinstance(uid, str) and uid:
+        label += f"({uid})"
+    return label
+
+
+def _effect_channel_index(records):
+    channel_owners = {}
+    ambiguous_channels = set()
+    records_by_id = {}
+    for record in records:
+        records_by_id[id(record)] = record
+        channels = getattr(record, "channels", None) or {}
+        if not hasattr(channels, "values"):
+            continue
+        for channel_data in channels.values():
+            try:
+                image = getattr(channel_data, "image", None)
+            except Exception:
+                image = None
+            if not isinstance(image, np.ndarray):
+                continue
+            channel_id = id(image)
+            owner = channel_owners.get(channel_id)
+            if owner is not None and owner is not record:
+                ambiguous_channels.add(channel_id)
+            elif owner is None and channel_id not in ambiguous_channels:
+                channel_owners[channel_id] = record
+    return channel_owners, ambiguous_channels, records_by_id
+
+
+def _resolve_effect_record(encoded, channel_owners, ambiguous_channels, records_by_id):
+    channels = getattr(encoded, "channels", None)
+    if not isinstance(channels, dict) or not channels:
+        return None, "编码对象缺少通道身份"
+    owners = set()
+    for image in channels.values():
+        if not isinstance(image, np.ndarray):
+            return None, "通道数据身份不可验证"
+        channel_id = id(image)
+        if channel_id in ambiguous_channels:
+            return None, "通道身份映射不唯一"
+        record = channel_owners.get(channel_id)
+        if record is None:
+            return None, "无法找到对应叶层记录（可能因全透明被编码器省略）"
+        owners.add(id(record))
+    if len(owners) != 1:
+        return None, "通道身份无法唯一定位目标叶层"
+    record = records_by_id[next(iter(owners))]
+    if not getattr(record, "channels", None) or getattr(record, "pixel_data_irrelevant", False):
+        return None, "目标记录不是可注入叶层"
+    return record, None
+
+
+def _inject_effects_into_record(record, effects, label):
+    blocks = getattr(record, "blocks", None)
+    if not isinstance(blocks, list):
+        logger.warning("PSD 效果块跳过：%s 目标记录缺少块列表", label)
+        return
+    existing_codes = {getattr(block, "code", None) for block in blocks}
+    seen_keys = set()
+    for effect_index, effect in enumerate(effects, 1):
+        if not isinstance(effect, dict) or "key" not in effect or "data" not in effect:
+            logger.warning("PSD 效果块跳过：%s 第 %d 项缺少键或载荷", label, effect_index)
+            continue
+        try:
+            key = _decode_effect_base64(effect["key"])
+        except Exception:
+            logger.warning("PSD 效果块跳过：%s 第 %d 项键 Base64 无效", label, effect_index)
+            continue
+        if len(key) != 4 or key not in _RAW_EFFECT_KEYS:
+            logger.warning("PSD 效果块跳过：%s 第 %d 项键不受支持", label, effect_index)
+            continue
+        key_text = key.decode("ascii", "replace")
+        try:
+            data = _decode_effect_base64(effect["data"])
+        except Exception:
+            logger.warning("PSD 效果块跳过：%s 第 %d 项键 %s 载荷 Base64 无效", label, effect_index, key_text)
+            continue
+        payload_error = _raw_effect_payload_error(key, data)
+        if payload_error:
+            logger.warning("PSD 效果块跳过：%s 第 %d 项键 %s %s", label, effect_index, key_text, payload_error)
+            continue
+        if key in seen_keys:
+            logger.warning("PSD 效果块跳过：%s 第 %d 项键 %s 重复，跳过", label, effect_index, key_text)
+            continue
+        seen_keys.add(key)
+        if key in existing_codes:
+            logger.warning("PSD 效果块跳过：%s 第 %d 项键 %s 已存在，跳过", label, effect_index, key_text)
+            continue
+        try:
+            from pytoshop.tagged_block import GenericTaggedBlock
+
+            blocks.append(GenericTaggedBlock(code=key, data=data))
+            existing_codes.add(key)
+        except Exception:
+            logger.warning("注入效果块失败：%s 第 %d 项键 %s", label, effect_index, key_text)
+
+
+def inject_raw_effects(psd, layer_rows, encoded_pairs=None):
+    """按源图层关联与通道身份定位目标叶层，仅追加未冲突的受支持效果块。"""
+    try:
+        rows = list(layer_rows) if layer_rows is not None else []
+        pairs = list(encoded_pairs) if encoded_pairs is not None else []
+        pairs_by_row = {}
+        group_by_row = {}
+        for entry in pairs:
+            if not isinstance(entry, tuple) or len(entry) != 3:
+                continue
+            layer, encoded, group_label = entry
+            pairs_by_row[id(layer)] = encoded
+            group_by_row[id(layer)] = group_label
+        pending = []
+        for index, row in enumerate(rows, 1):
+            if not isinstance(row, dict) or "raw_effects" not in row:
+                continue
+            effects = row.get("raw_effects")
+            if effects is None or effects == []:
+                continue
+            label = _effect_layer_label(index, row)
+            if not isinstance(effects, list):
+                logger.warning("PSD 效果块跳过：%s 的 raw_effects 格式无效", label)
+                continue
+            group_label = group_by_row.get(id(row))
+            if group_label:
+                logger.warning("PSD 效果块跳过：%s 位于分组「%s」，暂不支持分组注入", label, group_label)
+                continue
+            pending.append((row, effects, label))
+        if not pending:
+            return
+        if not pairs:
+            for _, _, label in pending:
+                logger.warning("PSD 效果块跳过：%s 缺少编码对象关联，无法定位目标叶层", label)
+            return
+        records = []
+        if hasattr(psd, "layer_and_mask_info") and psd.layer_and_mask_info:
+            layer_info = getattr(psd.layer_and_mask_info, "layer_info", None)
+            records = list(getattr(layer_info, "layer_records", []) or [])
+        channel_owners, ambiguous_channels, records_by_id = _effect_channel_index(records)
+        resolved = []
+        for row, effects, label in pending:
+            encoded = pairs_by_row.get(id(row))
+            if encoded is None:
+                logger.warning("PSD 效果块跳过：%s 缺少编码对象关联，无法定位目标叶层", label)
+                continue
+            record, reason = _resolve_effect_record(
+                encoded, channel_owners, ambiguous_channels, records_by_id
+            )
+            if record is None:
+                logger.warning("PSD 效果块跳过：%s %s，已跳过 %d 项", label, reason, len(effects))
+                continue
+            resolved.append((effects, label, record))
+        target_counts = {}
+        for _, _, record in resolved:
+            target_counts[id(record)] = target_counts.get(id(record), 0) + 1
+        for effects, label, record in resolved:
+            if target_counts[id(record)] > 1:
+                logger.warning("PSD 效果块跳过：%s 的目标记录与其他图层冲突，无法唯一定位", label)
+                continue
+            _inject_effects_into_record(record, effects, label)
     except Exception as exc:
-        logger.warning("处理效果注入时出错：%s", exc)
+        logger.warning("处理效果注入时出错：%s", type(exc).__name__)
 
 
 def lock_background_layer(psd, bg_config):
