@@ -1051,14 +1051,26 @@ def test_preview_nonuniform_mask_leaves_image_mask_and_repeated_pixels_stable(tm
     assert _psd_snapshot(host / "nonuniform_00001_.psd") == _psd_snapshot(host / "nonuniform_00002_.psd")
 
 
-def test_aliased_layer_views_match_independent_control_and_remain_unchanged(tmp_path, monkeypatch):
+@pytest.fixture(params=["separate", "overlap"])
+def shared_rgba_views(request):
+    import numpy as np
+
+    shared = torch.ones((2, 2, 2, 4), dtype=torch.float32)
+    if request.param == "overlap":
+        # 两个独立图层引用同一帧的像素，各自的掩码只应影响自己的预览区域。
+        shared = shared[:1].expand_as(shared)
+    assert np.shares_memory(shared[0].numpy(), shared[1].numpy()) == (request.param == "overlap")
+    return shared
+
+
+def test_aliased_layer_views_match_independent_control_and_remain_unchanged(tmp_path, monkeypatch, shared_rgba_views):
     import numpy as np
     from PIL import Image
     from psd_tools import PSDImage
 
     host = tmp_path / "host"
     _patch_host_output_with_counter(monkeypatch, host)
-    shared = torch.ones((2, 2, 2, 4), dtype=torch.float32)
+    shared = shared_rgba_views
     mask_a = torch.tensor([[0.25, 0.5], [0.75, 1.0]], dtype=torch.float32)
     mask_b = torch.tensor([[1.0, 0.5], [0.25, 0.75]], dtype=torch.float32)
     shared_snapshot = shared.clone()
@@ -1068,11 +1080,12 @@ def test_aliased_layer_views_match_independent_control_and_remain_unchanged(tmp_
     consumer_snapshot = consumer_view.clone()
     layers = _aliased_layer_views(shared, mask_a, mask_b)
 
-    _save_host("alias", layers=layers, output_path="")
-    assert torch.equal(shared, shared_snapshot)
-    assert torch.equal(mask_a, mask_a_snapshot)
-    assert torch.equal(mask_b, mask_b_snapshot)
-    assert torch.equal(consumer_view, consumer_snapshot)
+    for _ in range(2):
+        _save_host("alias", layers=layers, output_path="")
+        assert torch.equal(shared, shared_snapshot)
+        assert torch.equal(mask_a, mask_a_snapshot)
+        assert torch.equal(mask_b, mask_b_snapshot)
+        assert torch.equal(consumer_view, consumer_snapshot)
 
     control_layers = _aliased_layer_views(
         shared_snapshot, mask_a_snapshot, mask_b_snapshot, independent=True
@@ -1093,6 +1106,7 @@ def test_aliased_layer_views_match_independent_control_and_remain_unchanged(tmp_
     normal_png = np.asarray(Image.open(host / "alias_00001_.png"))
     control_png = np.asarray(Image.open(host / "control_00001_.png"))
     assert np.array_equal(normal_png, expected_png)
+    assert np.array_equal(np.asarray(Image.open(host / "alias_00002_.png")), expected_png)
     assert np.array_equal(control_png, expected_png)
     assert np.array_equal(normal_png, control_png)
 
@@ -1119,16 +1133,20 @@ def test_aliased_layer_views_match_independent_control_and_remain_unchanged(tmp_
     assert tuple(layers_by_name["B"].bbox) == (2, 0, 4, 2)
     for name in ("A", "B"):
         assert np.array_equal(_rgba(layers_by_name[name]), expected_psd[name])
-    assert _psd_snapshot(host / "alias_00001_.psd") == _psd_snapshot(host / "control_00001_.psd")
+    assert (
+        _psd_snapshot(host / "alias_00001_.psd")
+        == _psd_snapshot(host / "alias_00002_.psd")
+        == _psd_snapshot(host / "control_00001_.psd")
+    )
 
 
-def test_aliased_layer_preview_failure_propagates_and_preserves_inputs_and_psd(tmp_path, monkeypatch):
+def test_aliased_layer_preview_failure_propagates_and_preserves_inputs_and_psd(tmp_path, monkeypatch, shared_rgba_views):
     import numpy as np
     from psd_tools import PSDImage
 
     host = tmp_path / "host"
     _patch_host_output_with_counter(monkeypatch, host)
-    shared = torch.ones((2, 2, 2, 4), dtype=torch.float32)
+    shared = shared_rgba_views
     mask_a = torch.tensor([[0.25, 0.5], [0.75, 1.0]], dtype=torch.float32)
     mask_b = torch.tensor([[1.0, 0.5], [0.25, 0.75]], dtype=torch.float32)
     shared_snapshot = shared.clone()
