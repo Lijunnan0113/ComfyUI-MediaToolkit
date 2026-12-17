@@ -368,6 +368,14 @@ def _patch_host_output(monkeypatch, host):
     )
 
 
+def _patch_host_output_with_counter(monkeypatch, host):
+    """仅替换输出根，保留测试宿主的 get_save_image_path 计数器行为。"""
+    import folder_paths
+
+    host.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(host))
+
+
 def _name(layer):
     return layer.name.rstrip("\x00")
 
@@ -376,6 +384,41 @@ def _rgba(layer):
     import numpy as np
 
     return np.asarray(layer.topil().convert("RGBA"))
+
+
+def _psd_snapshot(path):
+    from psd_tools import PSDImage
+
+    psd = PSDImage.open(str(path))
+    return (
+        (psd.width, psd.height),
+        [
+            (_name(layer), layer.opacity, layer.blend_mode.name, tuple(layer.bbox), _rgba(layer).tobytes())
+            for layer in psd
+        ],
+    )
+
+
+def _aliased_layer_views(shared, mask_a, mask_b, *, independent=False):
+    images = [shared[0].clone(), shared[1].clone()] if independent else [shared[0], shared[1]]
+    masks = [mask_a.clone(), mask_b.clone()] if independent else [mask_a, mask_b]
+    layers = []
+    for name, x, image, mask in zip(("A", "B"), (0, 2), images, masks):
+        layers.append(
+            {
+                "__haigc_layer_uid": "uid-" + name,
+                "image": image,
+                "mask": mask,
+                "name": name,
+                "opacity": 255,
+                "blend_mode": "normal",
+                "x": x,
+                "y": 0,
+                "width": 2,
+                "height": 2,
+            }
+        )
+    return layers
 
 
 def test_image_mask_correspondence_host_list_readback(tmp_path):
@@ -793,15 +836,19 @@ def test_multi_batch_failure_keeps_earlier_batch_files(tmp_path, monkeypatch):
     assert (target / "mf_2_00001_.psd").read_bytes() == b"second"
 
 
-def test_preview_mutates_shared_rgba_background_tensor_across_runs(tmp_path, monkeypatch):
+def test_preview_keeps_shared_rgba_background_unchanged_across_runs(tmp_path, monkeypatch):
     import numpy as np
     from PIL import Image
+    from psd_tools import PSDImage
 
     host = tmp_path / "host"
-    _patch_host_output(monkeypatch, host)
+    _patch_host_output_with_counter(monkeypatch, host)
     bg_image = torch.zeros((1, 4, 4, 4), dtype=torch.float32)
     bg_image[..., 0] = 1.0
     bg_image[..., 3] = 1.0
+    snapshot = bg_image.clone()
+    consumer_view = bg_image[..., 3]
+    consumer_snapshot = consumer_view.clone()
     bg_config = {
         "image": bg_image,
         "color": "#000000",
@@ -810,29 +857,61 @@ def test_preview_mutates_shared_rgba_background_tensor_across_runs(tmp_path, mon
         "adapt_mode": "图层适应背景(居中)",
     }
     custom = tmp_path / "custom"
-    _save_host("custom", bg_config=bg_config, output_path=str(custom))
-    assert torch.equal(bg_image[..., 3], torch.ones((1, 4, 4), dtype=torch.float32))
 
-    _save_host("first", bg_config=bg_config, output_path="")
-    assert torch.equal(bg_image[..., 3], torch.full((1, 4, 4), 0.5, dtype=torch.float32))
-    first_preview = np.asarray(Image.open(host / "first_00001_.png"))
-    assert first_preview[0, 0].tolist() == [255, 0, 0, 127]
+    for expected_name in ("repeat_00001_", "repeat_00002_"):
+        output = _save_host("repeat", bg_config=bg_config, output_path="")
+        assert torch.equal(bg_image, snapshot)
+        assert torch.equal(consumer_view, consumer_snapshot)
+        assert [dict(item) for item in output.ui.results] == [
+            {"filename": f"{expected_name}.png", "subfolder": "", "type": "output"},
+            {"filename": f"{expected_name}.psd", "subfolder": "", "type": "output"},
+        ]
 
-    _save_host("second", bg_config=bg_config, output_path="")
-    assert torch.equal(bg_image[..., 3], torch.full((1, 4, 4), 0.25, dtype=torch.float32))
-    second_preview = np.asarray(Image.open(host / "second_00001_.png"))
-    assert second_preview[0, 0].tolist() == [255, 0, 0, 63]
-    assert not np.array_equal(first_preview, second_preview)
+    custom_output = _save_host("custom", bg_config=bg_config, output_path=str(custom))
+    assert torch.equal(bg_image, snapshot)
+    assert torch.equal(consumer_view, consumer_snapshot)
+    assert [dict(item) for item in custom_output.ui.results] == [
+        {"filename": "custom_00001_.psd", "subfolder": "", "type": "output"}
+    ]
+    assert sorted(path.name for path in host.iterdir()) == [
+        "repeat_00001_.png",
+        "repeat_00001_.psd",
+        "repeat_00002_.png",
+        "repeat_00002_.psd",
+    ]
+    assert sorted(path.name for path in custom.iterdir()) == ["custom_00001_.psd"]
+
+    expected_png = np.tile(np.array([255, 0, 0, 127], dtype=np.uint8), (4, 4, 1))
+    for name in ("repeat_00001_.png", "repeat_00002_.png"):
+        assert np.array_equal(np.asarray(Image.open(host / name)), expected_png)
+    expected_psd_pixels = np.tile(np.array([255, 0, 0, 255], dtype=np.uint8), (4, 4, 1))
+    for path in (host / "repeat_00001_.psd", host / "repeat_00002_.psd", custom / "custom_00001_.psd"):
+        psd = PSDImage.open(str(path))
+        layers = list(psd)
+        assert [_name(layer) for layer in layers] == ["Background"]
+        assert layers[0].opacity == 127
+        assert tuple(layers[0].bbox) == (0, 0, 4, 4)
+        assert np.array_equal(_rgba(layers[0]), expected_psd_pixels)
+    assert (
+        _psd_snapshot(host / "repeat_00001_.psd")
+        == _psd_snapshot(host / "repeat_00002_.psd")
+        == _psd_snapshot(custom / "custom_00001_.psd")
+    )
 
 
-def test_preview_mutates_shared_rgba_layer_image_with_mask(tmp_path, monkeypatch):
+def test_preview_keeps_shared_rgba_layer_image_and_mask_unchanged_across_runs(tmp_path, monkeypatch):
     import numpy as np
     from PIL import Image
+    from psd_tools import PSDImage
 
     host = tmp_path / "host"
-    _patch_host_output(monkeypatch, host)
+    _patch_host_output_with_counter(monkeypatch, host)
     image = torch.ones((2, 2, 4), dtype=torch.float32)
     mask = torch.full((2, 2), 0.5, dtype=torch.float32)
+    image_snapshot = image.clone()
+    mask_snapshot = mask.clone()
+    alpha_view = image[..., 3]
+    alpha_snapshot = alpha_view.clone()
     layer = {
         "__haigc_layer_uid": "uid-layer",
         "image": image,
@@ -846,10 +925,426 @@ def test_preview_mutates_shared_rgba_layer_image_with_mask(tmp_path, monkeypatch
         "height": 2,
     }
 
-    _save_host("layer1", layers=[layer], output_path="")
-    assert torch.equal(image[..., 3], torch.full((2, 2), 0.5, dtype=torch.float32))
-    assert np.asarray(Image.open(host / "layer1_00001_.png"))[0, 0].tolist() == [255, 255, 255, 127]
+    for expected_name in ("layer_00001_", "layer_00002_"):
+        output = _save_host("layer", layers=[layer], output_path="")
+        assert torch.equal(image, image_snapshot)
+        assert torch.equal(mask, mask_snapshot)
+        assert torch.equal(alpha_view, alpha_snapshot)
+        assert [dict(item) for item in output.ui.results] == [
+            {"filename": f"{expected_name}.png", "subfolder": "", "type": "output"},
+            {"filename": f"{expected_name}.psd", "subfolder": "", "type": "output"},
+        ]
 
-    _save_host("layer2", layers=[layer], output_path="")
-    assert torch.equal(image[..., 3], torch.full((2, 2), 0.25, dtype=torch.float32))
-    assert np.asarray(Image.open(host / "layer2_00001_.png"))[0, 0].tolist() == [255, 255, 255, 63]
+    expected_png = np.tile(np.array([255, 255, 255, 127], dtype=np.uint8), (2, 2, 1))
+    for name in ("layer_00001_.png", "layer_00002_.png"):
+        assert np.array_equal(np.asarray(Image.open(host / name)), expected_png)
+    for path in (host / "layer_00001_.psd", host / "layer_00002_.psd"):
+        psd = PSDImage.open(str(path))
+        layers = list(psd)
+        assert [_name(layer) for layer in layers] == ["L"]
+        assert layers[0].opacity == 255
+        assert np.array_equal(_rgba(layers[0]), expected_png)
+    assert _psd_snapshot(host / "layer_00001_.psd") == _psd_snapshot(host / "layer_00002_.psd")
+
+
+def test_preview_multiplies_original_alpha_while_psd_replaces_it_with_mask(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+    from psd_tools import PSDImage
+
+    host = tmp_path / "host"
+    _patch_host_output_with_counter(monkeypatch, host)
+    image = torch.ones((2, 2, 4), dtype=torch.float32)
+    image[..., 3] = 0.5
+    mask = torch.full((2, 2), 0.5, dtype=torch.float32)
+    image_snapshot = image.clone()
+    mask_snapshot = mask.clone()
+    layer = {
+        "__haigc_layer_uid": "uid-alpha",
+        "image": image,
+        "mask": mask,
+        "name": "Alpha",
+        "opacity": 255,
+        "blend_mode": "normal",
+        "x": 0,
+        "y": 0,
+        "width": 2,
+        "height": 2,
+    }
+
+    for expected_name in ("alpha_00001_", "alpha_00002_"):
+        output = _save_host("alpha", layers=[layer], output_path="")
+        assert torch.equal(image, image_snapshot)
+        assert torch.equal(mask, mask_snapshot)
+        assert [dict(item) for item in output.ui.results] == [
+            {"filename": f"{expected_name}.png", "subfolder": "", "type": "output"},
+            {"filename": f"{expected_name}.psd", "subfolder": "", "type": "output"},
+        ]
+
+    expected_png = np.tile(np.array([255, 255, 255, 63], dtype=np.uint8), (2, 2, 1))
+    expected_psd = np.tile(np.array([255, 255, 255, 127], dtype=np.uint8), (2, 2, 1))
+    for name in ("alpha_00001_.png", "alpha_00002_.png"):
+        assert np.array_equal(np.asarray(Image.open(host / name)), expected_png)
+    for path in (host / "alpha_00001_.psd", host / "alpha_00002_.psd"):
+        psd = PSDImage.open(str(path))
+        layers = list(psd)
+        assert [_name(layer) for layer in layers] == ["Alpha"]
+        assert layers[0].opacity == 255
+        assert np.array_equal(_rgba(layers[0]), expected_psd)
+    assert _psd_snapshot(host / "alpha_00001_.psd") == _psd_snapshot(host / "alpha_00002_.psd")
+
+
+def test_preview_nonuniform_mask_leaves_image_mask_and_repeated_pixels_stable(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+    from psd_tools import PSDImage
+
+    host = tmp_path / "host"
+    _patch_host_output_with_counter(monkeypatch, host)
+    image = torch.ones((2, 2, 4), dtype=torch.float32)
+    mask = torch.tensor([[0.0, 0.25], [0.5, 1.0]], dtype=torch.float32)
+    image_snapshot = image.clone()
+    mask_snapshot = mask.clone()
+    layer = {
+        "__haigc_layer_uid": "uid-nu",
+        "image": image,
+        "mask": mask,
+        "name": "NU",
+        "opacity": 255,
+        "blend_mode": "normal",
+        "x": 0,
+        "y": 0,
+        "width": 2,
+        "height": 2,
+    }
+
+    for expected_name in ("nonuniform_00001_", "nonuniform_00002_"):
+        output = _save_host("nonuniform", layers=[layer], output_path="")
+        assert torch.equal(image, image_snapshot)
+        assert torch.equal(mask, mask_snapshot)
+        assert [dict(item) for item in output.ui.results] == [
+            {"filename": f"{expected_name}.png", "subfolder": "", "type": "output"},
+            {"filename": f"{expected_name}.psd", "subfolder": "", "type": "output"},
+        ]
+
+    expected_png = np.array(
+        [
+            [[0, 0, 0, 0], [255, 255, 255, 63]],
+            [[255, 255, 255, 127], [255, 255, 255, 255]],
+        ],
+        dtype=np.uint8,
+    )
+    expected_psd = np.array(
+        [
+            [[255, 255, 255, 0], [255, 255, 255, 63]],
+            [[255, 255, 255, 127], [255, 255, 255, 255]],
+        ],
+        dtype=np.uint8,
+    )
+    for name in ("nonuniform_00001_.png", "nonuniform_00002_.png"):
+        assert np.array_equal(np.asarray(Image.open(host / name)), expected_png)
+    for path in (host / "nonuniform_00001_.psd", host / "nonuniform_00002_.psd"):
+        psd = PSDImage.open(str(path))
+        layers = list(psd)
+        assert [_name(layer) for layer in layers] == ["NU"]
+        assert np.array_equal(_rgba(layers[0]), expected_psd)
+    assert _psd_snapshot(host / "nonuniform_00001_.psd") == _psd_snapshot(host / "nonuniform_00002_.psd")
+
+
+def test_aliased_layer_views_match_independent_control_and_remain_unchanged(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+    from psd_tools import PSDImage
+
+    host = tmp_path / "host"
+    _patch_host_output_with_counter(monkeypatch, host)
+    shared = torch.ones((2, 2, 2, 4), dtype=torch.float32)
+    mask_a = torch.tensor([[0.25, 0.5], [0.75, 1.0]], dtype=torch.float32)
+    mask_b = torch.tensor([[1.0, 0.5], [0.25, 0.75]], dtype=torch.float32)
+    shared_snapshot = shared.clone()
+    mask_a_snapshot = mask_a.clone()
+    mask_b_snapshot = mask_b.clone()
+    consumer_view = shared[1]
+    consumer_snapshot = consumer_view.clone()
+    layers = _aliased_layer_views(shared, mask_a, mask_b)
+
+    _save_host("alias", layers=layers, output_path="")
+    assert torch.equal(shared, shared_snapshot)
+    assert torch.equal(mask_a, mask_a_snapshot)
+    assert torch.equal(mask_b, mask_b_snapshot)
+    assert torch.equal(consumer_view, consumer_snapshot)
+
+    control_layers = _aliased_layer_views(
+        shared_snapshot, mask_a_snapshot, mask_b_snapshot, independent=True
+    )
+    _save_host("control", layers=control_layers, output_path="")
+    assert torch.equal(shared, shared_snapshot)
+    assert torch.equal(mask_a, mask_a_snapshot)
+    assert torch.equal(mask_b, mask_b_snapshot)
+    assert torch.equal(consumer_view, consumer_snapshot)
+
+    expected_png = np.array(
+        [
+            [[255, 255, 255, 63], [255, 255, 255, 127], [255, 255, 255, 255], [255, 255, 255, 127]],
+            [[255, 255, 255, 191], [255, 255, 255, 255], [255, 255, 255, 63], [255, 255, 255, 191]],
+        ],
+        dtype=np.uint8,
+    )
+    normal_png = np.asarray(Image.open(host / "alias_00001_.png"))
+    control_png = np.asarray(Image.open(host / "control_00001_.png"))
+    assert np.array_equal(normal_png, expected_png)
+    assert np.array_equal(control_png, expected_png)
+    assert np.array_equal(normal_png, control_png)
+
+    expected_psd = {
+        "A": np.array(
+            [
+                [[255, 255, 255, 63], [255, 255, 255, 127]],
+                [[255, 255, 255, 191], [255, 255, 255, 255]],
+            ],
+            dtype=np.uint8,
+        ),
+        "B": np.array(
+            [
+                [[255, 255, 255, 255], [255, 255, 255, 127]],
+                [[255, 255, 255, 63], [255, 255, 255, 191]],
+            ],
+            dtype=np.uint8,
+        ),
+    }
+    psd = PSDImage.open(str(host / "alias_00001_.psd"))
+    layers_by_name = {_name(layer): layer for layer in psd}
+    assert [_name(layer) for layer in psd] == ["A", "B"]
+    assert tuple(layers_by_name["A"].bbox) == (0, 0, 2, 2)
+    assert tuple(layers_by_name["B"].bbox) == (2, 0, 4, 2)
+    for name in ("A", "B"):
+        assert np.array_equal(_rgba(layers_by_name[name]), expected_psd[name])
+    assert _psd_snapshot(host / "alias_00001_.psd") == _psd_snapshot(host / "control_00001_.psd")
+
+
+def test_aliased_layer_preview_failure_propagates_and_preserves_inputs_and_psd(tmp_path, monkeypatch):
+    import numpy as np
+    from psd_tools import PSDImage
+
+    host = tmp_path / "host"
+    _patch_host_output_with_counter(monkeypatch, host)
+    shared = torch.ones((2, 2, 2, 4), dtype=torch.float32)
+    mask_a = torch.tensor([[0.25, 0.5], [0.75, 1.0]], dtype=torch.float32)
+    mask_b = torch.tensor([[1.0, 0.5], [0.25, 0.75]], dtype=torch.float32)
+    shared_snapshot = shared.clone()
+    mask_a_snapshot = mask_a.clone()
+    mask_b_snapshot = mask_b.clone()
+    consumer_view = shared[1]
+    consumer_snapshot = consumer_view.clone()
+    layers = _aliased_layer_views(shared, mask_a, mask_b)
+
+    error = OSError("模拟 PNG 写入失败")
+    png_calls = []
+
+    def fail_png(*args, **kwargs):
+        png_calls.append(1)
+        raise error
+
+    monkeypatch.setattr(save_module, "save_preview_png", fail_png)
+    with pytest.raises(OSError) as excinfo:
+        _save_host("aliasfail", layers=layers, output_path="")
+    assert excinfo.value is error
+    assert png_calls == [1]
+    assert torch.equal(shared, shared_snapshot)
+    assert torch.equal(mask_a, mask_a_snapshot)
+    assert torch.equal(mask_b, mask_b_snapshot)
+    assert torch.equal(consumer_view, consumer_snapshot)
+    assert [path.name for path in host.iterdir()] == ["aliasfail_00001_.psd"]
+
+    expected_psd = {
+        "A": np.array(
+            [
+                [[255, 255, 255, 63], [255, 255, 255, 127]],
+                [[255, 255, 255, 191], [255, 255, 255, 255]],
+            ],
+            dtype=np.uint8,
+        ),
+        "B": np.array(
+            [
+                [[255, 255, 255, 255], [255, 255, 255, 127]],
+                [[255, 255, 255, 63], [255, 255, 255, 191]],
+            ],
+            dtype=np.uint8,
+        ),
+    }
+    psd = PSDImage.open(str(host / "aliasfail_00001_.psd"))
+    layers_by_name = {_name(layer): layer for layer in psd}
+    assert [_name(layer) for layer in psd] == ["A", "B"]
+    for name in ("A", "B"):
+        assert np.array_equal(_rgba(layers_by_name[name]), expected_psd[name])
+
+
+def test_preview_through_image_port_keeps_shared_rgba_batch_and_masks_unchanged(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+    from psd_tools import PSDImage
+
+    host = tmp_path / "host"
+    _patch_host_output_with_counter(monkeypatch, host)
+    frames = torch.ones((2, 2, 2, 4), dtype=torch.float32)
+    masks = torch.stack(
+        [torch.full((2, 2), 0.25, dtype=torch.float32), torch.full((2, 2), 0.75, dtype=torch.float32)],
+        dim=0,
+    )
+    frames_snapshot = frames.clone()
+    masks_snapshot = masks.clone()
+    frame_view = frames[1]
+    frame_view_snapshot = frame_view.clone()
+
+    for expected_name in ("port_00001_", "port_00002_"):
+        output = _save_host("port", image=frames, mask=masks, output_path="")
+        assert torch.equal(frames, frames_snapshot)
+        assert torch.equal(masks, masks_snapshot)
+        assert torch.equal(frame_view, frame_view_snapshot)
+        assert [dict(item) for item in output.ui.results] == [
+            {"filename": f"{expected_name}.png", "subfolder": "", "type": "output"},
+            {"filename": f"{expected_name}.psd", "subfolder": "", "type": "output"},
+        ]
+
+    expected_png = np.tile(np.array([255, 255, 255, 207], dtype=np.uint8), (2, 2, 1))
+    for name in ("port_00001_.png", "port_00002_.png"):
+        assert np.array_equal(np.asarray(Image.open(host / name)), expected_png)
+    for path in (host / "port_00001_.psd", host / "port_00002_.psd"):
+        psd = PSDImage.open(str(path))
+        layers = list(psd)
+        assert [_name(layer) for layer in layers] == ["图层1", "图层2"]
+        for layer, alpha in zip(layers, (191, 63)):
+            expected = np.tile(np.array([255, 255, 255, alpha], dtype=np.uint8), (2, 2, 1))
+            assert np.array_equal(_rgba(layer), expected)
+    assert _psd_snapshot(host / "port_00001_.psd") == _psd_snapshot(host / "port_00002_.psd")
+
+
+def test_preview_without_mask_or_opacity_scaling_leaves_rgba_input_unchanged(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+    from psd_tools import PSDImage
+
+    host = tmp_path / "host"
+    _patch_host_output_with_counter(monkeypatch, host)
+    image = torch.ones((2, 2, 4), dtype=torch.float32)
+    image[..., 3] = 0.5
+    image_snapshot = image.clone()
+    layer = {
+        "__haigc_layer_uid": "uid-nomask",
+        "image": image,
+        "mask": None,
+        "name": "NoMask",
+        "opacity": 255,
+        "blend_mode": "normal",
+        "x": 0,
+        "y": 0,
+        "width": 2,
+        "height": 2,
+    }
+
+    for expected_name in ("nomask_00001_", "nomask_00002_"):
+        output = _save_host("nomask", layers=[layer], output_path="")
+        assert torch.equal(image, image_snapshot)
+        assert [dict(item) for item in output.ui.results] == [
+            {"filename": f"{expected_name}.png", "subfolder": "", "type": "output"},
+            {"filename": f"{expected_name}.psd", "subfolder": "", "type": "output"},
+        ]
+
+    expected_png = np.tile(np.array([255, 255, 255, 127], dtype=np.uint8), (2, 2, 1))
+    for name in ("nomask_00001_.png", "nomask_00002_.png"):
+        assert np.array_equal(np.asarray(Image.open(host / name)), expected_png)
+    for path in (host / "nomask_00001_.psd", host / "nomask_00002_.psd"):
+        psd = PSDImage.open(str(path))
+        layers = list(psd)
+        assert [_name(layer) for layer in layers] == ["NoMask"]
+        assert layers[0].opacity == 255
+        assert np.array_equal(_rgba(layers[0]), expected_png)
+    assert _psd_snapshot(host / "nomask_00001_.psd") == _psd_snapshot(host / "nomask_00002_.psd")
+
+
+def test_preview_rgba_views_are_read_only_and_copied_only_when_scaled():
+    import numpy as np
+
+    class TrackingArray(np.ndarray):
+        copy_calls = 0
+
+        def copy(self, order="C"):
+            type(self).copy_calls += 1
+            return super().copy(order).view(type(self))
+
+    class ReadOnlyTensor:
+        def __init__(self, tensor):
+            self.array = tensor.cpu().numpy().view(TrackingArray)
+            self.array.flags.writeable = False
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self.array
+
+    def render_copies(layers=(), bg_config=None, bg_tensor=None):
+        TrackingArray.copy_calls = 0
+        preview = psd_write_module.render_preview(
+            list(layers), bg_config, bg_tensor, 2, 2, 0, 0
+        )
+        return preview, TrackingArray.copy_calls
+
+    bg_batch = torch.zeros((1, 2, 2, 4), dtype=torch.float32)
+    bg_batch[..., 0] = 1.0
+    bg_batch[..., 3] = 1.0
+    bg_snapshot = bg_batch.clone()
+    preview, copies = render_copies(
+        bg_config={"image": bg_batch, "opacity": 100, "adapt_mode": "无"},
+        bg_tensor=ReadOnlyTensor(bg_batch[0]),
+    )
+    assert copies == 0
+    assert np.array_equal(preview, np.tile(np.array([255, 0, 0, 255], dtype=np.uint8), (2, 2, 1)))
+    assert torch.equal(bg_batch, bg_snapshot)
+
+    preview, copies = render_copies(
+        bg_config={"image": bg_batch, "opacity": 50, "adapt_mode": "无"},
+        bg_tensor=ReadOnlyTensor(bg_batch[0]),
+    )
+    assert copies == 1
+    assert np.array_equal(preview, np.tile(np.array([255, 0, 0, 127], dtype=np.uint8), (2, 2, 1)))
+    assert torch.equal(bg_batch, bg_snapshot)
+
+    image = torch.ones((2, 2, 4), dtype=torch.float32)
+    image_snapshot = image.clone()
+    mask = torch.full((2, 2), 0.5, dtype=torch.float32)
+    mask_snapshot = mask.clone()
+
+    def make_layer(mask_tensor=None):
+        return {
+            "__haigc_layer_uid": "uid-readonly",
+            "image": ReadOnlyTensor(image),
+            "mask": None if mask_tensor is None else ReadOnlyTensor(mask_tensor),
+            "name": "RO",
+            "opacity": 255,
+            "blend_mode": "normal",
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 2,
+        }
+
+    preview, copies = render_copies(layers=[make_layer()])
+    assert copies == 0
+    assert np.array_equal(preview, np.tile(np.array([255, 255, 255, 255], dtype=np.uint8), (2, 2, 1)))
+    assert torch.equal(image, image_snapshot)
+
+    preview, copies = render_copies(layers=[make_layer(mask)])
+    assert copies == 1
+    assert np.array_equal(preview, np.tile(np.array([255, 255, 255, 127], dtype=np.uint8), (2, 2, 1)))
+    assert torch.equal(image, image_snapshot)
+    assert torch.equal(mask, mask_snapshot)
+
+
+def test_preview_preserves_baseline_error_for_non_float_rgba_background():
+    bg_image = torch.ones((1, 2, 2, 4), dtype=torch.uint8)
+    bg_snapshot = bg_image.clone()
+    bg_config = {"image": bg_image, "color": "#000000", "opacity": 100, "locked": False, "adapt_mode": "无"}
+    with pytest.raises(TypeError, match="Cannot cast ufunc"):
+        psd_write_module.render_preview([], bg_config, bg_image[0], 2, 2, 0, 0)
+    assert torch.equal(bg_image, bg_snapshot)

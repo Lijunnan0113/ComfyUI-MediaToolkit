@@ -588,18 +588,36 @@ def write_psd_file(psd, file_path: str):
         psd.write(stream)
 
 
+def _preview_rgba_array(tensor):
+    """展开为预览用 RGBA；返回 (数组, 是否独立新数组)。
+
+    CPU 张量的 .cpu().numpy() 与输入共享内存：4 通道视图需要缩放 alpha 时由调用方
+    复制到预览临时数组；3 通道拼接结果本身是新数组，可直接缩放。
+    """
+    np_data = tensor.cpu().numpy()
+    if np_data.shape[2] == 3:
+        return (
+            np.concatenate(
+                [np_data, np.ones((np_data.shape[0], np_data.shape[1], 1), dtype=np.float32)], axis=2
+            ),
+            True,
+        )
+    return np_data, False
+
+
 def render_preview(layers, bg_config, bg_tensor, canvas_width: int, canvas_height: int, canvas_min_x: int, canvas_min_y: int):
     """画布预览合成（旧 2222-2316 规则，blend_numpy 路径）。返回 RGBA np.uint8 数组。"""
 
     canvas_np = np.zeros((canvas_height, canvas_width, 4), dtype=np.float32)
 
     if bg_config is not None and bg_tensor is not None:
-        bg_np_preview = bg_tensor.cpu().numpy()
-        if bg_np_preview.shape[2] == 3:
-            bg_np_preview = np.concatenate(
-                [bg_np_preview, np.ones((bg_np_preview.shape[0], bg_np_preview.shape[1], 1), dtype=np.float32)], axis=2
-            )
-        bg_np_preview[:, :, 3] *= bg_config.get("opacity", 100) / 100.0
+        bg_np_preview, bg_np_owned = _preview_rgba_array(bg_tensor)
+        opacity_factor = bg_config.get("opacity", 100) / 100.0
+        # 非浮点 4 通道背景在基线中乘 float64 会按原 dtype 报转换错误，保留该失败路径。
+        if opacity_factor != 1.0 or not np.issubdtype(bg_np_preview.dtype, np.inexact):
+            if not bg_np_owned:
+                bg_np_preview = bg_np_preview.copy()
+            bg_np_preview[:, :, 3] *= opacity_factor
 
         adapt_bg_mode = resolve_adapt_mode(bg_config.get("adapt_mode", "背景适应图层(居中)"), bg_config)
         if bg_config.get("image") is not None and adapt_bg_mode == "无":
@@ -619,15 +637,13 @@ def render_preview(layers, bg_config, bg_tensor, canvas_width: int, canvas_heigh
 
     for layer_data in reversed(layers):
         img_tensor = layer_data["image"]
-        img_np = img_tensor.cpu().numpy()
-        if img_np.shape[2] == 3:
-            img_np = np.concatenate(
-                [img_np, np.ones((img_np.shape[0], img_np.shape[1], 1), dtype=np.float32)], axis=2
-            )
+        img_np, img_np_owned = _preview_rgba_array(img_tensor)
         if layer_data.get("mask") is not None:
             mask_np = layer_data["mask"].cpu().numpy()
             if mask_np.ndim == 2:
                 mask_np = mask_np[:, :, np.newaxis]
+            if not img_np_owned:
+                img_np = img_np.copy()
             img_np[:, :, 3:] *= mask_np
 
         final_left = int(layer_data.get("x", 0)) - canvas_min_x

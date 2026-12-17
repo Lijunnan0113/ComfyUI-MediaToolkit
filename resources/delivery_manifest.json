@@ -89,7 +89,7 @@
   },
   {
     "path": "core/psd_write.py",
-    "sha256": "c35b4604b0be8e7c8e813da9f946986bf83818cb461b036f39ee89c12c5fdc72"
+    "sha256": "0e3981690d742775dab2bb06b15ffff6615b6935a8869f905cd3560b9f8c6f19"
   },
   {
     "path": "core/tensors.py",
@@ -365,11 +365,11 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "689b31089acadf04e96c17128a45750ef671e7e24d0c416358c52a4f7939aa66"
+    "sha256": "ce61132e2aa79acb80deaf920e166c85bb6d57e012c79085276a6704324f0859"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "451a77591c19bdda3bdb2eff71b22110e70e144388437b1f5fc5aa3f1765767d"
+    "sha256": "2ad94b37494cd56f4d57e9388fb1087d524d90038665604bef2118660a433b9c"
   },
   {
     "path": "docs/架构与开发规范.md",
@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "2e53c0d8084672be98e4b5f9c1f9c24df7d5bd76a78cace47b68ae209961d426"
+    "sha256": "2665b92c287fc03d4866ab99003b238279374c31dcd8e05d0f373a356323014e"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -1165,7 +1165,7 @@
   },
   {
     "path": "openspec/changes/fix-psd-preview-mutation/tasks.md",
-    "sha256": "44ffe3196908971d0a5fbba5d2242e5d008e2769cbc168bc9a8b6d70ac942b9d"
+    "sha256": "02f7d1819bbe1175c220773091a085a12e307ffe5225648fa9d47ed66a5c31a2"
   },
   {
     "path": "openspec/changes/fix-psd-save-multiple-sources/proposal.md",
