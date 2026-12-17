@@ -47,7 +47,7 @@
 
 实施必须保留的分支事实（2026-12-16 复核）：
 
-- 控件强转与 `MODE_ALL_ALIASES`/`MODE_EACH_ALIASES` 中文别名归一属于宿主适配，留在节点，不移入 core。
+- 控件强转与 `MODE_ALL_ALIASES`/`MODE_EACH_ALIASES` 别名归一代码属于宿主适配，留在节点，不移入 core；非声明别名当前被 Schema COMBO 校验拒绝（`validate_parameters` 先于归一执行）。
 - 单来源多批次分支 `:498-508` 先把 x/y 全部归零再求 `batch_min_x/y` 平移，为恒 no-op 死段（可删除）；`:509-510` 的 `batch_w`/`batch_h` 统计是活代码，必须保留。
 - 间隔层：`spacing > 0` 且布局非「叠加」时插入；名称 `Spacing {len(layers)}`（随已有图层/间隔层累加而跳号）、无 `batch_index`/`layer_order`。向左/向上的批次路径表达式（`current_x + batch_w` / `current_y + batch_h`）与通用路径（`prev_x - spacing` / `prev_y - spacing`）**代数等价**：`current_x = base_x - batch_w - spacing` ⇒ `current_x + batch_w = base_x - spacing`，且批路径 `base_x` 等于前一层 x。实测 `match_previous_size` 关闭时四条方向两条路径的 spacer 与图层坐标一致；`match_previous_size` 开启时差异仅来自通用/命名路径会缩放当前层而普通列表路径不缩放（冻结分支差异，见 NB-03）。不得以「写法不同」拆成两种行为。
 - 多来源多批次分支（`len(sources) > 1` 且批次合并）不插入间隔层；其余带间隔的路径按 `spacing` 规则插入。

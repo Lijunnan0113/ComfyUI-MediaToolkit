@@ -78,7 +78,7 @@
 #### Scenario: Preserve multi-source, layout, and alias behavior
 
 - **GIVEN** 多来源多批次（两个 4D 批次张量）、不同尺寸图层的普通列表、带名称序列，以及所有 `layout_mode` 与正负间距
-- **WHEN** 以三种批次模式与中文模式别名调用 BuildPSDLayers
+- **WHEN** 以三种批次模式调用 BuildPSDLayers；非声明模式别名按现有 COMBO 校验拒绝
 - **THEN** 图层名称、x/y/width/height、`batch_index`/`layer_order`（含多来源与单来源多批次互换的冻结缺陷值）、间隔层名称跳号与坐标、缩放结果、掩码索引回退（批次不足回退第 0 项）均与基线一致
 - **AND** 间隔层坐标在批次路径与通用路径的代数等价性保持；普通列表不缩放而带名称序列/通用路径按 `match_previous_size` 缩放的分支差异保留；多来源多批次分支不插入间隔层
 
