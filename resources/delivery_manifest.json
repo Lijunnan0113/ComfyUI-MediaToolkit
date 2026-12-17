@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "18da0091afe2a1801313e1d32ed398a3d65e8094114f22a5cbba150482fb8d30"
+    "sha256": "1497eb982eac89041bfec7bb3baf2231b85c02c2bd40d897e89e3c5e3602d0b8"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -1144,6 +1144,18 @@
     "sha256": "4f7a81b80b2eddc7c54dadf0093c1c3b6100f748355e4a49f583e1ea87d9b4b4"
   },
   {
+    "path": "openspec/changes/archive/2026-12-17-fix-psd-effect-blocks/proposal.md",
+    "sha256": "dd3ff9c51fd898549c6d84c7c3518f6fe23236fec1b918500d3295963af2534b"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-17-fix-psd-effect-blocks/specs/node-package/spec.md",
+    "sha256": "36cf5fdc68f385634fda9800bd63120abecc30a3e5a14a88fbfd4e4d4d453779"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-17-fix-psd-effect-blocks/tasks.md",
+    "sha256": "524a86fc59c1482f596dd676d86da44cc31f058108eaaea4880e7b1abd6bf7e8"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-17-fix-psd-save-multiple-sources/proposal.md",
     "sha256": "9dd7fb47728c1a80ea161cc4c1d760a7e6cb233ddc222102c1b846e88791a79a"
   },
@@ -1168,18 +1180,6 @@
     "sha256": "85f526fa981cb99689a5b53c8f04e602973000e3afbf2f78f04e245dc8be216b"
   },
   {
-    "path": "openspec/changes/fix-psd-effect-blocks/proposal.md",
-    "sha256": "dd3ff9c51fd898549c6d84c7c3518f6fe23236fec1b918500d3295963af2534b"
-  },
-  {
-    "path": "openspec/changes/fix-psd-effect-blocks/specs/node-package/spec.md",
-    "sha256": "36cf5fdc68f385634fda9800bd63120abecc30a3e5a14a88fbfd4e4d4d453779"
-  },
-  {
-    "path": "openspec/changes/fix-psd-effect-blocks/tasks.md",
-    "sha256": "522ffeb53d70ece978dce71b057148d358ce18fdf2ef3328a7f853a97ec1690c"
-  },
-  {
     "path": "openspec/project.md",
     "sha256": "f7966acc6fefa8d405c009b12b377b6e0e1ed901d3ddd149b0dc1aafa6e87087"
   },
@@ -1201,7 +1201,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "c9ef874015aafacef0bfa24f042c7d55619fde4e0413f6f07affc77cd77d5cab"
+    "sha256": "d0f17a1901de386c7a7cd7e1f34c306d929f7f334ba7c99604f14f6b2b35f091"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",
