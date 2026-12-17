@@ -701,7 +701,7 @@
   },
   {
     "path": "openspec/changes/add-photoshop-object-selection/design.md",
-    "sha256": "1994b37b733cb12e834e8b765216b50199f9ee329c409ad11815df933c46002c"
+    "sha256": "1ae79a8f25164880e5ba9b3c079365b46c9ec27423a691b2fd916ed2d04c18ff"
   },
   {
     "path": "openspec/changes/add-photoshop-object-selection/proposal.md",
@@ -716,8 +716,40 @@
     "sha256": "30baff7ef8d9689359197e09b47346dc2cc4c1a50ca047157a50cc94a83488cf"
   },
   {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/01-box.md",
+    "sha256": "26bcba79d1db0aa2543850adf39c8dfa469fd3e69d07a1adc45028d402fae3aa"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/02-png.md",
+    "sha256": "57bf88a14695a8d5b675cabd3b2424bf727a2e388072d334e282933eebf43701"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/03-failure.md",
+    "sha256": "f93087f94c50b4cd120eca532d15b766936e71751b30e7228a3118439a9b737d"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/04-node.md",
+    "sha256": "5e5976fe7339b3ba61d9bf586f449e493d7bcdb526267f5c6544def345c4d1ac"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/05-register.md",
+    "sha256": "255ef355650349265bd71301fd685f22c34524e89f66b81c92fdca45f7ff5436"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/06-execution.md",
+    "sha256": "0617ef3e767238056ac17be839e12f5cc21d7197c3440a5b7863d7f3607f81b2"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/07-deliver.md",
+    "sha256": "d5073e703957b9e934c7fb3caff5e1c56b42c2d62c4304884a57347b16fa0c93"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/steps/08-archive.md",
+    "sha256": "2cf2ceabcf2300cbb531f89bc55b97273320b0e7e7304d4ffe49396a94a98982"
+  },
+  {
     "path": "openspec/changes/add-photoshop-object-selection/tasks.md",
-    "sha256": "48b24cae6478f155ed665c01b5bcc41d884e1aed67ef0953bd9a18d0ea4bc7f2"
+    "sha256": "fe08d0d1460832cca1509383b8b33ac30dd85651082ba78d75803db5ef933c93"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
