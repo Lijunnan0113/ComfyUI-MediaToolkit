@@ -1,6 +1,6 @@
 # 节点职责分层设计
 
-本文记录[提案](proposal.md)的设计选择。现行规则见[重构方案](../../../docs/重构方案.md) §1–§5，新增边界由[规格增量](specs/node-package/spec.md)检验。
+本文记录[提案](proposal.md)的设计选择。现行规则见[重构方案](../../../docs/重构方案.md) §1–§5，新增边界由[规格增量](specs/node-package/spec.md)检验。2026-12-16 复核纳入 Phase 1 审查结论与用户认可的 IteratePSDLayers 契约。
 
 ## 1. 画布上的操作与代码中的职责
 
@@ -13,22 +13,24 @@
 | 位置 | 负责什么 | 边界 |
 |---|---|---|
 | 工作流 | 组合、替换、复用步骤，选择何时保存 | 不在一个节点中调用另一个节点的 `execute` 代替连线 |
-| `nodes/` | Schema、宿主输入解包、校验入口、隐藏值、进度、输出槽和 UI 返回 | 将数据与设置传给实现，不把节点类或 UI 对象传给排版算法 |
+| `nodes/` | Schema、宿主输入解包、校验入口、隐藏值、进度、输出槽和 UI 返回 | 将数据与设置传给实现，不把节点类或 UI 对象传给排版算法；节点模块之间不互相导入 |
 | 核心计算 | 尺寸、坐标、掩码对应、图层顺序和分组 | 接受张量与普通数据，不查宿主目录、不写文件、不发请求 |
 | 文件与网络服务 | 编码、写入、请求调度、取消和错误传播 | 明确访问外部资源的时机和次数，返回数据或产物信息 |
 | `web/` | 展示、控件联动与交互 | 后端独立校验连线和 API 输入 |
 | 根入口与 `extension.py` | 暴露入口、注册节点与宿主路由 | 导入和注册时不执行生成或保存 |
 
-计算和服务均可放在 `core/`。节点调用服务，服务调用计算和读写函数，计算不反向驱动宿主。共用逻辑通过普通函数复用，不为每层新增目录、基类或全局容器。
+计算和服务均可放在 `core/`。节点调用服务，服务调用计算和读写函数，计算不反向驱动宿主。共用逻辑通过普通函数复用，不为每层新增目录、基类或全局容器。节点模块之间不互相导入；共享逻辑只能放在 `core/` 或节点模块内的私有 helper。
 
 ## 2. 哪些边界能自动检查
 
-基线静态扫描覆盖 56 个定义节点的模块、59 个 V3 类及 `core/`。未发现 `core/` 显式导入本包节点或注册入口，也未发现运行代码直接调用其他节点的 `execute`。这两项适合用回归测试固定。
+2026-12-16 复核：基线静态扫描覆盖 56 个定义节点的模块、59 个 V3 类及 `core/`。未发现 `core/` 显式导入本包节点或注册入口，未发现节点模块互相导入，也未发现运行代码直接调用其他节点的 `execute`。三项由回归测试固定（NB-01）。
 
-- 解析包相对路径、别名及函数内导入。对确定指向本包节点的跨节点执行调用报告源文件、行号和目标。测试代码直接调用节点是正常用法。
-- 用最小正反例检查扫描器。允许普通对象的同名方法、共享函数和注册入口导入节点。动态分派、间接回调及业务职责归属由调用链审查和行为测试补充。
-- 不全面禁止 `core/` 引用宿主。现有 `psd_layers` 声明 SDK 类型，`files`、`model_loading`、`psd_upload` 使用宿主路径，`api_http`、`workflow` 和 `video` 接入中断、路径或媒体类型。`validation.validate_parameters` 读取传入类的 Schema。这些调用没有导入具体节点类。
+- 解析包相对路径、绝对包名、别名及函数内导入。对确定指向本包节点的跨节点执行调用、节点模块互相导入与核心反向导入，报告源文件、行号和目标。测试代码直接调用节点是正常用法。
+- 用最小正反例检查扫描器。允许普通对象的同名 `execute` 方法、共享函数、节点模块内私有 helper、注册入口导入节点，以及 `core/` 使用宿主 SDK 类型、宿主路径、宿主中断接口和传入类 Schema。
+- 不全面禁止 `core/` 引用宿主。现有 `psd_layers` 声明 SDK 类型，`files`、`model_loading`、`psd_upload` 使用宿主路径，`api_http`、`workflow`、`video` 接入中断、路径或媒体类型，`validation.validate_parameters` 读取传入类的 Schema，`api_credentials` 写节点目录记录。这些调用没有导入具体节点类；现有模块职责与宿主依赖清单维护在[重构方案](../../../docs/重构方案.md) §2，此处不重复。
+- 不设文件行数、函数行数、目录层级等无法判定职责的形式约束；不按代码行数决定是否拆分。
 - 可独立测试的函数应能直接接收数据并返回可断言的结果。导入包仍可使用现有固定 SDK 测试环境，无需另建包加载机制。
+- 静态检查不能覆盖动态分派、间接回调、算法内聚度、重复实现与业务职责归属；这些由人工审查、§7 全包发现登记及行为测试补充。
 
 ## 3. 从构建图层开始
 
@@ -36,39 +38,52 @@
 
 | 工作 | 建议归属 | 输入与返回 |
 |---|---|---|
-| 识别宿主输入 | 原节点 | 校验控件，区分普通列表、张量批次和带名称序列，保留来源边界、顺序与名称 |
+| 识别宿主输入 | 原节点 | 校验控件，区分普通列表、张量批次和带名称序列，保留来源边界、顺序与名称；控件强转与中文别名归一（`build_psd_layers.py:151-182`）留节点 |
 | 构建图层 | `core/psd_build.py` | 根据来源、掩码和设置选择原有分支，返回扁平列表或批次哨兵 |
-| 几何与缩放 | 构建模块内的函数，有独立复用时提取 `core/psd_layout.py` | 依据当前图层、前层几何和布局参数，返回图像、对应掩码、尺寸和位置 |
+| 几何与缩放 | `core/psd_build.py` 内部函数（暂不建独立 `psd_layout.py`） | 依据当前图层、前层几何和布局参数，返回图像、对应掩码、尺寸和位置；出现第二语义相同消费方后再评估提取 |
 | 封装结果 | 原节点 | 将图层数据作为原槽位的单个 `PSD_LAYERS` 值返回 |
 
 复用 [psd_layers.py](../../../core/psd_layers.py) 的协议键、UID、间隔层和掩码工具。保留 [ConnectPSDImages](../../../nodes/psd/psd_image_sequence.py) 输出的名称及其分支含义，核心代码不导入该节点模块。先提取各条分支，再合并对照结果相同的计算。提前拍平输入会丢失分组和缩放依据。
+
+实施必须保留的分支事实（2026-12-16 复核）：
+
+- 控件强转与 `MODE_ALL_ALIASES`/`MODE_EACH_ALIASES` 中文别名归一属于宿主适配，留在节点，不移入 core。
+- 单来源多批次分支 `:498-508` 先把 x/y 全部归零再求 `batch_min_x/y` 平移，为恒 no-op 死段（可删除）；`:509-510` 的 `batch_w`/`batch_h` 统计是活代码，必须保留。
+- 间隔层：`spacing > 0` 且布局非「叠加」时插入；名称 `Spacing {len(layers)}`（随已有图层/间隔层累加而跳号）、无 `batch_index`/`layer_order`。向左/向上的批次路径表达式（`current_x + batch_w` / `current_y + batch_h`）与通用路径（`prev_x - spacing` / `prev_y - spacing`）**代数等价**：`current_x = base_x - batch_w - spacing` ⇒ `current_x + batch_w = base_x - spacing`，且批路径 `base_x` 等于前一层 x。实测 `match_previous_size` 关闭时四条方向两条路径的 spacer 与图层坐标一致；`match_previous_size` 开启时差异仅来自通用/命名路径会缩放当前层而普通列表路径不缩放（冻结分支差异，见 NB-03）。不得以「写法不同」拆成两种行为。
+- 多来源多批次分支（`len(sources) > 1` 且批次合并）不插入间隔层；其余带间隔的路径按 `spacing` 规则插入。
+- `batch_index`/`layer_order` 语义：多来源（`batch_index=s_idx, layer_order=b`）与单来源多批次（`batch_index=b, layer_order=s_idx`）互换为冻结缺陷；「批次展开为图层」通用路径 `layer_order=i`、无 `batch_index`；「单个单元合成」返回批次哨兵字典。自动命名（`图层1`、`图层{s_idx+1}`、`{name} {b+1}` 等）以当前实现为准。
+- 来源差异：普通列表（3D/4D）与带名称序列走不同分支，缩放结果不同（NB-03 场景），保留。
+- 掩码对应使用 `slice_mask_for_index`（批次不足回退第 0 项，冻结缺陷）。
 
 ## 4. 将保存内容与实际写入分开
 
 [SavePSD](../../../nodes/psd/save_psd.py) 的 `_save_single` 同时处理图层、路径、分组、编码和预览。建议按以下顺序分离。
 
-1. 节点处理宿主列表包装、参数校验与输出适配。保留 `unwrap_link_input` 的取值时机，区分宿主包装和仅含一个图层的扁平列表。
-2. 保存准备函数处理 UID 去重、无 UID 时的对象身份与属性比较、层序、分组和逐批取图。给定图层即可检查每批要写入的内容，无需打开文件。避免为去重复制整批像素。
-3. 保存服务选择目录、展开日期和时间，按批次顺序通过 `folder_paths` 取得文件名与计数器。保持自定义目录的创建与报错行为。
-4. 复用 [psd_write.py](../../../core/psd_write.py) 的编码和预览能力，保持可选依赖惰性导入。先写 PSD，按条件再写 PNG。服务返回产物信息，节点按原顺序封装 `SavedImages`。
+1. 节点处理宿主列表包装、参数校验与输出适配。保留 `unwrap_link_input` 的取值时机（widget 标量先解包再校验），区分宿主包装和仅含一个图层的扁平列表。**`unwrap_link_input` 位于 `core/psd_layers.py`，被 5 个 `is_input_list` PSD 节点共用（SavePSD、CombinePSDUnits、FilterPSDLayers、IteratePSDLayers、ConnectPSDImages）：列表取首项、空列表回退 None 是该协议公共行为并包含已登记「多来源静默取首项」冻结缺陷；修复会同时影响 5 个节点，须单独缺陷流程，不得随 SavePSD 拆分顺手修改。**
+2. 保存准备函数处理 UID 去重（无 UID 时按对象身份与属性组合去重）、多来源合并 `_merge_layer_sources`（含单层 dict 探测、列表项坐标按组内最小 x/y 平移、`item_idx * 10000` 的 `layer_order` 偏移、`has_batches` 时扁平列表项被丢弃的冻结风险）、层序 `_layer_sort_key`、按 `batch_index` 分组、逐批取图（含图像列表反转与 mask 批量翻转规则）。给定图层即可检查每批要写入的内容，无需打开文件。避免为去重复制整批像素。
+3. 保存服务选择目录、展开 `%date`/`%time`，按批次顺序通过 `folder_paths` 取得文件名与计数器。保持自定义目录的创建与报错行为。**`compute_canvas_bounds` 在 `bg_config` 有图像且 `adapt_mode == 「图层适应背景(居中)」` 时被调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；两次调用与顺序必须保留**（实测第一次将 `(10,0,3,2)` 图层改写为 `(0,2,6,4)`，第二次返回 `(0,0,6,8)`）。
+4. 复用 [psd_write.py](../../../core/psd_write.py) 的编码和预览能力，保持可选依赖惰性导入。先写 PSD，按条件再写 PNG（`save_preview = not output_path_val`，自定义路径不生成 PNG）。服务返回产物信息，节点按原顺序封装 `SavedImages`（默认 PNG 在前、PSD 在后；多批次仅 PSD）。`save_psd.py:308` 直接导入 `psd_write` 私有 `_import_pytoshop_enums`，重构时收口为公开 helper（行为不变）。
+5. 分组规则：`batch_index` 多于一个时按 sorted 批次生成 `nested_layers.Group(name=f"批次 {idx+1}")`，子层按 `_layer_sort_key` 排序并 reverse；单批次展开为子层不建 Group；无 `batch_index` 走平铺分支。
 
-保存准备和执行可先放在同一个 `core/psd_save.py` 中。注意 `compute_canvas_bounds` 可修改图层副本的位置，移动调用时对照背景适配后的坐标。改变丢层、覆盖、重试或失败后残留文件的修复单独立项。
+保存准备和执行可先放在同一个 `core/psd_save.py` 中。改变丢层、覆盖、重试或失败后残留文件的修复单独立项。
 
 ## 5. 用 API 图像生成检验分层
 
 [生成节点](../../../nodes/image/generate_image_by_api.py) 的主体是 `define_schema`。执行时解包动态字段、取得节点身份并调用 [generate_batch](../../../core/api_batch.py)。协议、媒体、HTTP、凭据和日志已有独立模块。
 
-复核配置解析是否重复决定协议能力、凭据处理时机及进度回调对发送次数的影响。`_validate_config` 会调用 `resolve_api_key`，可能改变本机记录。使用临时密钥记录和模拟传输，分别观察本机记录、上传、创建和下载。若现有分工及 [IMG 规格](../../specs/api-image-generation/spec.md) 均满足，保留实现。
+2026-12-16 复核结论：现有分工满足要求，保留实现。`_validate_config` 在 `generate_batch` 之前完成，先校验地址/模型再调用 `resolve_api_key`（可能写/删本机记录，发生在任何上传/创建之前）；进度回调仅在协调线程消费完成事件后触发；`CreationRejected` 关闭新编号准入，不影响已发请求计数。D1 未决时保留宿主普通缓存（无 `fingerprint_inputs`、`not_idempotent=False`）；`GenerateImageByAPI` 声明 `hidden=[unique_id]`（供节点 ID 使用）。两条「本轮不改」观察：`api_http.resolve_api_key` 把凭据入口与持久化副作用耦合在传输模块；`ProtocolError`/`PreparationError` 在 `api_diagnostics` 而 `CreationRejected` 在 `api_protocols`。行为验收直接引用 [api-image-generation 规格](../../specs/api-image-generation/spec.md) 与既有回归测试（含 IMG-06/07/17 的乱序、并发、凭据隔离、D1 普通缓存与凭据写删时机），不在 NB-06 复制第二套断言文本。
 
 ## 6. 对照与回退
 
 - 修改前固定样本和期望值。分别调用核心函数和节点，禁止用新实现计算自身的期望值。
 - 固定 CPU 输入，逐项核对键集合、层序、坐标、像素、掩码、dtype 和设备。随机 UID 按首次出现顺序映射后比较相等关系，保留缺失与重复的区别。文件测试固定时钟和目录，核对内容、数量及 UI 顺序。
+- **基线忠实性校验（2026-12-16）**：冻结样本前先用真实输入形态与反向变异验证既有/新增测试确实会失败。IteratePSDLayers 旧测试只传 JSON 对象形态、撞 `isinstance(parsed, list)` 守卫并以「解析恒失败」的错误理由通过；已按认可契约（有效 JSON 数组元数据触发裁剪；JSON 对象、损坏 JSON、缺失元数据不裁剪；真实 LoadPSD 两种加载模式直连尺寸与像素不变）补测，并对裁剪/解包做反向变异验证。
+- 对高风险行为（PSD 裁剪、间隔层坐标/分组、保存去重与列表/批次语义）做针对性反向验证，证明错误结果可被测试捕获；不得用被测实现自身计算期望值、降低断言标准或扩大 mock 范围。
 - 先提交依赖与基线测试，再分别提交构建和保存。出现未解释差异时暂停该阶段并定位。需要回退时只撤销对应实现，保留基线用例和前一阶段的成果，不改用户工作流或文件。
 
 ### 已取得的证据
 
-在 `4338097` 使用固定 SDK `08ff3c11` 核对以下样本。
+在 `4338097` 使用固定 SDK `08ff3c11` 核对以下样本，2026-12-16 复核补充真实 PSD 链路段。
 
 | 检查方式 | 观察结果 |
 |---|---|
@@ -76,5 +91,15 @@
 | 模拟单次写入 | 两项图像列表只传入首项，单个双帧张量保留两帧 |
 | 临时目录实际写入 | 默认目录生成一份 PSD 和一份 PNG，自定义目录按批次生成两份 PSD。核对了 UI 顺序，自定义目录下预览渲染与写入调用都为零 |
 | 文件回读 | 单图 PSD 和 PNG 均为 3×4。另用两帧合成单个 PSD，`psd-tools` 读到 3×8 画布、两个分组和 NB-05 中的边界框 |
+| 真实 PSD → IteratePSDLayers（2026-12-16） | 完整原图层与按 PSD 原位置两种加载模式下直连尺寸、数量、顺序与像素不变；元数据 width/height 来自实际输出张量；有效 JSON 数组较小尺寸元数据单独输入时触发裁剪 |
 
 以上是重构前的样本。尚未进行新实现对照、用户宿主、Photoshop 兼容性或付费服务验收。
+
+## 7. 全包评审发现登记（2026-12-16 复核，本轮只登记）
+
+完整证据与 59 节点判定见 [Phase 1 架构审查报告](../../../docs/代码审查报告-2026-12-16-架构审查.md)。
+
+- 重复实现：高——`mask_from_bbox` 与 `draw_bboxes_mask` 的 BBOX 逐框校验及错误文本复制；中——掩码首帧守卫（mask_contour/mask_edge_sharpen）、uint8 合成掩码预处理（edge_sharpen/core/color）、金字塔三函数（detail_fusion 可复用 color_transfer；focus_stack 语义不同保留）、LA-TIFF 后备（compositing/load_rgba）、edge_sharpen 三分支合成块；低——文件 sha256 整读与 `core/files.file_identity`、image_stack 漏用 `black_rgb_marker`、save_psd 字面探测/uid 字面量、opacity 换算字面重复。
+- 后续需先补黄金数值基线再评估内聚拆分的算法内联节点：FuseImageDetails、AlignImagesByFeatures、StackImageFocus、CompareMaskSimilarity、DrawMaskContour。RemoveBackgroundBiRefNet 随[重构方案](../../../docs/重构方案.md) §7 功能设计处理。色彩、流程、视频、API 域当前为薄适配，保持现状；视频确认状态机与节点隐藏值翻译边界见 §6 与 NB-02。
+- 测试空窗：三个算法重节点无 golden 基线（`image_mask_golden.npz` 无键）；histogram_match 无数值基线；旧源码 legacy 回归依赖 `MEDIATOOLKIT_LEGACY_SOURCE`；重复错误消息文本无锁定。NB-03/04/05 与 Iterate 基线由本轮 Phase 2 落盘（见 tasks）。
+- 不按代码行数决定拆分；没有第二语义相同消费方前不建 `core/psd_layout.py`；不建通用管理器、多余基类或空包装。

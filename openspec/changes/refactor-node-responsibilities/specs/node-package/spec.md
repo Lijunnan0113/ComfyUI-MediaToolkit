@@ -2,27 +2,47 @@
 
 ### Requirement: NB-01 Package dependency checks
 
-离线检查 SHALL 识别核心模块显式依赖本包节点或注册入口，以及节点直接执行其他节点的情况。检查范围为本包运行代码，不限制测试调用。
+离线检查 SHALL 识别核心模块显式依赖本包节点或注册入口、节点模块导入其他节点模块，以及节点直接执行其他节点 execute 的情况。检查范围为本包运行代码（`__init__.py`、`extension.py`、`nodes/`、`core/`），不限制测试调用；仅约束可静态判定的依赖关系，不设文件行数、函数行数或目录层级限制，不全面禁止 core 引用 ComfyUI SDK、宿主路径或宿主中断接口。
 
 #### Scenario: Detect reverse imports and direct calls
 
-- **WHEN** 在隔离的源码样例中分别加入核心模块对本包节点、`extension` 的导入，以及一个节点通过类名或导入别名直接调用另一节点的 `execute`
-- **THEN** 每项违规均被定位到源文件、行号及目标，包内相对导入与函数内导入同样生效
+- **WHEN** 在隔离的源码样例中分别加入核心模块对本包节点、`extension` 的导入，一个节点模块对另一个节点模块的导入，以及一个节点通过类名或导入别名直接调用另一节点的 `execute`
+- **THEN** 每项违规均被定位到源文件、行号及目标，包内相对导入、绝对包名导入与函数内导入同样生效
 
 #### Scenario: Allow legitimate host adapters
 
-- **WHEN** 扫描注册入口导入节点、核心模块声明 SDK 自定义类型、服务访问宿主路径、两个节点调用同一普通函数和普通对象的同名 `execute` 方法
+- **WHEN** 扫描注册入口导入节点、核心模块声明 SDK 自定义类型或读取传入类 Schema、服务访问宿主路径与中断接口、两个节点调用同一普通函数、普通对象的同名 `execute` 方法、节点模块内私有 helper
 - **THEN** 上述行为不产生依赖违规
+
+#### Scenario: Actual package passes the check
+
+- **WHEN** 对当前仓库运行同一静态检查
+- **THEN** 报告零个违规
 
 ### Requirement: NB-02 Stable workflow surface
 
-本轮结构调整 SHALL 保持现有工作流可观察接口、执行方式和生成文档一致。
+本轮结构调整 SHALL 保持现有工作流可观察接口、执行方式、缓存钩子、隐藏值声明、输出根与生成文档一致。
 
 #### Scenario: Compare the registered package with the baseline
 
 - **WHEN** 在相同固定 SDK 环境中对照基线和重构后的节点注册、Schema 与导出结果
-- **THEN** 59 个 ID 唯一且集合不变，58 条迁移映射、两份旧来源冻结契约保持不变
-- **AND** 输入输出顺序、类型、动态字段、默认值、可选性、列表标志、隐藏值、输出根及缓存行为不变，生成帮助、Schema 清单与迁移映射文档逐字节一致
+- **THEN** 59 个 ID 唯一且集合不变（58 个迁移节点 + 1 个原生新增），58 条迁移映射、两份旧来源冻结契约保持不变
+- **AND** 输入输出顺序、类型、动态字段、默认值、可选性、列表标志、隐藏值、输出根及缓存标志不变，生成帮助、Schema 清单与迁移映射文档逐字节一致
+
+#### Scenario: Preserve cache hooks and hidden declarations
+
+- **WHEN** 检查 59 个节点类的缓存钩子、`not_idempotent` 与最终化 `hidden` 声明
+- **THEN** 在类 `__dict__` 中定义 `fingerprint_inputs` 的节点恰为 FolderImageLoader、ListSubfolders、LoadRGBAImage、OverlayLogoFromFile、SelectVideoWithConfirmation、PromptBatchQueue 六个；SelectVideo 每次返回不同随机值且不依赖已求值上游输入；PromptBatchQueue 哈希仅由文本/种子/最少字符数决定；其余按文件或目录身份计算
+- **AND** `not_idempotent` 为真的节点恰为三个 H3 提交节点、FetchH3Regeneration、SelectVideoWithConfirmation；最终化 hidden 保持：三提交节点 `[PROMPT, UNIQUE_ID, EXTRA_PNGINFO]`、FetchH3Regeneration `[PROMPT, EXTRA_PNGINFO]`、SelectVideoWithConfirmation `[UNIQUE_ID, EXTRA_PNGINFO]`、GenerateImageByAPI `[UNIQUE_ID]`、SavePSD `[PROMPT, EXTRA_PNGINFO]`（输出节点的 PROMPT/EXTRA_PNGINFO 由 SDK finalize 自动追加）；保留 UNIQUE_ID 声明不做推测性清理
+- **AND** 固定 SDK 缓存签名在 `NOT_IDEMPOTENT` 或 hidden 含 `UNIQUE_ID` 时把 node_id 并入签名；`PROMPT` 不是签名输入
+
+#### Scenario: IteratePSDLayers metadata contract
+
+- **WHEN** 向 IteratePSDLayers 传入有效 JSON 数组元数据且 `width`/`height` 小于图像尺寸
+- **THEN** 按元数据宽高裁剪并保留左上角像素，多图层按各自元数据对应
+- **WHEN** 传入 JSON 对象、损坏 JSON 或缺失元数据
+- **THEN** 图像不裁剪，按原顺序逐张输出
+- **AND** 经真实 PSD 文件通过 LoadPSD 直连（完整原图层与按 PSD 原位置两种模式），元数据 `width`/`height` 等于实际输出张量尺寸，图层数量、顺序、尺寸与像素保持不变
 
 #### Scenario: Register and build layers without optional PSD libraries
 
@@ -55,6 +75,13 @@
 - **THEN** 前两种返回扁平列表，第三种返回含两个批次的哨兵字典。黑帧对应 0.25，白帧对应 0.75。名称、透明度、分组键的存在性及取值与基线相同
 - **AND** 追加多来源多批次、掩码数量不足及叠加、向左、向右、向上的对照样本，保持现有缩放、索引回退与坐标规则
 
+#### Scenario: Preserve multi-source, layout, and alias behavior
+
+- **GIVEN** 多来源多批次（两个 4D 批次张量）、不同尺寸图层的普通列表、带名称序列，以及所有 `layout_mode` 与正负间距
+- **WHEN** 以三种批次模式与中文模式别名调用 BuildPSDLayers
+- **THEN** 图层名称、x/y/width/height、`batch_index`/`layer_order`（含多来源与单来源多批次互换的冻结缺陷值）、间隔层名称跳号与坐标、缩放结果、掩码索引回退（批次不足回退第 0 项）均与基线一致
+- **AND** 间隔层坐标在批次路径与通用路径的代数等价性保持；普通列表不缩放而带名称序列/通用路径按 `match_previous_size` 缩放的分支差异保留；多来源多批次分支不插入间隔层
+
 ### Requirement: NB-04 Inspectable PSD save preparation
 
 保存前的图层整理 SHALL 能在未打开文件、未构造编码器时验证每批的来源、去重、顺序与分组。宿主列表和张量批次的处理保持基线。
@@ -71,6 +98,12 @@
 - **THEN** 保留该图层，不能将图层字典当成列表再次解包
 - **WHEN** 同一保存单元中两层具有相同的非空 UID，另一层具有不同 UID 但像素相同
 - **THEN** 重复 UID 只保留第一次出现的层，不同 UID 的层仍保留。无 UID 时保持基线的对象身份与字段比较规则
+
+#### Scenario: Preserve multi-source merge and ordering
+
+- **GIVEN** 多个 PSD_LAYERS 来源混合（扁平图层列表与批次哨兵字典），列表项带非零偏移与 `layer_order`，哨兵项含多批次
+- **WHEN** 交给保存节点整理并模拟写入
+- **THEN** 单层扁平列表不被再次解包；列表项坐标按组内最小 x/y 平移到 0，层序按 `item_idx * 10000` 偏移；批次哨兵存在时扁平列表项被丢弃的冻结行为与基线一致；各批次层序、分组与来源分布保持基线
 
 ### Requirement: NB-05 Observable PSD save effects
 
@@ -98,21 +131,17 @@
 - **WHEN** 用已存在的普通文件作为自定义目录
 - **THEN** 报告中文路径错误，编码与写入次数均为零，不回退到宿主输出目录
 
+#### Scenario: Preserve background adaptation call order
+
+- **GIVEN** 背景配置包含图像且适应模式为「图层适应背景(居中)」
+- **WHEN** 保存有效图层
+- **THEN** 画布边界函数按现有顺序调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；画布尺寸等于背景尺寸，输出与基线一致
+
 ### Requirement: NB-06 API image generation as a control
 
-本轮包内重构 SHALL 保持 API 图像生成的宿主适配、批次服务及其交界处的行为。沿用 api-image-generation 规格，用模拟传输和隔离的凭据记录作回归对照。
+本轮包内重构 SHALL 保持 API 图像生成的宿主适配、批次服务及其交界处行为。行为规则与验收直接沿用 [api-image-generation 规格](../../../../specs/api-image-generation/spec.md) 与既有 IMG 回归测试，不在本变更复制第二套断言文本。
 
-#### Scenario: Preserve results across the batch boundary
+#### Scenario: Existing API image generation regressions remain the control
 
-- **WHEN** 四个编号按 4、2、3、1 的顺序完成，其中 3 失败，其他编号返回不同尺寸的图像和正文
-- **THEN** 节点按 1、2、4 输出原尺寸图像及对应正文，状态指出 3 失败，节点封装结果时不补发请求
-
-#### Scenario: Preserve request counts under progress callbacks
-
-- **WHEN** 目标为 5、并发为 2，两个创建请求均已发出，一个返回 429，另一个成功，且拒绝已在第一次进度回调返回前被处理
-- **THEN** 模拟传输只记录两次创建，保留一张成功图，状态报告已发 2、成功 1、失败 1、未提交 3
-
-#### Scenario: Reject stale credentials before external effects
-
-- **WHEN** 切换服务地址后，节点收到绑定旧地址的遮罩或待重填标记
-- **THEN** 不向新地址发送上传或生成请求，不覆盖原凭据记录，不使用环境密钥替代
+- **WHEN** 运行既有 API 图像生成回归（乱序输出、并发与创建拒绝、过期凭据隔离、D1 普通缓存、凭据写删时机）
+- **THEN** 全部保持通过且行为与 api-image-generation 规格一致；节点无 `fingerprint_inputs`、`not_idempotent=False`，凭据写/删发生在请求之前；本轮不修改实现

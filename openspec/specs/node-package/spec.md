@@ -82,8 +82,13 @@ PSD 图层数据协议 SHALL 与旧 HAIGC 实现逐键一致：图层 dict 固�
 
 #### Scenario: Frozen defect behavior
 
-- **WHEN** LayerIterator 收到损坏的图层信息 JSON 或 CombineUnits 处理带单元内偏移的图层
-- **THEN** 行为与旧实现一致（裁剪不触发/偏移归零），缺陷仅在登记文档中，不在本轮修复
+- **WHEN** LayerIterator 收到损坏的图层信息 JSON、JSON 对象元数据或缺失元数据，或 CombineUnits 处理带单元内偏移的图层
+- **THEN** LayerIterator 不裁剪并按原顺序逐张输出，CombineUnits 单元内 x/y 归零；上述为冻结行为
+
+#### Scenario: IteratePSDLayers accepted metadata contract
+
+- **WHEN** LayerIterator（`MediaToolkit_IteratePSDLayers`）收到有效 JSON 数组元数据且 `width`/`height` 小于图像尺寸
+- **THEN** 按元数据宽高裁剪并保留左上角像素（2026-12-16 用户认可契约）；经 LoadPSD 真实文件直连（完整原图层 / 按 PSD 原位置）时元数据尺寸等于实际输出张量尺寸，图层数量、顺序、尺寸与像素保持不变
 
 ### Requirement: HAIGC legacy contracts from second source
 
