@@ -213,7 +213,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_IteratePSDLayers.md",
-    "sha256": "fd909ec02a8f4955d32a739d4034ac1cec5ecc95cbb7976c999ea608099d3656"
+    "sha256": "ee9fed195e302cbbedf2c45c8099074e6627a754103cdf30c6e0eaf5ca5d3420"
   },
   {
     "path": "docs/nodes/MediaToolkit_ListSubfolders.md",
@@ -537,7 +537,7 @@
   },
   {
     "path": "nodes/psd/iterate_psd_layers.py",
-    "sha256": "4edf41b56dff417439207e68353192b2d636e0394a4047380e0d7c9fd22a367c"
+    "sha256": "e42222ce5a2c41e6f03969aee564f764c2c14bd13ea712eae0fe0f712b1409e5"
   },
   {
     "path": "nodes/psd/load_psd.py",
@@ -1077,7 +1077,7 @@
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/tasks.md",
-    "sha256": "24c1ea514b1e3b51b43d23104b9f0aa5119f0459f9163736ac99e7d7c8fff47a"
+    "sha256": "fae7de28ff1944d3c043601446f7df0aaef6defaf33c09a826f8abb50fb98942"
   },
   {
     "path": "openspec/project.md",
@@ -1133,7 +1133,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "4345112b3830ef72099a8b56932a465c618ff78117261e0b789089de18184f10"
+    "sha256": "73bea4a41be5df18a3550acb4e43ab5eb159eacf4ca6b7edd530310fe272adb6"
   },
   {
     "path": "tools/convert_workflow.py",

@@ -4011,7 +4011,7 @@
   {
     "node_id": "MediaToolkit_IteratePSDLayers",
     "display_name": "迭代PSD图层",
-    "description": "把加载PSD文件输出的图层图像按张拆成列表输出，供逐层处理。批次张量或多张列表输入均可；图层信息为可选的JSON元数据。注意：图层信息解析缺陷按旧行为冻结（裁剪分支实际不触发），后续版本按缺陷流程修复。待用户宿主验证迭代顺序。",
+    "description": "把加载PSD文件输出的图层图像按张拆成列表输出，供逐层处理。批次张量或多张列表输入均可；图层信息为可选的JSON元数据。有效 JSON 数组中的宽高小于图像尺寸时会裁剪图层图像；JSON 对象、损坏 JSON 或缺少元数据时不裁剪。待用户宿主验证迭代顺序。",
     "category": "MediaToolkit/PSD",
     "inputs": [
       {
@@ -4024,7 +4024,7 @@
       {
         "display_name": "图层信息",
         "optional": true,
-        "tooltip": "加载PSD文件的图层信息 JSON 输出；按旧行为冻结，解析失败视为缺失。",
+        "tooltip": "加载PSD文件的图层信息 JSON 输出（JSON 数组形态）；有效数组中的宽高较小时会裁剪图像，JSON 对象、损坏或留空不裁剪。",
         "multiline": false,
         "id": "layer_info",
         "io_type": "STRING"

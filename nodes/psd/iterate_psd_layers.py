@@ -1,7 +1,9 @@
 """迭代PSD图层节点（旧 HAIGC_LayerIterator，haigc_psd.py:2809-2888）。
 
-已登记缺陷冻结：图层信息 JSON 用未解包参数解析（裁剪分支经图连接不可达）；
-裸 except 吞坏 JSON。见 docs/重构方案.md §5。
+2026-12-16 认可契约：入参先经 unwrap_link_input 解包再解析（cb2f7cc 迁入实现即如此）；
+有效 JSON 数组元数据按 width/height 裁剪小于尺寸的图层，JSON 对象、损坏 JSON 与缺失
+元数据不裁剪；损坏 JSON 仍由裸 except 静默忽略（旧行为冻结）。历史缺陷与认可契约见
+docs/重构方案.md §5。
 """
 
 import json
@@ -19,7 +21,7 @@ class IteratePSDLayers(io.ComfyNode):
             node_id="MediaToolkit_IteratePSDLayers",
             display_name="迭代PSD图层",
             category="MediaToolkit/PSD",
-            description="把加载PSD文件输出的图层图像按张拆成列表输出，供逐层处理。批次张量或多张列表输入均可；图层信息为可选的JSON元数据。注意：图层信息解析缺陷按旧行为冻结（裁剪分支实际不触发），后续版本按缺陷流程修复。待用户宿主验证迭代顺序。",
+            description="把加载PSD文件输出的图层图像按张拆成列表输出，供逐层处理。批次张量或多张列表输入均可；图层信息为可选的JSON元数据。有效 JSON 数组中的宽高小于图像尺寸时会裁剪图层图像；JSON 对象、损坏 JSON 或缺少元数据时不裁剪。待用户宿主验证迭代顺序。",
             is_input_list=True,
             inputs=[
                 io.Image.Input(
@@ -31,7 +33,7 @@ class IteratePSDLayers(io.ComfyNode):
                     "layer_info",
                     display_name="图层信息",
                     optional=True,
-                    tooltip="加载PSD文件的图层信息 JSON 输出；按旧行为冻结，解析失败视为缺失。",
+                    tooltip="加载PSD文件的图层信息 JSON 输出（JSON 数组形态）；有效数组中的宽高较小时会裁剪图像，JSON 对象、损坏或留空不裁剪。",
                 ),
             ],
             outputs=[
@@ -51,7 +53,8 @@ class IteratePSDLayers(io.ComfyNode):
         validate_parameters(cls, locals())
         images, batch_size, is_list = unwrap_image_dual_mode(image)
 
-        # 冻结缺陷：旧 2851/2853 直接 json.loads 未解包的图层信息（list 包装）→ 恒失败 → meta 为空。
+        # 2026-12-16 认可契约：解包后解析；有效 JSON 数组元数据按 width/height 裁剪，
+        # JSON 对象/损坏/缺失不裁剪。裸 except 静默忽略损坏 JSON（旧行为冻结，见重构方案 §5）。
         meta_data_list = []
         if layer_info:
             try:
