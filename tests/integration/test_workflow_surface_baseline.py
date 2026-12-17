@@ -75,17 +75,12 @@ def test_cache_hook_hidden_and_not_idempotent_sets_are_frozen():
     assert not_idempotent == NOT_IDEMPOTENT_NODE_IDS
 
     declared = {node_id: [str(h.value) for h in cls.define_schema().hidden] for node_id, cls in schemas.items()}
-    assert {key: value for key, value in declared.items() if value} == {
-        key: value for key, value in DECLARED_HIDDEN.items() if value
-    }
+    assert declared == {node_id: DECLARED_HIDDEN.get(node_id, []) for node_id in schemas}
 
     finalized = {
         node_id: [str(h.value) for h in cls.FINALIZE_SCHEMA().hidden] for node_id, cls in schemas.items()
     }
-    assert {key: value for key, value in finalized.items() if value} == {
-        key: value for key, value in FINALIZED_HIDDEN.items() if value
-    }
-    assert all(value == [] for value in finalized.values() if value == [])
+    assert finalized == {node_id: FINALIZED_HIDDEN.get(node_id, []) for node_id in schemas}
 
 
 def test_schema_manifest_matches_declared_hidden_and_not_idempotent():

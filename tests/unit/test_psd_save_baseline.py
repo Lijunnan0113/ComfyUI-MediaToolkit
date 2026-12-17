@@ -142,9 +142,17 @@ def test_merge_layer_sources_baseline():
         for layer in merged_batch
     ] == [("c", 0, 0, 0, 0), ("d", 0, 0, 10000, 1)]
 
-    # 单层扁平列表不被再次解包
+    # 单层扁平列表不被再次解包，且不原地改写输入
     solo = [_layer("solo")]
+    solo_snapshot = [
+        (layer["name"], layer["x"], layer["y"], layer.get("layer_order"), layer["__haigc_layer_uid"])
+        for layer in solo
+    ]
     assert merge_layer_sources(solo) == solo
+    assert [
+        (layer["name"], layer["x"], layer["y"], layer.get("layer_order"), layer["__haigc_layer_uid"])
+        for layer in solo
+    ] == solo_snapshot
 
     # 有批次哨兵时扁平列表项被丢弃（冻结风险）
     flat = [_layer("flat", x=5, y=7)]
@@ -721,7 +729,6 @@ def test_multi_source_merge_end_to_end_drops_plain_items(tmp_path, monkeypatch):
 
     assert [item["name"] for item in records["nested"]] == ["b0", "b1"]
     assert [item.get("layer_order") for item in records["nested"]] == [10005, 10000]
-    assert all(item.get("layer_order") != 0 for item in records["nested"])
     assert [dict(item) for item in output.ui.results] == [
         {"filename": "mix_1_00001_.psd", "subfolder": "", "type": "output"},
         {"filename": "mix_2_00001_.psd", "subfolder": "", "type": "output"},

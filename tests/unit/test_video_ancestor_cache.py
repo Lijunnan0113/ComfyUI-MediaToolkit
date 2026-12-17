@@ -210,7 +210,7 @@ async def _immediate_signature(namespace, node_class, node_id):
 
 def test_v3_hidden_and_not_idempotent_cache_signature_behavior():
     """固定 SDK 行为：V3 INPUT_TYPES() hidden 值为元组，include_unique_id_in_input 返回 False；
-    node_id 并入签名来自 not_idempotent=True；PROMPT 不是签名输入。保留现有声明。"""
+    node_id 并入签名来自 not_idempotent=True；签名输入仅包含图的显式 inputs。"""
     from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
     from mediatoolkit.nodes.video.h3_regeneration import (
         FetchH3Regeneration,
@@ -234,9 +234,11 @@ def test_v3_hidden_and_not_idempotent_cache_signature_behavior():
         assert all(namespace["include_unique_id_in_input"](cls.__name__) is False for cls in real)
         for node_class in real:
             signature = asyncio.run(_immediate_signature(namespace, node_class, "node-7"))
-            assert ("node-7" in signature) is (node_class is not GenerateImageByAPI), node_class.__name__
-            assert "PROMPT" not in str(signature), node_class.__name__
-            assert "same" in str(signature), node_class.__name__
+            expected = [node_class.__name__, False]
+            if node_class is not GenerateImageByAPI:
+                expected.append("node-7")
+            expected.append(("prompt", "same"))
+            assert signature == expected, node_class.__name__
     finally:
         namespace["nodes"].NODE_CLASS_MAPPINGS = {}
 

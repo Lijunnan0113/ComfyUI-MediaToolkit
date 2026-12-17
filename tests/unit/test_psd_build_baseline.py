@@ -383,6 +383,16 @@ def test_core_build_layers_matches_node_output():
         match_previous_size=True,
     )
     assert len(core_layers) == len(node_layers) == 2
+    expected_summary = [("甲", 0, 0, 3, 4, None, 0), ("乙", 0, 4, 3, 1, None, 1)]
+    assert _summary(node_layers) == expected_summary
+    assert _summary(core_layers) == expected_summary
+    assert torch.equal(core_layers[0]["image"], first_image[0])
+    assert torch.equal(core_layers[0]["mask"], masks[0][0])
+    expected_image = torch.tensor([17 / 54, 27 / 54, 37 / 54], dtype=torch.float32)
+    expected_mask = torch.tensor([37 / 54, 27 / 54, 17 / 54], dtype=torch.float32)
+    for channel in range(3):
+        assert torch.allclose(core_layers[1]["image"][0, :, channel], expected_image, rtol=0, atol=1e-6)
+    assert torch.allclose(core_layers[1]["mask"][0], expected_mask, rtol=0, atol=1e-6)
     for node_layer, core_layer in zip(node_layers, core_layers):
         assert set(core_layer) == set(node_layer)
         for key in ("name", "opacity", "blend_mode", "x", "y", "width", "height", "batch_index", "layer_order"):
