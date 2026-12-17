@@ -1,11 +1,11 @@
 """提示词批量队列节点（旧 PromptBatchQueue，advanced_features.py:10-105）。
 
-已登记缺陷冻结：缓存哈希仅覆盖 提示词文本/种子/最少字符数（其余 6 参数不参与）；
-random.seed 污染全局 RNG；空结果哨兵「无有效提示词」。见 docs/已知问题.md。
-IS_CHANGED → V3 fingerprint_inputs（同哈希语义）。
+稳定指纹覆盖全部十个输入并按字段顺序与类型区分；洗牌使用局部 random.Random(seed)，
+不改变进程级随机状态；空结果保留哨兵「无有效提示词」。IS_CHANGED → V3 fingerprint_inputs。
 """
 
 import hashlib
+import json
 import random
 
 from comfy_api.latest import io
@@ -15,6 +15,18 @@ from ...core.validation import validate_parameters
 SPLIT_MODES = ["按行分割", "按段落分割", "按分隔符分割"]
 
 
+def _fingerprint_value(value):
+    if value is None:
+        return ["none", None]
+    if isinstance(value, bool):
+        return ["bool", value]
+    if isinstance(value, int):
+        return ["int", value]
+    if isinstance(value, str):
+        return ["str", value]
+    return [type(value).__name__, repr(value)]
+
+
 class PromptBatchQueue(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -22,7 +34,7 @@ class PromptBatchQueue(io.ComfyNode):
             node_id="MediaToolkit_PromptBatchQueue",
             display_name="提示词批量队列",
             category="MediaToolkit/流程",
-            description="把多段提示词分割为列表，工作流按列表数量自动运行多次。分割方式支持按行/按段落（双换行）/自定义分隔符；可选跳过空白、去除首尾空格、最少字符数过滤、随机顺序（种子控制）与前后缀拼接。提示词输出为列表驱动逐项运行；总数量与队列信息说明本次运行。注意：缓存指纹仅覆盖文本/种子/最少字符数（旧行为冻结）；空结果输出哨兵文本「无有效提示词」。待用户宿主验证队列运行。",
+            description="把多段提示词分割为列表，工作流按列表数量自动运行多次。分割方式支持按行/按段落（双换行）/自定义分隔符；可选跳过空白、去除首尾空格、最少字符数过滤、随机顺序（种子控制）与前后缀拼接。提示词输出为列表驱动逐项运行；总数量与队列信息说明本次运行。缓存指纹按固定字段顺序与类型覆盖全部十个输入；随机顺序使用局部种子，不改变进程级随机状态；空结果输出哨兵文本「无有效提示词」。待用户宿主验证队列运行。",
             inputs=[
                 io.String.Input(
                     "prompt_text",
@@ -116,11 +128,25 @@ class PromptBatchQueue(io.ComfyNode):
 
     @classmethod
     def fingerprint_inputs(cls, prompt_text, split_mode, custom_separator="---", skip_blank=True, strip_whitespace=True, shuffle=False, seed=0, prefix="", suffix="", min_chars=0):
-        # 冻结缺陷：哈希仅含 提示词文本_种子_最少字符数（旧 IS_CHANGED，advanced_features.py:39-45）。
-        content = str(prompt_text or "")
-        min_len = min_chars or 0
-        combined = f"{content}_{seed or 0}_{min_len}"
-        return hashlib.md5(combined.encode()).hexdigest()
+        """按固定字段顺序和值类型计算稳定指纹；未求值链接的 None 作为独立类型值处理。"""
+        fields = (
+            ("prompt_text", prompt_text),
+            ("split_mode", split_mode),
+            ("custom_separator", custom_separator),
+            ("skip_blank", skip_blank),
+            ("strip_whitespace", strip_whitespace),
+            ("shuffle", shuffle),
+            ("seed", seed),
+            ("prefix", prefix),
+            ("suffix", suffix),
+            ("min_chars", min_chars),
+        )
+        payload = json.dumps(
+            [[name, *_fingerprint_value(value)] for name, value in fields],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @classmethod
     def execute(cls, prompt_text, split_mode, custom_separator="---", skip_blank=True, strip_whitespace=True, shuffle=False, seed=0, prefix="", suffix="", min_chars=0):
@@ -147,9 +173,7 @@ class PromptBatchQueue(io.ComfyNode):
             prompts = [f"{prefix}{p}{suffix}" for p in prompts]
 
         if shuffle:
-            # 冻结缺陷：random.seed 污染进程级全局随机状态（旧 advanced_features.py:84-85）。
-            random.seed(seed)
-            random.shuffle(prompts)
+            random.Random(seed).shuffle(prompts)
 
         count = len(prompts)
 

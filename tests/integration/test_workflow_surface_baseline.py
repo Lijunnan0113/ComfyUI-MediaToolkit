@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -98,18 +97,28 @@ def test_schema_manifest_matches_declared_hidden_and_not_idempotent():
         assert row["is_output_node"] == schema.is_output_node, node_id
 
 
-def test_prompt_batch_queue_fingerprint_locks_three_parameters():
-    # 固定摘要：仅由 文本_种子_最少字符数 组成（旧 IS_CHANGED 冻结规则）
-    expected = hashlib.md5(b"hello_7_3").hexdigest()
-    digest = PromptBatchQueue.fingerprint_inputs(
+def test_prompt_batch_queue_fingerprint_covers_all_parameters():
+    # NB-02 更新：稳定指纹覆盖全部十个输入，不再仅哈希文本/种子/最少字符数。
+    base = PromptBatchQueue.fingerprint_inputs(
         "hello", "按行分割", "---", True, True, False, 7, "pre", "suf", 3
     )
-    assert digest == expected
-    changed = {
-        PromptBatchQueue.fingerprint_inputs(text, "按行分割", "---", True, True, False, seed, "", "", min_chars)
-        for text, seed, min_chars in (("hello", 8, 3), ("hello", 7, 4), ("hello!", 7, 3))
-    }
-    assert digest not in changed and len(changed) == 3
+    assert base == PromptBatchQueue.fingerprint_inputs(
+        "hello", "按行分割", "---", True, True, False, 7, "pre", "suf", 3
+    )
+    changes = [
+        ("hello!", "按行分割", "---", True, True, False, 7, "pre", "suf", 3),
+        ("hello", "按段落分割", "---", True, True, False, 7, "pre", "suf", 3),
+        ("hello", "按行分割", "==", True, True, False, 7, "pre", "suf", 3),
+        ("hello", "按行分割", "---", False, True, False, 7, "pre", "suf", 3),
+        ("hello", "按行分割", "---", True, False, False, 7, "pre", "suf", 3),
+        ("hello", "按行分割", "---", True, True, True, 7, "pre", "suf", 3),
+        ("hello", "按行分割", "---", True, True, False, 8, "pre", "suf", 3),
+        ("hello", "按行分割", "---", True, True, False, 7, "pre2", "suf", 3),
+        ("hello", "按行分割", "---", True, True, False, 7, "pre", "suf2", 3),
+        ("hello", "按行分割", "---", True, True, False, 7, "pre", "suf", 4),
+    ]
+    digests = {PromptBatchQueue.fingerprint_inputs(*args) for args in changes}
+    assert base not in digests and len(digests) == 10
 
 
 def test_load_rgba_fingerprint_tracks_file_identity(tmp_path, monkeypatch):

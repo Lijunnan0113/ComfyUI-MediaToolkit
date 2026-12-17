@@ -226,7 +226,7 @@ def test_connect_psd_images_chain_accumulates():
     assert sequence2.names == ["首层", "次层"]
 
 
-def test_prompt_batch_queue_split_filter_and_frozen_hash():
+def test_prompt_batch_queue_split_filter_and_input_fingerprint():
     from mediatoolkit.nodes.workflow.prompt_batch_queue import PromptBatchQueue
 
     output = PromptBatchQueue.execute("a\n\nb\nc", "按段落分割", "---", True, True, False, 0, "", "", 0)
@@ -234,9 +234,12 @@ def test_prompt_batch_queue_split_filter_and_frozen_hash():
     # 按段落（双换行）分割：a | b\nc；跳过空白与去空格不影响；两项保留
     assert prompts == ["a", "b\nc"] and total == 2
 
-    frozen = PromptBatchQueue.fingerprint_inputs("x", "按行分割", "---", True, True, False, 5, "p", "s", 3)
-    # 冻结缺陷：哈希只含文本_种子_最少字符数
-    assert frozen == PromptBatchQueue.fingerprint_inputs("x", "按分隔符分割", "??", False, False, True, 5, "other", "other", 3)
+    fingerprint = PromptBatchQueue.fingerprint_inputs("x", "按行分割", "---", True, True, False, 5, "p", "s", 3)
+    # 稳定指纹覆盖全部十个输入：原先忽略的分割/过滤/顺序/种子/前后缀/最少字符数变化均会改变结果
+    assert fingerprint == PromptBatchQueue.fingerprint_inputs("x", "按行分割", "---", True, True, False, 5, "p", "s", 3)
+    assert fingerprint != PromptBatchQueue.fingerprint_inputs(
+        "x", "按分隔符分割", "??", False, False, True, 5, "other", "other", 3
+    )
 
 
 def test_prompt_batch_queue_empty_sentinel():

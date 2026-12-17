@@ -269,7 +269,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_PromptBatchQueue.md",
-    "sha256": "2cf420790362d5db19f3cf7feda423077da0ae5cf873558b042662bc37175763"
+    "sha256": "0cee8935d3d52f5b3e25860794a1cd054f74ad2dbeb7fe2a8dbfb7b6be8313b5"
   },
   {
     "path": "docs/nodes/MediaToolkit_RGBToHex.md",
@@ -365,15 +365,15 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "10164903adbe722171ec7e039a3ecf7e21aa1b99dc3d863dcc597acef71d6bc4"
+    "sha256": "6368a66edeab1155259b6d8f7a3aec79dbadca5205dd1cc0667b13bbfe9f525d"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "14af0c4d3e558c9363ebec0a41bce503df961e3e4b38715ba892e9de25636787"
+    "sha256": "3ef6af8620ad23f4ef935273173e1e52ebffa02bd0c9c0b2eed4a77ba6bdf2f2"
   },
   {
     "path": "docs/架构与开发规范.md",
-    "sha256": "dc5a14e9bd7b4c274a684fa52504457f9f09c55afa78be86dc2df5118bd0e353"
+    "sha256": "72e0bae488ab6bdb37083fb5fee83290f5714186b0e7d9a895a74b81dbcc1c53"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "453107d05f3bc7c61e1062413452976a0d3f6a4c4a4badd0da19fd86095a5349"
+    "sha256": "f6f82cfaa5e4b07e961b07e2d1a4a61d637c83fd525d65bd6a9feba29c1ba956"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -649,7 +649,7 @@
   },
   {
     "path": "nodes/workflow/prompt_batch_queue.py",
-    "sha256": "da442a6902ea20eaa260de5029cac862d888d6ed1028c0215a5c98c7383ad00d"
+    "sha256": "e6c941c6f172f3850aed6308073d650f195fd2d0f96f059e9e5695cb4c59c4a7"
   },
   {
     "path": "nodes/workflow/text_switch.py",
@@ -1165,7 +1165,7 @@
   },
   {
     "path": "openspec/changes/fix-prompt-queue-fingerprint-and-rng/tasks.md",
-    "sha256": "2d5144a0487516aac566d65b6bad1a2daef33c60c9c30d803a7940cc97b6bf02"
+    "sha256": "f83d751eae67e30904301d774951647923c4ecdf7d976d366ddb98f782d331dc"
   },
   {
     "path": "openspec/changes/fix-psd-effect-blocks/proposal.md",
@@ -1233,7 +1233,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "3a7d496f044ed6b4d16ebb1d75df53066a98c8cba374716818d7f1ada55c5f6b"
+    "sha256": "cd1d2474c2b983ea614b65a35f07bc34b8e2fd1fc77c66d77e69e50dc694c5bc"
   },
   {
     "path": "tools/convert_workflow.py",
