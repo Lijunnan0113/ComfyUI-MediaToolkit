@@ -34,13 +34,13 @@
 
 ## 3. 从构建图层开始
 
-[BuildPSDLayers.execute](../../../nodes/psd/build_psd_layers.py) 在多条分支中同时选择来源、缩放图像与掩码、计算偏移、插入间隔层并生成分组字段。建议分成以下职责。
+[BuildPSDLayers.execute](../../../nodes/psd/build_psd_layers.py) 在多条分支中同时选择来源、缩放图像与掩码、计算偏移、插入间隔层并生成分组字段。Phase 3（提交 b6f3387）已按以下职责实施：
 
-| 工作 | 建议归属 | 输入与返回 |
+| 工作 | 归属（已实施） | 输入与返回 |
 |---|---|---|
-| 识别宿主输入 | 原节点 | 校验控件，区分普通列表、张量批次和带名称序列，保留来源边界、顺序与名称；控件强转与中文别名归一（`build_psd_layers.py:151-182`）留节点 |
-| 构建图层 | `core/psd_build.py` | 根据来源、掩码和设置选择原有分支，返回扁平列表或批次哨兵 |
-| 几何与缩放 | `core/psd_build.py` 内部函数（暂不建独立 `psd_layout.py`） | 依据当前图层、前层几何和布局参数，返回图像、对应掩码、尺寸和位置；出现第二语义相同消费方后再评估提取 |
+| 识别宿主输入 | 原节点（`build_psd_layers.py`） | 校验控件，解包单帧列表，提取带名称序列的 `names`，保留来源边界、顺序与名称；控件强转与中文别名归一留节点 |
+| 构建图层 | `core/psd_build.py`：`build_layers` 分派至普通列表 each/all、each、多来源分组、单来源多批、通用路径构建函数 | 根据来源、掩码和设置选择原有分支，返回扁平列表或批次哨兵 |
+| 几何与缩放 | `core/psd_build.py` 内部函数：`layout_position`、`spacer_geometry`、`_append_spacer`、`resize_pair`、`resize_to_previous`、`_make_layer`、`_select_source_frame`（未建独立 `psd_layout.py`） | 依据当前图层、前层几何和布局参数，返回图像、对应掩码、尺寸和位置；出现第二语义相同消费方后再评估提取 |
 | 封装结果 | 原节点 | 将图层数据作为原槽位的单个 `PSD_LAYERS` 值返回 |
 
 复用 [psd_layers.py](../../../core/psd_layers.py) 的协议键、UID、间隔层和掩码工具。保留 [ConnectPSDImages](../../../nodes/psd/psd_image_sequence.py) 输出的名称及其分支含义，核心代码不导入该节点模块。先提取各条分支，再合并对照结果相同的计算。提前拍平输入会丢失分组和缩放依据。
@@ -48,8 +48,8 @@
 实施必须保留的分支事实（2026-12-16 复核）：
 
 - 控件强转与 `MODE_ALL_ALIASES`/`MODE_EACH_ALIASES` 别名归一代码属于宿主适配，留在节点，不移入 core；非声明别名当前被 Schema COMBO 校验拒绝（`validate_parameters` 先于归一执行）。
-- 单来源多批次分支 `:498-508` 先把 x/y 全部归零再求 `batch_min_x/y` 平移，为恒 no-op 死段（可删除）；`:509-510` 的 `batch_w`/`batch_h` 统计是活代码，必须保留。
-- 间隔层：`spacing > 0` 且布局非「叠加」时插入；名称 `Spacing {len(layers)}`（随已有图层/间隔层累加而跳号）、无 `batch_index`/`layer_order`。向左/向上的批次路径表达式（`current_x + batch_w` / `current_y + batch_h`）与通用路径（`prev_x - spacing` / `prev_y - spacing`）**代数等价**：`current_x = base_x - batch_w - spacing` ⇒ `current_x + batch_w = base_x - spacing`，且批路径 `base_x` 等于前一层 x。实测 `match_previous_size` 关闭时四条方向两条路径的 spacer 与图层坐标一致；开启时是否缩放按模式与来源分支不同（见下一条来源差异与 NB-03），并非 spacer 表达式差异。图像与掩码缩放使用 `F.interpolate(..., mode="bilinear", align_corners=False)`（尺寸 `(target_h, target_w)`），保留现有插值与 `align_corners` 语义。不得以「写法不同」拆成两种行为。
+- 单来源多批次分支旧 `:498-508` 先把 x/y 全部归零再求 `batch_min_x/y` 平移，为恒 no-op 死段，Phase 3 已删除（图层由 `_make_layer` 以 x=y=0 构造，`batch_min` 恒为 0，平移为空操作）；`:509-510` 的 `batch_w`/`batch_h` 统计与后续 `current_x/y` 偏移保留在 `_build_grouped_single_source_layers`。
+- 间隔层：`spacing > 0` 且布局非「叠加」时插入；名称 `Spacing {len(layers)}`（随已有图层/间隔层累加而跳号）、无 `batch_index`/`layer_order`。向左/向上的批次路径表达式（`current_x + batch_w` / `current_y + batch_h`）与通用路径（`prev_x - spacing` / `prev_y - spacing`）**代数等价**：`current_x = base_x - batch_w - spacing` ⇒ `current_x + batch_w = base_x - spacing`，且批路径 `base_x` 等于前一层 x。实测 `match_previous_size` 关闭时四条方向两条路径的 spacer 与图层坐标一致；开启时是否缩放按模式与来源分支不同（见下一条来源差异与 NB-03），并非 spacer 表达式差异。图像与掩码缩放使用 `F.interpolate(..., mode="bilinear", align_corners=False)`（尺寸 `(target_h, target_w)`），保留现有插值与 `align_corners` 语义。不得以「写法不同」拆成两种行为。上述等价几何已统一在 `spacer_geometry`/`_append_spacer`，不再保留两套表达式。
 - 多来源多批次分支（`len(sources) > 1` 且批次合并）在「所有单元合成」不插入间隔层；同一输入在「批次展开为图层」走通用路径，按 `spacing` 插入间隔层；其余带间隔的路径按 `spacing` 规则插入。
 - `batch_index`/`layer_order` 语义：多来源（`batch_index=s_idx, layer_order=b`）与单来源多批次（`batch_index=b, layer_order=s_idx`）互换为冻结缺陷；「批次展开为图层」通用路径 `layer_order=i`、无 `batch_index`；「单个单元合成」返回批次哨兵字典。自动命名（`图层1`、`图层{s_idx+1}`、`{name} {b+1}` 等）以当前实现为准。
 - 来源与模式差异（实测）：普通列表在「所有单元合成」走专用批次路径不缩放（即使 `match_previous_size` 开启）；普通列表在「批次展开为图层」走通用路径并按 `match_previous_size` 缩放。带名称序列在「所有单元合成」按 `match_previous_size` 缩放；带名称序列在「单个单元合成」走 each 分支保持原尺寸。普通列表与带名称序列的分支结果差异保留（NB-03 场景）。
