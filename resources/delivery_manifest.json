@@ -117,7 +117,7 @@
   },
   {
     "path": "docs/PSD与提示词队列缺陷修复设计.md",
-    "sha256": "f263968ec95f7337caebaa26ec683515b5a372b09aa48b2c6f509b2a1a602e69"
+    "sha256": "b2d6ba6208f54f62a7d5472ee4696c7d26ff6fcd34e49eb2c6a56930ad26d195"
   },
   {
     "path": "docs/nodes/MediaToolkit_AlignImagesByFeatures.md",
@@ -1157,15 +1157,15 @@
   },
   {
     "path": "openspec/changes/fix-load-psd-cache/proposal.md",
-    "sha256": "867f71f79cf2e1589e0dbda61285717b58c20df97738d0ec5df049d44c840f5d"
+    "sha256": "b704f32fa5a95497267cbd0da2c3c981400d44fabe4613052b762d669584e8ad"
   },
   {
     "path": "openspec/changes/fix-load-psd-cache/specs/node-package/spec.md",
-    "sha256": "0fc9824fe706bf8c794830a4a7d43ba73b4c308779637983a87a3e71e70df4c3"
+    "sha256": "c47628700c0fbbc8576340d6acca7c2ac385a4f5eab5eb93c1883600f6a42afa"
   },
   {
     "path": "openspec/changes/fix-load-psd-cache/tasks.md",
-    "sha256": "66fe746dc014d296a87e6989beffd14c5794e6d8c46d2b6db4b9ace336175272"
+    "sha256": "85f526fa981cb99689a5b53c8f04e602973000e3afbf2f78f04e245dc8be216b"
   },
   {
     "path": "openspec/changes/fix-psd-effect-blocks/proposal.md",
