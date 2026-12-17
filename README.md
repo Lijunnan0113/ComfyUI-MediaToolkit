@@ -27,7 +27,7 @@
 | 给照片校正白平衡 | 将灰阶卡送入[计算白平衡矩阵](docs/nodes/MediaToolkit_ComputeWhiteBalance.md)。把矩阵接到[应用白平衡校正](docs/nodes/MediaToolkit_ApplyWhiteBalance.md)，待校正照片接后者的图像输入。 |
 | 把透明 Logo 放到背景上 | 用[加载透明通道图像](docs/nodes/MediaToolkit_LoadRGBAImage.md)读取 Logo，把图像接到[透明度图像合成](docs/nodes/MediaToolkit_BlendImageWithAlpha.md)的 Logo 输入，另接背景图。 |
 | 扩展掩码并生成透明图 | 将[定向扩展掩码](docs/nodes/MediaToolkit_ExpandMaskDirections.md)的结果和原图接到[由掩码生成透明图像](docs/nodes/MediaToolkit_CreateRGBAFromMask.md)。这里的掩码表示不透明度，使用官方 `LoadImage` 的透明通道掩码时先取反再扩展。 |
-| 保存可编辑的图层 | 将[构建PSD图层数据](docs/nodes/MediaToolkit_BuildPSDLayers.md)的图层输出接到[保存PSD文件](docs/nodes/MediaToolkit_SavePSD.md)。指定自定义输出目录时，直接到该目录取文件，不生成 PNG 预览。图像列表每项保留为图像图层；扁平图层与批次哨兵混合时作为公共层广播到每个输出批次，各文件独立去重。 |
+| 保存可编辑的图层 | 将[构建PSD图层数据](docs/nodes/MediaToolkit_BuildPSDLayers.md)的图层输出接到[保存PSD文件](docs/nodes/MediaToolkit_SavePSD.md)。指定自定义输出目录时，直接到该目录取文件，不生成 PNG 预览。 |
 | 从多路输入中选图 | 用[按布尔值选择图像](docs/nodes/MediaToolkit_SelectImageByBoolean.md)或[按优先级选择图像](docs/nodes/MediaToolkit_SelectImageByPriority.md)决定传给下游的图像。 |
 | 抠出主体 | 使用 [BiRefNet 主体抠图](docs/nodes/MediaToolkit_RemoveBackgroundBiRefNet.md)前，先核对[模型资源](docs/BiRefNet模型安装.md)。 |
 | 通过 API 生成候选图 | [API 图像生成](docs/nodes/MediaToolkit_GenerateImageByAPI.md)按请求顺序列出成功的图像。多张候选图直接接「保存PSD文件」的图像输入时会按来源展开为多个图层，请核对生成张数与层数；需要单张时先选图。 |
@@ -43,13 +43,15 @@
 |---|---|
 | PSD 读写 | `psd` 组包括 `psd-tools`、`pytoshop` 和 `six`。缺少读写库时仍可搜索节点，执行对应读写操作时会报错。 |
 | 视频处理 | `video` 组提供 PyAV，用于视频解码和下载校验。 |
-| 色卡校正 | `color` 组提供 `colour-science`。安装与否会影响求解路径，详见[验证报告](docs/验证报告.md)。 |
+| 色卡校正 | `color` 组提供 `colour-science`。求解路径见[计算色卡校正矩阵](docs/nodes/MediaToolkit_ComputeColorCorrection.md)。 |
 | BiRefNet | `model` 组只提供 `safetensors`。配套架构和配置尚未随包提供，单独放入权重无法推理。 |
 
 ### 远程请求与密钥
 
+- **排队前**先检查上游。[加载 PSD 文件](docs/已知问题.md#psd-文件与图层)可能触发下游重复执行。[提示词批量队列](docs/已知问题.md#流程与图像)在总数为 0 时仍会输出一条文本。
+
 - **API 图像生成**会将提示词和参考图发给配置的服务。失败或断线时也可能已计费，重试前先查看状态输出。即使画布上显示的是遮罩，执行时仍会将直填密钥以明文记入节点包目录的 `api_key_store.json`。请勿分享该文件，分享前检查工作流和图片元数据中是否含有密钥。
-- **H3 视频**的三个提交节点即使没有连接下游也能执行。重启或上游缓存失效后，重新提交可能创建新任务并再次计费。请保留 `task_id`，续查时只运行查询节点。[视频选择与确认](docs/nodes/MediaToolkit_SelectVideoWithConfirmation.md)依赖稳定的工作流身份，无法保证提交只发生一次。详见[视频验证说明](docs/视频验证说明.md)。
+- **H3 视频**的三个提交节点即使没有连接下游也能执行。重启或上游缓存失效后，重新提交可能创建新任务并再次计费。H3 密钥可能写入工作流和图片元数据，分享前请清除。请保留 `task_id`，续查时只运行查询节点。[视频选择与确认](docs/nodes/MediaToolkit_SelectVideoWithConfirmation.md)依赖稳定的工作流身份，无法保证提交只发生一次。详见[视频验证说明](docs/视频验证说明.md)。
 
 ## 迁移旧 CHW 工作流
 
@@ -63,5 +65,5 @@ python tools/convert_workflow.py 旧工作流.json 新工作流.json
 
 ## 验证与维护
 
-- 可在节点包目录运行 `python tools/verify_delivery.py` 核对交付文件。实际加载、画布交互、模型和在线服务按[手动验收清单](docs/手动验收清单.md)在自己的环境中验证。
+- 已做的离线检查和跳过项见[验证报告](docs/验证报告.md)。可在节点包目录运行 `python tools/verify_delivery.py` 核对交付文件。实际加载、画布交互、模型和在线服务按[手动验收清单](docs/手动验收清单.md)在自己的环境中验证。
 - 开发与离线测试见 [AGENTS.md](AGENTS.md)。项目范围、例外和验收分工见[架构与开发规范](docs/架构与开发规范.md)。

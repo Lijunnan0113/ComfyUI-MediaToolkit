@@ -82,8 +82,8 @@ Gemini 2.1 固定比例为 1:1、2:3、3:2、3:4、4:3、4:5、5:4、9:16、16:9
 
 1. 按端口数字顺序收集，跳过未连接的端口，按批内顺序展开每张图。保留重复引用。提示词中的图号从 1 连续编号。已连接端口为空或任一图损坏时在提交前指出具体位置，防止图号错位。
 2. 各图独立编码，保留各自宽高比。不同尺寸可以直接连接，不拼图、不裁切、不拉伸、不强制合批。必要的上传压缩只做单图等比缩小。画面比例和分辨率仅约束成图。§3.3 的尺寸对齐仅用于输出。
-3. 区分 IMAGE 张量批次和 ComfyUI 的列表输入。后者可能触发[宿主逐项执行](../../../.agents/sdk-reference/execution.py#L320)，导致多次付费。实现时须在请求前整体接收并校验列表，图像列表按端口内原顺序归入同一组。提示词、模型等标量只允许一个值，多值时本地报错。不得按图片数量重复调用生成节点。
-4. 复用原逻辑时须先逐图展开再编码。[原编码函数](../../../../ComfyUI-relayapi/nodes_image_generator.py#L183)直接取 `tensor2pil(...)[0]`。离线以红、绿两张图组成一个批次复现，Base64 和字节两条路径都只留下红图。新节点需在每个请求中保留红、绿两张。
+3. 区分 IMAGE 张量批次和 ComfyUI 的列表输入。后者可能触发[宿主逐项执行](../../../../.agents/sdk-reference/execution.py#L320)，导致多次付费。实现时须在请求前整体接收并校验列表，图像列表按端口内原顺序归入同一组。提示词、模型等标量只允许一个值，多值时本地报错。不得按图片数量重复调用生成节点。
+4. 复用原逻辑时须先逐图展开再编码。[原编码函数](../../../../../ComfyUI-relayapi/nodes_image_generator.py#L183)直接取 `tensor2pil(...)[0]`。离线以红、绿两张图组成一个批次复现，Base64 和字节两条路径都只留下红图。新节点需在每个请求中保留红、绿两张。
 
 #### 只使用 ComfyUI「运行」与重复计费
 
@@ -115,22 +115,22 @@ Gemini 2.1 固定比例为 1:1、2:3、3:2、3:4、4:3、4:5、5:4、9:16、16:9
 
 本设计保留官方的参考图交互和前两项输出语义，改用可编辑连接参数，增加张数。第三口给执行状态，方便核对多次付费调用。首版不接官方专用文件类型，不输出思考图。官方 2.1 执行分支清空 temperature 和 top_p，故不展示这两个控件。张数与批次交互另参考 [ru4ls/ComfyUI_Nano_Banana](https://github.com/ru4ls/ComfyUI_Nano_Banana)。
 
-从 [RelayImageGenerator](../../../../ComfyUI-relayapi/nodes_image_generator.py) 手动换节点时，移除 `info` 连线，将地址、密钥和模型分别填入本节点，按原顺序重接参考图。原槽 2 的 `image_url` 下游不能直接改接状态。GPT 专用参数仅在相应请求格式下出现。不迁移其他 Relay 节点或旧 ID。
+从 [RelayImageGenerator](../../../../../ComfyUI-relayapi/nodes_image_generator.py) 手动换节点时，移除 `info` 连线，将地址、密钥和模型分别填入本节点，按原顺序重接参考图。原槽 2 的 `image_url` 下游不能直接改接状态。GPT 专用参数仅在相应请求格式下出现。不迁移其他 Relay 节点或旧 ID。
 
 ### 2.5 原仓库可复用的图像协议
 
-依据本机 ComfyUI-relayapi 的 `aa5173f` 版本，核对了 [接口清单](../../../../ComfyUI-relayapi/config.py#L87)、[路径表](../../../../ComfyUI-relayapi/config.py#L127) 和 [实际分发](../../../../ComfyUI-relayapi/nodes_image_generator.py#L829)。以下为设计复用范围，均未联机验证。Gemini 原生是默认协议和优先验证路径。
+依据本机 ComfyUI-relayapi 的 `aa5173f` 版本，核对了 [接口清单](../../../../../ComfyUI-relayapi/config.py#L87)、[路径表](../../../../../ComfyUI-relayapi/config.py#L127) 和 [实际分发](../../../../../ComfyUI-relayapi/nodes_image_generator.py#L829)。以下为设计复用范围，均未联机验证。Gemini 原生是默认协议和优先验证路径。
 
 | 接口格式 | 文生图与参考图处理 | 可复用部分与边界 |
 |---|---|---|
-| [Gemini 原生](../../../../ComfyUI-relayapi/nodes_image_generator.py#L198) | 同走 `/v1beta/models/{model}:generateContent`，编辑时在 parts 中加入图片 | 复用图文组装、比例与分辨率映射。原解析遇到第一张图就返回，API易 2.1 应按 §3.2 取终稿 |
-| [OpenAI Images 兼容](../../../../ComfyUI-relayapi/nodes_image_generator.py#L396) | 无图走 `/v1/images/generations`，有图走 `/v1/images/edits`，以 multipart 上传 | 复用端点选择、尺寸换算、Base64 或 URL 处理。原通用分支用 `image`，GPT Image 2 分支用 `image[]`，尺寸和质量字段也有区别。仅在本协议下提供「请求格式」选择（通用 / GPT Image 2），后者才展示质量和审核参数 |
-| [Chat Completions 兼容](../../../../ComfyUI-relayapi/nodes_image_generator.py#L483) | `/v1/chat/completions`，文本和参考图放入 messages | 复用 data URI 输入和图文回复提取。原实现把比例写入提示词，分辨率只用于选择超时。需要服务商明确支持在聊天响应中返回图片 |
-| [RunningHub OpenAPI v2](../../../../ComfyUI-relayapi/nodes_image_generator.py#L690) | `/openapi/v2/{model}/text-to-image` 或 `image-to-image`，参考图先上传 | 复用上传、提交、凭任务 ID 轮询和下载流程。以[官方上传说明](https://pre.runninghub.cn/runninghub-api-doc-cn/api-425749007)及实际函数的 `/openapi/v2/media/upload/binary` 为准，弃用原路径表的 `/openapi/v2/upload` |
+| [Gemini 原生](../../../../../ComfyUI-relayapi/nodes_image_generator.py#L198) | 同走 `/v1beta/models/{model}:generateContent`，编辑时在 parts 中加入图片 | 复用图文组装、比例与分辨率映射。原解析遇到第一张图就返回，API易 2.1 应按 §3.2 取终稿 |
+| [OpenAI Images 兼容](../../../../../ComfyUI-relayapi/nodes_image_generator.py#L396) | 无图走 `/v1/images/generations`，有图走 `/v1/images/edits`，以 multipart 上传 | 复用端点选择、尺寸换算、Base64 或 URL 处理。原通用分支用 `image`，GPT Image 2 分支用 `image[]`，尺寸和质量字段也有区别。仅在本协议下提供「请求格式」选择（通用 / GPT Image 2），后者才展示质量和审核参数 |
+| [Chat Completions 兼容](../../../../../ComfyUI-relayapi/nodes_image_generator.py#L483) | `/v1/chat/completions`，文本和参考图放入 messages | 复用 data URI 输入和图文回复提取。原实现把比例写入提示词，分辨率只用于选择超时。需要服务商明确支持在聊天响应中返回图片 |
+| [RunningHub OpenAPI v2](../../../../../ComfyUI-relayapi/nodes_image_generator.py#L690) | `/openapi/v2/{model}/text-to-image` 或 `image-to-image`，参考图先上传 | 复用上传、提交、凭任务 ID 轮询和下载流程。以[官方上传说明](https://pre.runninghub.cn/runninghub-api-doc-cn/api-425749007)及实际函数的 `/openapi/v2/media/upload/binary` 为准，弃用原路径表的 `/openapi/v2/upload` |
 
 **参数显示**　§2.2 与画布示意采用 Gemini 2.1 预设。其他协议不发送 Gemini 专用字段。Chat 路径将比例作为提示词要求并隐藏无效的分辨率选项。RunningHub 按模型提供比例、分辨率和画质，上传及查询不计为新的生成任务。无文本回复时槽 1 返回空串。
 
-**多图输出需单独处理。** 原 Images 和 Chat 分支固定 `n=1`，[结果提取](../../../../ComfyUI-relayapi/nodes_image_generator.py#L560) 也只返回一张。多张参考图属于输入能力。本设计每个生成请求取一张终稿，`image_count` 同时决定张数和并发数。
+**多图输出需单独处理。** 原 Images 和 Chat 分支固定 `n=1`，[结果提取](../../../../../ComfyUI-relayapi/nodes_image_generator.py#L560) 也只返回一张。多张参考图属于输入能力。本设计每个生成请求取一张终稿，`image_count` 同时决定张数和并发数。
 
 ## 3. 请求与结果契约
 

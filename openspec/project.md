@@ -14,16 +14,17 @@
 
 ## Project Conventions
 
-- [架构与开发规范](../docs/架构与开发规范.md)是项目范围、架构、兼容性例外与验收分工的唯一规则来源。`specs/` 维护可测试的行为需求，冲突以规范为准。
-- 节点参数帮助只维护于 Schema，`tools/export_node_help.py` 生成至 `docs/nodes/`；不手改生成文档。
-- 先查[已知问题](../docs/已知问题.md)。缺陷按规范 §13 独立复现，说明正确规则与影响，再修复并配回归测试。
-- 验证结论必须区分：离线执行 / mock / 用户宿主待验证。未执行项不得标为通过。
-- 变更流程（SDD）：先写变更规格（`openspec/changes/<change-id>/`），实现后按验收标准核对，再归档；行为需求变化同步更新 `openspec/specs/`。
-- 提交：Conventional Commits；按文件名暂存（工作区存在沙箱占位文件）；提交前重跑全量测试、Ruff 与交付校验。
+- [架构与开发规范](../docs/架构与开发规范.md)维护项目范围、架构、兼容性例外与验收分工，冲突以规范为准。变更前查[已知问题](../docs/已知问题.md)并按[规范 §13](../docs/架构与开发规范.md#13-规格驱动开发与缺陷修复)处理。
+- [维护入口](../AGENTS.md)列出规格提交顺序、文档分工、生成和验证命令。使用 Conventional Commits，按文件名暂存，避免纳入沙箱占位文件。
+- [正式规格](specs/)维护当前可测试的行为。[变更目录](changes/)保存活动提案、任务与增量，[归档](changes/archive/)保留当时决策及验收背景。
 
-## Domain Context
+## Capability Index
 
-- ComfyUI 工作流 JSON/API prompt 中的 `class_type` 即 Schema `node_id`；旧 ID 不做运行时别名（E-01），离线转换工具只写新副本。
-- V3 注册：`ComfyExtension.get_node_list` / `comfy_entrypoint`；禁止 V1 注册字典。
-- 画布配色由前端扩展设置节点类默认 `color`/`bgcolor`（E-08），不改实例颜色，不写入工作流 JSON。
-- 测试宿主目录每进程独立（`tempfile.mkdtemp`），避免跨进程残留污染生成的帮助与 schema 清单。
+| 变更涉及 | 对照规格 |
+|---|---|
+| 注册、Schema、生成帮助、依赖、缓存、PSD 和提示词队列 | [node-package](specs/node-package/spec.md) |
+| 图像协议、参考图、调度、凭据和诊断 | [api-image-generation](specs/api-image-generation/spec.md) |
+| 视频提交、确认、下载和暂缓风险 | [h3-video](specs/h3-video/spec.md) |
+| 分类配色和前端边界 | [canvas-branding](specs/canvas-branding/spec.md) |
+| 旧工作流转换与副本保护 | [workflow-conversion](specs/workflow-conversion/spec.md) |
+| 文件覆盖、校验和证据分级 | [delivery-verification](specs/delivery-verification/spec.md) |

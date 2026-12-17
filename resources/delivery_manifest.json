@@ -1,11 +1,11 @@
 [
   {
     "path": "AGENTS.md",
-    "sha256": "b760780c45531adad1320af5f4eb2dd21c512935f729448ef9803d96cb9bcdfb"
+    "sha256": "b9d60730fcb16368c2809ae8e0076304ad78f656b9a91e5a5e0f3088525ea3d5"
   },
   {
     "path": "README.md",
-    "sha256": "a9fb8e78ba9c9e8e0b6d5ccb21bf142adf7b9f9ec4802eff1968bf9885f54d43"
+    "sha256": "76bd1b4e34ad573fd4b4ff68035803d8133777188bf16345ca092aadbdf41295"
   },
   {
     "path": "__init__.py",
@@ -109,7 +109,7 @@
   },
   {
     "path": "docs/BiRefNet模型安装.md",
-    "sha256": "49c87120fa4698e101e5a13077d8ca40e0a282f6a07e7487bfb7629c432914f3"
+    "sha256": "38f7947973b2196a101fdeb0b273c070c20b881ec4cce3f2a8718edf2e2e3d6c"
   },
   {
     "path": "docs/H3视频节点重设计.md",
@@ -117,7 +117,7 @@
   },
   {
     "path": "docs/PSD与提示词队列缺陷修复设计.md",
-    "sha256": "b2d6ba6208f54f62a7d5472ee4696c7d26ff6fcd34e49eb2c6a56930ad26d195"
+    "sha256": "a6f6bf35f8097912715a272bf7b821da2e477d3a89aa85a01c74ee3a4bdfdd3a"
   },
   {
     "path": "docs/nodes/MediaToolkit_AlignImagesByFeatures.md",
@@ -365,15 +365,15 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "0625e45bb3880cf5ea7f95840faba8f8cbe5fb93958eb8b03a39cb260b26098a"
+    "sha256": "556d22c38217a856d6aa34bd84e08ac51a8a0f2f5c320e2712cd228287750ad9"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "f4e6a1884b7bc1de03566492ab4a12c4461191c23f5bf45b7d3e21e0a7ffa9d9"
+    "sha256": "e92cdf5b5c4f6c8f9753c77b87bb7e79a6add214efd1c597d05c6d89ceddaf61"
   },
   {
     "path": "docs/架构与开发规范.md",
-    "sha256": "13c9c9de8aacc1702926c258940e109633fa74e431eb706a3f7249310bafdc20"
+    "sha256": "ef4008c25ea564acde07591fe1485f374a30f3c7bf6c7bab5d41a0e520dd6309"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -381,11 +381,55 @@
   },
   {
     "path": "docs/视频验证说明.md",
-    "sha256": "a98249f0c95e523d43f5a4a793730dbb9ff63c55d5b1a978b939ff0d26284a75"
+    "sha256": "a870d16ed8bc341e151a6b1edd84ff14035e1e7727a936092ab807993fb8b27d"
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "9797c905c885d971f982b19bf3e921fa3d192ba8e9b8dc9f42cb6605e143cbb0"
+    "sha256": "bd39b121438c398a3fa2e19a05b474688b5662fbebf5d4bf967c52dcb8d92b5a"
+  },
+  {
+    "path": "docs/验证记录/API图像生成复核与重构.md",
+    "sha256": "af726477f99db39e086a04df5cfd608c03e1521d6271f344a78b19fb561e4530"
+  },
+  {
+    "path": "docs/验证记录/API图像生成早期修订.md",
+    "sha256": "79aafa2d4df7b654cef36098148ca458f9498d0e7b01a8d2f5aaac49a4335caf"
+  },
+  {
+    "path": "docs/验证记录/LoadPSD文件缓存.md",
+    "sha256": "60a14e873033100bfc67fd51de841853aede4869380b3b529184464536143a2e"
+  },
+  {
+    "path": "docs/验证记录/PSD多来源保存.md",
+    "sha256": "354eda5d3bfa8f86a6644ffa88cbd14de9e3fd9ff8356d0c96136bab0f1401f4"
+  },
+  {
+    "path": "docs/验证记录/PSD效果块.md",
+    "sha256": "ee2176d6a7e730c90b315494a4b81edd1e600ed76fb48045900e172ccd8a40f7"
+  },
+  {
+    "path": "docs/验证记录/PSD混合模式.md",
+    "sha256": "f2009f8e1fefb3d1e0fe7425cab4b611a4c36152eef665845ae8872a39fb1ab7"
+  },
+  {
+    "path": "docs/验证记录/PSD迁入与自定义路径.md",
+    "sha256": "3a786e05e334487d830ef2c21e6a72cc0b5e4b9d279b13d2e22c00f188a9f581"
+  },
+  {
+    "path": "docs/验证记录/PSD预览.md",
+    "sha256": "45185452816eaaf89999868f957e37e3e4da49b3b53951122de3db3dc57983b3"
+  },
+  {
+    "path": "docs/验证记录/提示词批量队列.md",
+    "sha256": "3ba5aaeadc1d3dffdd3e4d659e9cf7025f4f94bdd0257e5cc56c63c4a2b82e89"
+  },
+  {
+    "path": "docs/验证记录/早期迁移与审查.md",
+    "sha256": "3ceca05f1057cc2988c0011968689134953771ce718bde9ea9e1f0bcded9f53e"
+  },
+  {
+    "path": "docs/验证记录/节点职责重构.md",
+    "sha256": "950276771f9d0b98f98cd14c754aff8836b29adda09c9bd911f21f95e6aff778"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -793,7 +837,7 @@
   },
   {
     "path": "openspec/changes/archive/2026-12-15-add-api-image-generation/design.md",
-    "sha256": "e9be3d597ffa8230516e93d390f5d996e07685d1348911a262a12f0ac0bb6844"
+    "sha256": "b4c52fa7ed68935af2c0b7f26ffdf92954bb287fc0685f2ae6429de3bddfd987"
   },
   {
     "path": "openspec/changes/archive/2026-12-15-add-api-image-generation/proposal.md",
@@ -1180,20 +1224,20 @@
     "sha256": "abfcef7a4aad33ca4241ac63c242bb918664c9f8d106820452e7b0ec13de1e78"
   },
   {
-    "path": "openspec/changes/separate-documentation-responsibilities/proposal.md",
+    "path": "openspec/changes/archive/2026-12-17-separate-documentation-responsibilities/proposal.md",
     "sha256": "aae5b107c69a6b9325189d09fec8448c32acdc6a391bd57a2220bebe24ecd0c5"
   },
   {
-    "path": "openspec/changes/separate-documentation-responsibilities/specs/delivery-verification/spec.md",
+    "path": "openspec/changes/archive/2026-12-17-separate-documentation-responsibilities/specs/delivery-verification/spec.md",
     "sha256": "eefbb0907401d9330899784accdc263c2a94635f6573e7b98b598c948312ecce"
   },
   {
-    "path": "openspec/changes/separate-documentation-responsibilities/tasks.md",
-    "sha256": "6dc784a1b1bd0dd6441a5124052120a29c97776d82e69d966194042af9f215bf"
+    "path": "openspec/changes/archive/2026-12-17-separate-documentation-responsibilities/tasks.md",
+    "sha256": "42b0f16e2f0f89f7b55c669abb76e749b09f7807df25d46b9e32e0cc06c02ed0"
   },
   {
     "path": "openspec/project.md",
-    "sha256": "f7966acc6fefa8d405c009b12b377b6e0e1ed901d3ddd149b0dc1aafa6e87087"
+    "sha256": "f83405b01aeb90ddbf41340162362edbbfb8fdf1e78088817adad655db184990"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
