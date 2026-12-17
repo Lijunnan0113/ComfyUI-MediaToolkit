@@ -42,8 +42,22 @@
 #### Scenario: Bound media assignment before writing
 
 - **WHEN** 多个哨兵批次数不同，或哨兵同时收到新增的多个媒体来源
-- **THEN** 哨兵按索引对齐，输出批次数取最大值，缺席的哨兵不贡献层。新多来源媒体可按一份广播或每批一份分配。已有单张量、单元素包装中的单个多帧张量及单个带名序列沿用现有切片与回退
+- **THEN** 哨兵按索引对齐，输出批次数取最大值，缺席的哨兵不贡献层。新多来源媒体可按一份广播或每批一份分配。已有单张量、单个普通图像序列、单元素包装中的单个多帧张量及单个带名序列沿用现有切片与回退
 - **AND** 新组合有无法分配的来源时，在创建目录、编码和写入前以中文 ValueError 指明端口、来源数和目标批数，不产生部分产物。其他编码或写入失败仍按 NB-05 处理
+
+#### Scenario: Preserve single-source host wrappers without multi-source transforms
+
+- **GIVEN** 单个扁平来源 `rows=[L2,L1]`（坐标非零、带 `batch_index`、无 `layer_order`）与单个批次哨兵 `S={key:[rows]}`，另有独立原点图像
+- **WHEN** 分别以 `[rows]`、`[[rows]]`、`[S]`、`[[S]]` 交给保存节点
+- **THEN** 四种输入都保留原始画布尺寸、图层坐标、缺省字段、文件命名与编码前层顺序，真实回读均先 L2 后 L1 再原点图像；输入字典不变
+- **AND** 只有有效载荷确有多个图层来源时才应用扁平来源平移与 `item_idx * 10000` 层序偏移；`[[F],S]`、`[[[F],S]]`、`[[F,S]]` 及交换顺序仍按公共层广播规则处理，不递归拍平更多包装
+
+#### Scenario: Distinguish an ordinary single image sequence from independent sources
+
+- **GIVEN** 红、蓝两张单帧图 A、B 与由 0.25、0.75 组成的单个掩码张量 M
+- **WHEN** 分别向保存节点传入单个普通序列 `image=[[A,B]]` 和两个独立来源 `image=[A,B]`，并各自配 3 个目标批次
+- **THEN** 普通序列按目标索引取图，三份 PSD 依次为红 alpha 63、蓝 alpha 191、红 alpha 63，第三批回退首项；两个独立来源与 3 个批次无法配对时在写入前以中文 ValueError 指出图像端口、来源数和批次数，不创建目录
+- **AND** 普通序列的目标批次数少于序列项数时同样在写入前拒绝，不沿用旧实现截掉后续图像的静默结果；单张量、带名序列、无哨兵多帧命名、短掩码回退及多来源逐批分配规则不变
 
 #### Scenario: Preserve single-element multi-frame sequence slicing in sentinel batches
 
@@ -68,8 +82,9 @@
 
 #### Scenario: Reject unrecognized nested layer sources
 
-- **WHEN** 混合图层来源中含有无法识别的嵌套图层来源，或扁平来源、混合列表及哨兵批次中含有非法图层项
-- **THEN** 在创建目录和编码前抛出中文 ValueError 指出图层端口与项位置，不静默忽略或无条件递归拍平；既有的单层包装、多扁平来源与哨兵包装继续有效
+- **WHEN** 混合图层来源中含有无法识别的嵌套图层来源，或扁平来源、混合列表、单哨兵及多哨兵批次中含有非法图层项，包括任意路径中 `image` 不是张量的图层
+- **THEN** 在去重、创建目录、计数、编码和写入前抛出中文 ValueError，指出图层端口、来源或批次及项位置，不静默跳过或无条件递归拍平；既有的单层包装、多扁平来源与哨兵包装继续有效
+- **AND** 保持 NB-05 既有真实编码异常：`opacity`、非法 `mask`、`bfloat16`、`requires_grad` 等输入仍由原编码阶段传播，不统一捕获或提前改写；共享 `is_layer_dict` 与其他节点语义不变
 
 #### Scenario: Prepare image-mask pairing and batch order without writing
 
