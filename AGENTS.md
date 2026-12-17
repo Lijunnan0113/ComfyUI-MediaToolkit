@@ -1,6 +1,6 @@
 # MediaToolkit 维护入口
 
-先读[重构方案](docs/重构方案.md)。范围、架构、例外与验收分工只在方案中维护，冲突以方案为准。按 pristine 原则原地修正根因，清理被替代的实现和说明。
+先读[架构与开发规范](docs/架构与开发规范.md)。范围、架构、例外与验收分工只在规范中维护，冲突以规范为准。按 pristine 原则原地修正根因，清理被替代的实现和说明。
 
 ## 先判断画布上需要什么
 
@@ -13,7 +13,7 @@
 | 新选项只改变同一操作的结果吗？ | 在现有节点表达选择，说明默认行为，验证旧工作流。 | 「定向扩展掩码」用四个方向的距离控制同一次扩展。 |
 | 变化只影响内部实现吗？ | 在代码内分工，保持画布接口稳定。 | 「API 图像生成」返回图像、正文和状态。请求编码和批次调度无需各占一个节点。 |
 
-**多图连线要区分列表和张量批次。** 例如「API 图像生成」输出 `IMAGE` 列表，「保存PSD文件」对传入的列表[只取首项](core/psd_layers.py)。用两张不同的图检查下游实际收到什么，端口类型相同也可能丢图。已冻结的缺陷按方案 §5 单独处理。
+**多图连线要区分列表和张量批次。** 例如「API 图像生成」输出 `IMAGE` 列表，「保存PSD文件」对传入的列表[只取首项](core/psd_layers.py)。用两张不同的图检查下游实际收到什么，端口类型相同也可能丢图。参见[已知问题](docs/已知问题.md)中的 PSD-D2。
 
 **检查重复执行的后果。** 哪一步会写文件或发起付费请求？缓存失效、取消或失败后再次排队会发生什么？例如已有 H3 任务可按 `task_id` 续查，确认中继无法保证提交去重，见[视频验证说明](docs/视频验证说明.md)。
 
@@ -28,8 +28,8 @@
 
 按[项目约定](openspec/project.md)使用 OpenSpec。先在 `openspec/changes/<change-id>/` 写 `proposal.md`、`tasks.md` 和 `specs/` 增量。**同一分支先提交规格，再提交实现，至少两个提交。** 行为变化同步更新 `openspec/specs/<capability>/spec.md`，完成后归档至 `openspec/changes/archive/YYYY-MM-DD-<change-id>/`。
 
-- **结构整理**前核对[CHW 契约](tests/fixtures/legacy_contracts.json)、[HAIGC 契约](tests/fixtures/haigc_contracts.json)、[迁移清单](resources/node_manifest.json)和[交付清单](resources/delivery_manifest.json)的引用。保持端口顺序、首帧或整批、list 包装、空值、缓存和副作用。接口清理按方案 §1 单独审核。
-- **缺陷修复**按方案 §5 先复现，记录输入、旧结果、正确规则与差异，再修复并补回归测试。
+- **结构整理**前核对[CHW 契约](tests/fixtures/legacy_contracts.json)、[HAIGC 契约](tests/fixtures/haigc_contracts.json)、[迁移清单](resources/node_manifest.json)和[交付清单](resources/delivery_manifest.json)的引用。保持端口顺序、首帧或整批、list 包装、空值、缓存和副作用。接口清理按规范 §12 单独审核。
+- **缺陷修复**按规范 §13 先复现，记录输入、旧结果、正确规则与差异，再修复并补回归测试。
 - **节点开发**使用 `comfy-custom-nodes` 等相关技能，按需运行 `comfy --json knowledge authoring <class> --api-generation v3` 和 `comfy code-search`。对照 `.agents/sdk-reference/` 的固定 SDK 与官方文档校正示例。
 - **参数帮助**只改 Schema。运行 `python tools/export_node_help.py` 生成[逐节点帮助](docs/nodes/)、[Schema 清单](resources/schema_manifest.json)和[迁移映射](docs/节点迁移映射.md)。README 只引导使用和查找帮助。
 

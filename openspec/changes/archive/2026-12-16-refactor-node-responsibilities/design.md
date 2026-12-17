@@ -1,6 +1,6 @@
 # 节点职责分层设计
 
-本文记录[提案](proposal.md)的设计选择。现行规则见[重构方案](../../../../docs/重构方案.md) §1–§5，新增边界由[规格增量](specs/node-package/spec.md)检验。2026-12-16 复核纳入 Phase 1 审查结论与用户认可的 IteratePSDLayers 契约。
+本文记录[提案](proposal.md)的设计选择。现行规则见[架构与开发规范](../../../../docs/架构与开发规范.md) §1–§5、§12–§13，新增边界由[规格增量](specs/node-package/spec.md)检验。2026-12-16 复核纳入 Phase 1 审查结论与用户认可的 IteratePSDLayers 契约。
 
 ## 1. 画布上的操作与代码中的职责
 
@@ -27,7 +27,7 @@
 
 - 解析包相对路径、绝对包名、别名及函数内导入。对确定指向本包节点的跨节点执行调用、节点模块互相导入与核心反向导入，报告源文件、行号和目标。测试代码直接调用节点是正常用法。
 - 用最小正反例检查扫描器。允许普通对象的同名 `execute` 方法、共享函数、节点模块内私有 helper、注册入口导入节点，以及 `core/` 使用宿主 SDK 类型、宿主路径、宿主中断接口和传入类 Schema。
-- 不全面禁止 `core/` 引用宿主。现有 `psd_layers` 声明 SDK 类型，`files`、`model_loading`、`psd_upload` 使用宿主路径，`api_http`、`workflow`、`video` 接入中断、路径或媒体类型，`validation.validate_parameters` 读取传入类的 Schema，`api_credentials` 写节点目录记录。这些调用没有导入具体节点类；现有模块职责与宿主依赖清单维护在[重构方案](../../../../docs/重构方案.md) §2，此处不重复。
+- 不全面禁止 `core/` 引用宿主。现有 `psd_layers` 声明 SDK 类型，`files`、`model_loading`、`psd_upload` 使用宿主路径，`api_http`、`workflow`、`video` 接入中断、路径或媒体类型，`validation.validate_parameters` 读取传入类的 Schema，`api_credentials` 写节点目录记录。这些调用没有导入具体节点类；现有模块职责与宿主依赖清单维护在[架构与开发规范](../../../../docs/架构与开发规范.md) §3，此处不重复。
 - 不设文件行数、函数行数、目录层级等无法判定职责的形式约束；不按代码行数决定是否拆分。
 - 可独立测试的函数应能直接接收数据并返回可断言的结果。导入包仍可使用现有固定 SDK 测试环境，无需另建包加载机制。
 - 静态检查不能覆盖动态分派、间接回调、算法内聚度、重复实现与业务职责归属；这些由人工审查、§7 全包发现登记及行为测试补充。
@@ -96,7 +96,7 @@
 - 副作用阶段：配置/协议/地址/模型校验失败时零网络且不触碰凭据记录（新增契约测试）；校验通过后，`resolve_api_key` 的凭据写/删发生在参考图收集、上传或创建之前；运行期先收集参考图并启动日志，再准备素材（RunningHub 上传或 PNG 编码），随后一次性构造共享 `PostBody`，最后按并发上限调度；`sent` 仅在真正进入生成 `opener` 的 `generation_request` 上下文登记；进度只由协调线程在完成/未提交事件后更新；`CreationRejected` 关闭新准入。参考图预检或宿主中断失败发生在凭据写/删之后是当前既有顺序，保持不变。
 - 重复规则与耦合：比例、`active_fields`、`auto_hint` 单一来源为 `PROTOCOL_CAPABILITIES` → `frontend_branches()` → Schema 元数据 → JS，前端不维护第二套比例/有效字段表；Schema DynamicCombo 子控件树、协议键与 `request_format` 标签仍需与能力表手工同步（新增 `tests/integration/test_api_architecture_contract.py` 完整锁定分支字段、选项、默认值与前端元数据）。地址版本段、完整端点标记和路径模型协议表在 `api_http` 与 `api_protocols` 平行维护；GPT Image 2 auto 有效规则和 Google 搜索费用提示分别在能力表、构建器、Schema 提示、诊断/汇总日志中出现（搜索提示分支已补契约测试）。JS 与 Python 的凭据线协议常量（绑定前缀、遮罩字符）为跨语言镜像，现有前端 stub + 后端恢复测试桥接。以上属维护观察，当前值经测试一致，不以形式统一重写。
 - 后续独立变更候选（非本轮缺陷，需证据与优先级后再立项）：① `api_http.send_post`/`download_image_bytes` 的广义 `except Exception` 可把内部 `BatchStopped` 转成 `TransportError`；当前协调线程仍按停止标志传播宿主中断，但边界脆弱（低-中，建议豁免取消哨兵并补边界测试）；② `Transport`/`BatchControl` 的 `current_trace`/`log.private`/`log_prefix` 观测接口靠 duck typing，可显式协议或参数化（低）；③ 协议端点/版本/路径模型元数据与有效设置显示规则可收拢到能力表（低）；④ 已登记的 `resolve_api_key` 持久化耦合与错误类型归属分散，仅随未来凭据/错误相关性变更处理（低）。不拆分 `api_protocols.py` 等按行数判断的模块；分协议强行统一会增加转发层。
-- 测试补强：新增 `tests/integration/test_api_architecture_contract.py` 覆盖 Schema/能力表/前端元数据精确一致、原始外部 DynamicCombo 畸形输入、非法配置不触碰凭据记录与 `REFILL` 标记、Google 搜索费用提示仅活动分支、凭据记录写入失败保留旧记录并清理临时文件、进度不可用/抛错不影响生成。既有 API 回归与 Node.js 前端 stub 均已运行；真实宿主/Vue 渲染、D1 缓存执行语义与线上服务仍留给手动验收。后续缺陷登记见[重构方案](../../../../docs/重构方案.md) §5。
+- 测试补强：新增 `tests/integration/test_api_architecture_contract.py` 覆盖 Schema/能力表/前端元数据精确一致、原始外部 DynamicCombo 畸形输入、非法配置不触碰凭据记录与 `REFILL` 标记、Google 搜索费用提示仅活动分支、凭据记录写入失败保留旧记录并清理临时文件、进度不可用/抛错不影响生成。既有 API 回归与 Node.js 前端 stub 均已运行；真实宿主/Vue 渲染、D1 缓存执行语义与线上服务仍留给手动验收。后续缺陷登记见[已知问题](../../../../docs/已知问题.md)。
 
 ## 6. 对照与回退
 
@@ -125,7 +125,7 @@
 完整证据与 59 节点判定见 [Phase 1 架构审查报告](../../../../docs/代码审查报告-2026-12-16-架构审查.md)。
 
 - 重复实现：高——`mask_from_bbox` 与 `draw_bboxes_mask` 的 BBOX 逐框校验及错误文本复制；中——掩码首帧守卫（mask_contour/mask_edge_sharpen）、uint8 合成掩码预处理（edge_sharpen/core/color）、金字塔三函数（detail_fusion 可复用 color_transfer；focus_stack 语义不同保留）、LA-TIFF 后备（compositing/load_rgba）、edge_sharpen 三分支合成块；低——文件 sha256 整读与 `core/files.file_identity`、image_stack 漏用 `black_rgb_marker`、save_psd 字面探测/uid 字面量、opacity 换算字面重复。
-- 后续需先补黄金数值基线再评估内聚拆分的算法内联节点：FuseImageDetails、AlignImagesByFeatures、StackImageFocus、CompareMaskSimilarity、DrawMaskContour。RemoveBackgroundBiRefNet 随[重构方案](../../../../docs/重构方案.md) §7 功能设计处理。色彩、流程、视频、API 域当前为薄适配，保持现状；视频确认状态机与节点隐藏值翻译边界见 §6 与 NB-02。
+- 后续需先补黄金数值基线再评估内聚拆分的算法内联节点：FuseImageDetails、AlignImagesByFeatures、StackImageFocus、CompareMaskSimilarity、DrawMaskContour。RemoveBackgroundBiRefNet 随[架构与开发规范](../../../../docs/架构与开发规范.md) §9 功能设计处理。色彩、流程、视频、API 域当前为薄适配，保持现状；视频确认状态机与节点隐藏值翻译边界见 §6 与 NB-02。
 - 测试空窗：三个算法重节点无 golden 基线（`image_mask_golden.npz` 无键）；histogram_match 无数值基线；旧源码 legacy 回归依赖 `MEDIATOOLKIT_LEGACY_SOURCE`；重复错误消息文本无锁定。NB-03/04/05 与 Iterate 基线由本轮 Phase 2 落盘（见 tasks）。
 - 不按代码行数决定拆分；没有第二语义相同消费方前不建 `core/psd_layout.py`；不建通用管理器、多余基类或空包装。
-- 2026-12-16 Phase 4/5 复核新增后续缺陷登记（PSD-D1..D4、RGBA 预览高优先级候选与既有冻结项）见[重构方案](../../../../docs/重构方案.md) §5，不在本轮结构重构中修复。
+- 2026-12-16 Phase 4/5 复核新增后续缺陷登记（PSD-D1..D4、RGBA 预览高优先级候选与既有冻结项）见[已知问题](../../../../docs/已知问题.md)，不在本轮结构重构中修复。

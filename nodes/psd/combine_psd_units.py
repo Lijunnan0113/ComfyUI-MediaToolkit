@@ -1,7 +1,7 @@
 """合并PSD单元节点（旧 HAIGC_CombineUnits，haigc_psd.py:3179-3436）。
 
 已登记缺陷冻结：单元归一化抹掉单元内 x/y 偏移（旧 3310-3315）、间隔层
-batch_index 比名称差一。见 docs/重构方案.md §5。
+batch_index 比名称差一。见 docs/已知问题.md。
 """
 
 import torch

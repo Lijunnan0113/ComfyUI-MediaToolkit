@@ -1,7 +1,7 @@
 """过滤PSD图层节点（旧 HAIGC_LayerFilter，haigc_layer_filter.py:35-219）。
 
 已登记缺陷冻结：单元素列表包多批次张量被双模启发式误判；裸 except 吞坏 JSON；
-空结果返回 1×1 黑图。见 docs/重构方案.md §5。
+空结果返回 1×1 黑图。见 docs/已知问题.md。
 """
 
 import json

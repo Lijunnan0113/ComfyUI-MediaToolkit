@@ -1,6 +1,6 @@
 """PSD 图层数据协议：常量、V3 自定义类型与共享解包 helper。
 
-协议与旧 HAIGC-PSD 实现逐键一致（2026-12-13 结构迁移冻结，见 docs/重构方案.md §5 缺陷登记）：
+协议与旧 HAIGC-PSD 实现逐键一致（冻结行为见 docs/已知问题.md）：
 - 图层 dict 固定键：__haigc_layer_uid / image / mask / name / opacity(0-255) /
   blend_mode(原样字符串) / x / y / width / height；分支性可选键 batch_index / layer_order。
 - PSD_LAYERS 值为「扁平列表 | 批次哨兵 dict」二形联合，哨兵键 LAYER_BATCHES_KEY。
@@ -70,7 +70,7 @@ def unwrap_link_input(value):
     """解掉 is_input_list 节点收到的 list 包装（取首项），空列表回退默认值。
 
     与旧 get_val（haigc_psd.py:1406-1411 等）语义一致——包括其「多来源静默取首项」
-    的已登记缺陷（docs/重构方案.md §5 SavePSD 行），本轮冻结不改。
+    的已登记缺陷（docs/已知问题.md PSD-D2），本轮冻结不改。
     """
     if isinstance(value, list):
         if len(value) > 0:

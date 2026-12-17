@@ -26,7 +26,7 @@ def collect_paths():
         ("openspec", "*.md"),
         ("web", "*.js"),
         ("resources", "*"),
-        ("examples", "*"),  # 审查 L17：示例工作流纳入交付校验（重构方案 §11"交付含示例"）
+        ("examples", "*"),  # 审查 L17：示例工作流纳入交付校验（架构与开发规范 §15"交付含示例"）
     ):
         paths.extend(path for path in (ROOT / folder).rglob(pattern) if path.is_file() and path != MANIFEST)
     return sorted(set(paths))

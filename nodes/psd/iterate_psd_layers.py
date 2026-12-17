@@ -2,8 +2,8 @@
 
 2026-12-16 认可契约：入参先经 unwrap_link_input 解包再解析（cb2f7cc 迁入实现即如此）；
 有效 JSON 数组元数据按 width/height 裁剪小于尺寸的图层，JSON 对象、损坏 JSON 与缺失
-元数据不裁剪；损坏 JSON 仍由裸 except 静默忽略（旧行为冻结）。历史缺陷与认可契约见
-docs/重构方案.md §5。
+元数据不裁剪；损坏 JSON 仍由裸 except 静默忽略（旧行为冻结）。限制见
+docs/已知问题.md，裁剪契约见 openspec/specs/node-package/spec.md。
 """
 
 import json
@@ -54,7 +54,7 @@ class IteratePSDLayers(io.ComfyNode):
         images, batch_size, is_list = unwrap_image_dual_mode(image)
 
         # 2026-12-16 认可契约：解包后解析；有效 JSON 数组元数据按 width/height 裁剪，
-        # JSON 对象/损坏/缺失不裁剪。裸 except 静默忽略损坏 JSON（旧行为冻结，见重构方案 §5）。
+        # JSON 对象/损坏/缺失不裁剪。裸 except 静默忽略损坏 JSON（旧行为冻结，见 docs/已知问题.md）。
         meta_data_list = []
         if layer_info:
             try:

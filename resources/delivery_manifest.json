@@ -1,11 +1,11 @@
 [
   {
     "path": "AGENTS.md",
-    "sha256": "b50d50bafcee6dafdac7d748a709005064eeba813e51002445d72104147592eb"
+    "sha256": "adf74676c67b06d6755a6d3f2fc28a83af2b44c11d95a4c843590be5340ddfa8"
   },
   {
     "path": "README.md",
-    "sha256": "ff1b06c41ebc51a7d0c501b758d4a9844efe89aea72034e3dcc40423055f65e7"
+    "sha256": "77b13e8595a12c719e9e2f73fbd7108073001032a65d00ff3a389ddfeeda3139"
   },
   {
     "path": "__init__.py",
@@ -69,11 +69,11 @@
   },
   {
     "path": "core/psd_build.py",
-    "sha256": "cd31c6d85235e528c76c35ef7da0c49a8dfd42db9188f4c741c069af79cadb41"
+    "sha256": "a28ad24b4dc9964fcfc00de949b1ea21c9adb801687d5227faa4c7e6e1c9661c"
   },
   {
     "path": "core/psd_layers.py",
-    "sha256": "3ce3ee74c51730cc9ebf0c0e88226cda6923bf9490c17a4266f317a9663d4493"
+    "sha256": "06b316bf97003e06e8b10c78d96c25feb81d890f1f3d958cb2c4ca43057303ec"
   },
   {
     "path": "core/psd_read.py",
@@ -81,11 +81,11 @@
   },
   {
     "path": "core/psd_save.py",
-    "sha256": "858bddf1b81960f621326baf95aa263eea7a4babfb8ba10325c79ffee8ba4c95"
+    "sha256": "7d448ce495c2942837a711598642aed2cb5f27104b87f794c6f5a60522298771"
   },
   {
     "path": "core/psd_upload.py",
-    "sha256": "f175c54b80c155371d1a5bc442820c58b5ce50ebdb44af4f9fe30903d2c477ad"
+    "sha256": "d463ed57c09b3be96827712f6e35ff4e9676102122437ebbdc3605906e92c7df"
   },
   {
     "path": "core/psd_write.py",
@@ -113,7 +113,7 @@
   },
   {
     "path": "docs/H3视频节点重设计.md",
-    "sha256": "eb82fee758562268257a6bb1866a98ca4f56ec185d59f4ff1fa1c48d50c56013"
+    "sha256": "9b2fe1ef85cb9895472efd6bf343eaa9f66d1baed0a3e31d5304ab35ec8d02fa"
   },
   {
     "path": "docs/nodes/MediaToolkit_AlignImagesByFeatures.md",
@@ -137,7 +137,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_BuildPSDLayers.md",
-    "sha256": "6e4f6ad0555be6e6822bb5e56d31cbb9fa0562bdfe5eed58efb60b419b76d311"
+    "sha256": "7079b8375fb32898bebe4c8c81d8693192c18cd3b1d2508d24f98583d222d9ec"
   },
   {
     "path": "docs/nodes/MediaToolkit_CalibrateColorsFromReference.md",
@@ -360,8 +360,16 @@
     "sha256": "740d9bf26cf9da7e43f113143b84faf3016d60047df7eed48c75ab3c613dd4b7"
   },
   {
+    "path": "docs/已知问题.md",
+    "sha256": "0fa8bca7bfae6d4e8fdea94f436708ff5a6024e16d7574c76c07d7c9d5c3e958"
+  },
+  {
     "path": "docs/手动验收清单.md",
     "sha256": "451a77591c19bdda3bdb2eff71b22110e70e144388437b1f5fc5aa3f1765767d"
+  },
+  {
+    "path": "docs/架构与开发规范.md",
+    "sha256": "dc5a14e9bd7b4c274a684fa52504457f9f09c55afa78be86dc2df5118bd0e353"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -369,15 +377,11 @@
   },
   {
     "path": "docs/视频验证说明.md",
-    "sha256": "8f1b587a3cca5d77fc3c3cbebe5981308ea2281ea5318997309c7b2a577469b0"
-  },
-  {
-    "path": "docs/重构方案.md",
-    "sha256": "70e7f03c8e399aa41c1d45a638b4a5115750fbe164c78e585384dc0177c97016"
+    "sha256": "a98249f0c95e523d43f5a4a793730dbb9ff63c55d5b1a978b939ff0d26284a75"
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "2afa5f8700561e315c856d5d1113f6284953f353b7e685a00d9f2f12e44b1f84"
+    "sha256": "2e53c0d8084672be98e4b5f9c1f9c24df7d5bd76a78cace47b68ae209961d426"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -533,19 +537,19 @@
   },
   {
     "path": "nodes/psd/build_psd_layers.py",
-    "sha256": "dac14b1b1f0d9ff7c67abf10df14507c4c459433ed2a9b08286eeea52f71ae2f"
+    "sha256": "1bbf5e31753a6d92806679cc9fd32a3738baabfb764683ac456ab3c9dffe9434"
   },
   {
     "path": "nodes/psd/combine_psd_units.py",
-    "sha256": "55564ad0ca535e2938246e4c8960f1eacbecfcddd78b72ade7756f6a6840e4a7"
+    "sha256": "c9c65c9f5cd8e85b2d54591f4c928b554d20b565883c57a18f58075b893a8a34"
   },
   {
     "path": "nodes/psd/filter_psd_layers.py",
-    "sha256": "72399da78bbe28976b6b9fbc5ef3447f4491a471fc7666850e6603cbdf6df5b0"
+    "sha256": "107f514ba9fd9a32714f67d3f14f908af740e2348b3c5f699f6137c77e8bcc00"
   },
   {
     "path": "nodes/psd/iterate_psd_layers.py",
-    "sha256": "e42222ce5a2c41e6f03969aee564f764c2c14bd13ea712eae0fe0f712b1409e5"
+    "sha256": "5a6756f09c5179ee6f5383eaec205eef91e9696c544d10f1cd5e75e8aadaa7b0"
   },
   {
     "path": "nodes/psd/load_psd.py",
@@ -561,7 +565,7 @@
   },
   {
     "path": "nodes/psd/save_psd.py",
-    "sha256": "42331c1cd644145d4b81ab147c7574ec149bf5ca05103743f14465862bd2f171"
+    "sha256": "0177d857486b964136b00271c15f7c6541b6e41d39125d418083cdeb836dab44"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -641,7 +645,7 @@
   },
   {
     "path": "nodes/workflow/prompt_batch_queue.py",
-    "sha256": "f7b5438129bffc18c5c903e9129422ac29e7af14bc88a32a7c69e4e78e643f67"
+    "sha256": "da442a6902ea20eaa260de5029cac862d888d6ed1028c0215a5c98c7383ad00d"
   },
   {
     "path": "nodes/workflow/text_switch.py",
@@ -1061,7 +1065,7 @@
   },
   {
     "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/proposal.md",
-    "sha256": "7bd4c8a94cb2c4aa6a4b746fd309f2029a6bef8d2e7f40da7251c8f9551ab66e"
+    "sha256": "9b7aef1ba58e732be979f3f4f8cd5e5d1962e1773b335b2482e08fb9692be81b"
   },
   {
     "path": "openspec/changes/archive/2026-12-16-improve-api-image-reliability/specs/api-image-generation/spec.md",
@@ -1072,12 +1076,24 @@
     "sha256": "776ab4e4e00520ad2e9adbf2a259d992e4a0fabd771dd682fec60064bbbffd63"
   },
   {
+    "path": "openspec/changes/archive/2026-12-16-organize-engineering-docs/proposal.md",
+    "sha256": "57e73cbbe7d74acd8aae32caa79e17363f6e851c7d4018a487f5b53dc4915c4c"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-16-organize-engineering-docs/specs/delivery-verification/spec.md",
+    "sha256": "e62e27216f7d445b1541eb35274e371aeff3893d189eafbb972fa6d6f8563ad5"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-16-organize-engineering-docs/tasks.md",
+    "sha256": "39f8204edd5ff4b5247523ad529ef54da2a0a177332fd19870fa42d85d8c8904"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/design.md",
-    "sha256": "e0bae423734c03c523e8161afe81a20fefde6cb61709fb2805439b6a31c72018"
+    "sha256": "1e5b19c77afae652af3a10e3acdc0cc7e9f94df123313f2b6169ba14514e2251"
   },
   {
     "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/proposal.md",
-    "sha256": "b595e281308464fff63d3846181f6259edf92931cd0319e85530539414714fd2"
+    "sha256": "241a86979536998088effd846f360379cd9a7f16246aca4aa9e584015a6643b0"
   },
   {
     "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/specs/node-package/spec.md",
@@ -1085,23 +1101,11 @@
   },
   {
     "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/tasks.md",
-    "sha256": "acc4f8ec7f199f9d5dc09ed731ef797102ba3382dc7f74573b92c4fb4b60ec1a"
-  },
-  {
-    "path": "openspec/changes/organize-engineering-docs/proposal.md",
-    "sha256": "cacabc9684b0147707dfa114776a0a905f10597c1db4c3004d22957d06e7d0cb"
-  },
-  {
-    "path": "openspec/changes/organize-engineering-docs/specs/delivery-verification/spec.md",
-    "sha256": "e62e27216f7d445b1541eb35274e371aeff3893d189eafbb972fa6d6f8563ad5"
-  },
-  {
-    "path": "openspec/changes/organize-engineering-docs/tasks.md",
-    "sha256": "05ec68ebde697f8aabf7b3ca3841ea82fb44a617e07a7172bca693fcab5f6cdf"
+    "sha256": "b3daab08fe08f10471879f8113cbd4c098258564623da0d136a668da2144a613"
   },
   {
     "path": "openspec/project.md",
-    "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
+    "sha256": "f7966acc6fefa8d405c009b12b377b6e0e1ed901d3ddd149b0dc1aafa6e87087"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
@@ -1153,7 +1157,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "73bea4a41be5df18a3550acb4e43ab5eb159eacf4ca6b7edd530310fe272adb6"
+    "sha256": "43befbad3f481c40316b12bdbd65ce715f344383e60485c3cf5f3f510c99f984"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -1169,7 +1173,7 @@
   },
   {
     "path": "tools/verify_delivery.py",
-    "sha256": "92f6110f96e38e5f3db131bfba7f0c2116c2513020415ad5c51bce9cf95a025d"
+    "sha256": "53489ec891aac1cac825ffd13e8668154f9e4c02985fe322a8df67ce99227c82"
   },
   {
     "path": "web/api_key.js",

@@ -2,7 +2,7 @@
 
 图层来源合并、UID 去重、图像/掩码配对、层序与批次分组等纯数据整理可独立测试，
 不访问文件系统或构造 PSD 编码器；保存服务负责目录、计数器、编码/预览调用与产物信息。
-可观察行为与旧 nodes/psd/save_psd.py 实现逐分支一致（见 docs/重构方案.md 与
+可观察行为与旧 nodes/psd/save_psd.py 实现逐分支一致（见 docs/架构与开发规范.md 与
 openspec/changes/archive/2026-12-16-refactor-node-responsibilities/design.md §4）。
 """
 

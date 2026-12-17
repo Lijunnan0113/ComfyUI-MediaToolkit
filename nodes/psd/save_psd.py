@@ -1,7 +1,7 @@
 """保存PSD文件节点（旧 HAIGC_SavePSD，haigc_psd.py:1378-2330）。
 
 V3 输出根：Schema(is_output_node=True) + NodeOutput(ui=...)；已登记缺陷
-（get_val 静默取首项、多来源合并丢层风险）冻结不改，见 docs/重构方案.md §5。
+（get_val 静默取首项、多来源合并丢层风险）冻结不改，见 docs/已知问题.md PSD-D2。
 图层整理与保存编排在 core/psd_save.py，pytoshop 写入逻辑在 core/psd_write.py。
 """
 

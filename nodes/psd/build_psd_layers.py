@@ -1,6 +1,6 @@
 """构建PSD图层数据节点（旧 HAIGC_Layer，haigc_psd.py:548-1376）。
 
-行为逐分支冻结（含 docs/重构方案.md §5 登记的 batch_index/layer_order 两分支互换、
+行为逐分支冻结（含 docs/已知问题.md 登记的 batch_index/layer_order 两分支互换、
 跳号命名、批次展开为图层靠字符串落空等缺陷）；元类防猴补丁与未声明 kwargs
 （图层名/批次合成方式/*args）为 V1 运行时自defense，不迁移。
 图层构建、几何缩放与批次组织在 core/psd_build.py。
@@ -27,7 +27,7 @@ class BuildPSDLayers(io.ComfyNode):
             node_id="MediaToolkit_BuildPSDLayers",
             display_name="构建PSD图层数据",
             category="MediaToolkit/PSD",
-            description="把图像转换为PSD图层数据，供合并PSD单元与保存PSD文件使用。每批合成方式决定展开方式；排版方式与间距决定多张图的排布（负间距为重叠），间距大于0时插入纯色间隔层；匹配上一层大小按排版方向缩放到前一层尺寸。遮罩按索引对应图层。多来源与单来源多批次的分组键语义按旧行为冻结（存在互换缺陷，见重构方案§5）。待用户宿主验证排版与分组效果。",
+            description="把图像转换为PSD图层数据，供合并PSD单元与保存PSD文件使用。每批合成方式决定展开方式；排版方式与间距决定多张图的排布（负间距为重叠），间距大于0时插入纯色间隔层；匹配上一层大小按排版方向缩放到前一层尺寸。遮罩按索引对应图层。多来源与单来源多批次的分组键语义按旧行为冻结（存在互换缺陷，见《已知问题》中的「构建 PSD 图层」）。待用户宿主验证排版与分组效果。",
             inputs=[
                 io.Image.Input(
                     "image",

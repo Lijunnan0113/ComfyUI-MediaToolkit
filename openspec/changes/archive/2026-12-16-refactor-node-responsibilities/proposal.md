@@ -22,8 +22,8 @@
 
 - 全包评估覆盖当前 59 个注册节点（58 个迁移节点 + 1 个原生新增）。首轮实现限于依赖检查、行为基线测试和上述两个 PSD 节点的内部重构及对应测试。其余节点发现登记于 [design.md](design.md) §7。
 - 保留 ID、连线、控件、批次、空值、缓存、写盘与请求语义。不新增画布节点、通用框架、依赖或迁移步骤。
-- 保存列表只取首项、分组字段随来源变化等已登记问题按[重构方案](../../../../docs/重构方案.md) §5 单独处理。本次按认可契约与当前有效结果判断结构等价，不将历史缺陷认定为期望的产品行为（IteratePSDLayers 的有效 JSON 数组裁剪为 2026-12-16 用户认可的契约）。
+- 保存列表只取首项、分组字段随来源变化等已登记问题按[架构与开发规范](../../../../docs/架构与开发规范.md) §13 单独处理。本次按认可契约与当前有效结果判断结构等价，不将历史缺陷认定为期望的产品行为（IteratePSDLayers 的有效 JSON 数组裁剪为 2026-12-16 用户认可的契约）。
 
 ## Impact
 
-增量归属 [node-package](specs/node-package/spec.md)；同步的正式规格为 [node-package](../../../specs/node-package/spec.md)，沿用 [API 图像生成规格](../../../specs/api-image-generation/spec.md)、[H3 视频规格](../../../specs/h3-video/spec.md) 与 [交付校验规格](../../../specs/delivery-verification/spec.md)。采纳的长期职责约束已合入重构方案 §2，测试场景同步到正式规格。完成条件见[任务清单](tasks.md)。
+增量归属 [node-package](specs/node-package/spec.md)；同步的正式规格为 [node-package](../../../specs/node-package/spec.md)，沿用 [API 图像生成规格](../../../specs/api-image-generation/spec.md)、[H3 视频规格](../../../specs/h3-video/spec.md) 与 [交付校验规格](../../../specs/delivery-verification/spec.md)。采纳的长期职责约束已合入架构与开发规范 §2–§3，测试场景同步到正式规格。完成条件见[任务清单](tasks.md)。

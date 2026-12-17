@@ -4,7 +4,7 @@
 
 ## 实施记录
 
-按[重构方案](../../../../docs/重构方案.md)与[项目约定](../../../project.md)分阶段执行。[增量](specs/api-image-generation/spec.md)中 5 项新增、4 项修订均已同步到[正式规格](../../../specs/api-image-generation/spec.md)。提交与验证结果见[任务清单](tasks.md)、[验收矩阵](acceptance.md)和[验证报告](../../../../docs/验证报告.md)。模块职责与策略取舍见[设计](design.md)。
+按[架构与开发规范](../../../../docs/架构与开发规范.md)与[项目约定](../../../project.md)分阶段执行。[增量](specs/api-image-generation/spec.md)中 5 项新增、4 项修订均已同步到[正式规格](../../../specs/api-image-generation/spec.md)。提交与验证结果见[任务清单](tasks.md)、[验收矩阵](acceptance.md)和[验证报告](../../../../docs/验证报告.md)。模块职责与策略取舍见[设计](design.md)。
 
 ## Why
 

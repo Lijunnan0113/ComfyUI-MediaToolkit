@@ -1,7 +1,7 @@
 """提示词批量队列节点（旧 PromptBatchQueue，advanced_features.py:10-105）。
 
 已登记缺陷冻结：缓存哈希仅覆盖 提示词文本/种子/最少字符数（其余 6 参数不参与）；
-random.seed 污染全局 RNG；空结果哨兵「无有效提示词」。见 docs/重构方案.md §5。
+random.seed 污染全局 RNG；空结果哨兵「无有效提示词」。见 docs/已知问题.md。
 IS_CHANGED → V3 fingerprint_inputs（同哈希语义）。
 """
 

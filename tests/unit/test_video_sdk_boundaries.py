@@ -80,7 +80,7 @@ def test_relay_node_missing_workflow_identity_is_explicit(monkeypatch):
 
 
 def test_relay_fingerprint_does_not_depend_on_resolved_upstream_inputs():
-    """审计 T3 修复：重执行策略（重构方案 §6"不依赖已求值链接输入"）须以参数组合验证。
+    """审计 T3 修复：重执行策略（架构与开发规范 §8，视频确认每轮重查）须以参数组合验证。
 
     fingerprint_inputs 收到官方签名传入的已解析/未解析（None）链接输入时都返回随机 hex：
     断言不同 selected 与上游参数组合下指纹互不相等——即指纹不读取链接输入值（读取相等
