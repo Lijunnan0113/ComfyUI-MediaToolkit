@@ -81,7 +81,7 @@
   },
   {
     "path": "core/psd_save.py",
-    "sha256": "22a20c333dc9972999201283fcefe605c9608b22a093c7e489b6f94ebbcea460"
+    "sha256": "858bddf1b81960f621326baf95aa263eea7a4babfb8ba10325c79ffee8ba4c95"
   },
   {
     "path": "core/psd_upload.py",
@@ -373,11 +373,11 @@
   },
   {
     "path": "docs/重构方案.md",
-    "sha256": "93d5fbf7ab27775c00c39bca0d5b97eee7c991f2f2cdf4b1d45795512f7cb468"
+    "sha256": "70e7f03c8e399aa41c1d45a638b4a5115750fbe164c78e585384dc0177c97016"
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "699165cb4d75efce18e873acac711ac66f62a674abe46902ccf135be57d1683a"
+    "sha256": "2afa5f8700561e315c856d5d1113f6284953f353b7e685a00d9f2f12e44b1f84"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -1072,20 +1072,20 @@
     "sha256": "776ab4e4e00520ad2e9adbf2a259d992e4a0fabd771dd682fec60064bbbffd63"
   },
   {
-    "path": "openspec/changes/refactor-node-responsibilities/design.md",
-    "sha256": "1fa07ba5bdea22198d394de22a59f9b778a73ce25d589efd483f5e9df8c633bc"
+    "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/design.md",
+    "sha256": "e0bae423734c03c523e8161afe81a20fefde6cb61709fb2805439b6a31c72018"
   },
   {
-    "path": "openspec/changes/refactor-node-responsibilities/proposal.md",
-    "sha256": "e8ad1028fa47ac4cb09f82612dc18aea1c891f689ffc91fc862755324406f9a2"
+    "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/proposal.md",
+    "sha256": "b595e281308464fff63d3846181f6259edf92931cd0319e85530539414714fd2"
   },
   {
-    "path": "openspec/changes/refactor-node-responsibilities/specs/node-package/spec.md",
-    "sha256": "2c220e8bb6c1b2f97a0143bf8973feb050eee2851378aaf7ecc3c6e8de107ea8"
+    "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/specs/node-package/spec.md",
+    "sha256": "7da64bb1e84ce44a903ffd43e2b5398bbf6560c07c045ca3044789e92feab809"
   },
   {
-    "path": "openspec/changes/refactor-node-responsibilities/tasks.md",
-    "sha256": "9dcf7f479fba6b743fca3676d112904c34e05b38f02412a34802e9b9145f93b3"
+    "path": "openspec/changes/archive/2026-12-16-refactor-node-responsibilities/tasks.md",
+    "sha256": "acc4f8ec7f199f9d5dc09ed731ef797102ba3382dc7f74573b92c4fb4b60ec1a"
   },
   {
     "path": "openspec/project.md",
@@ -1109,7 +1109,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "056af91957c9d1ef84bc3470248dccc1e85bfb5c8b537b6d7274ca11c8cc982b"
+    "sha256": "f3164b0cb4d2336f4cd1a16ceb71379ff0231e8ff8ae2f9626dacad24a5d7e7e"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",

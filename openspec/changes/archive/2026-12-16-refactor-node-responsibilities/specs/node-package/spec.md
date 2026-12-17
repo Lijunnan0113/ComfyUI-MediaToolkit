@@ -16,7 +16,7 @@
 
 #### Scenario: Actual package passes the check
 
-- **WHEN** 对当前仓库运行同一静态检查
+- **WHEN** 对本包运行同一静态检查
 - **THEN** 报告零个违规
 
 ### Requirement: NB-02 Stable workflow surface
@@ -25,7 +25,7 @@
 
 #### Scenario: Compare the registered package with the baseline
 
-- **WHEN** 在相同固定 SDK 环境中对照冻结基线、当前节点注册、Schema 与导出结果
+- **WHEN** 在相同固定 SDK 环境中对照 `tests/fixtures/legacy_contracts.json`、`tests/fixtures/haigc_contracts.json`、`resources/node_manifest.json` 与节点注册、Schema 及导出结果
 - **THEN** 59 个 ID 唯一且集合不变（58 个迁移节点 + 1 个原生新增），58 条迁移映射、两份旧来源冻结契约保持不变
 - **AND** 输入输出顺序、类型、动态字段、默认值、可选性、列表标志、隐藏值、输出根及缓存标志不变，生成帮助、Schema 清单与迁移映射文档逐字节一致
 
@@ -58,7 +58,7 @@
 - **GIVEN** 同样尺寸的 A、B，所有单元合成、向下、间距为 0，开启匹配上一层大小
 - **WHEN** 分别传入普通列表和由「多图串联输入」生成的带名称序列「甲」「乙」
 - **THEN** 普通列表的第二层保持 5×2，带名称序列的第二层为 3×1，两者第二层均从 y=4 开始
-- **AND** 带名称序列保留「甲」「乙」的顺序。此处比较当前分支行为，不统一两条缩放路径
+- **AND** 带名称序列保留「甲」「乙」的顺序；保留两条缩放路径的既有差异，不统一
 
 #### Scenario: Preserve grouping and mask correspondence
 
@@ -76,7 +76,7 @@
 
 ### Requirement: NB-04 Inspectable PSD save preparation
 
-保存前的图层整理 SHALL 能在未打开文件、未构造编码器时验证每批的来源、去重、顺序与分组。宿主列表和张量批次的处理保持基线。场景中标注为冻结缺陷的旧行为仅用于兼容性基线，不是永久产品目标；修复须经独立缺陷规格变更并更新对应回归。
+保存前的图层整理 SHALL 能在未打开文件、未构造编码器时验证每批的来源、去重、顺序与分组。宿主列表和张量批次的处理保持兼容行为。场景中标注为冻结缺陷的旧行为仅用于保持已登记缺陷的兼容行为，不是永久产品目标；修复须经独立缺陷规格变更并更新对应回归。
 
 #### Scenario: Distinguish a host list from a tensor batch
 
@@ -111,7 +111,7 @@
 
 ### Requirement: NB-05 Observable PSD save effects
 
-保存服务 SHALL 按现有路径契约产生文件，节点按实际产物返回 UI 信息。纯准备阶段和实际写入阶段分别验收。场景中标注为冻结缺陷的副作用仅用于兼容性基线，不是永久产品目标；修复须经独立缺陷规格变更并更新对应回归。
+保存服务 SHALL 按下述路径契约产生文件，节点按实际产物返回 UI 信息。纯准备阶段和实际写入阶段分别验收。场景中标注为冻结缺陷的副作用仅用于保持已登记缺陷的兼容行为，不是永久产品目标；修复须经独立缺陷规格变更并更新对应回归。
 
 #### Scenario: Observe default files and UI order
 
@@ -144,7 +144,7 @@
 
 - **GIVEN** 背景配置包含图像且适应模式为「图层适应背景(居中)」
 - **WHEN** 保存有效图层
-- **THEN** 画布边界函数按现有顺序调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；画布尺寸等于背景尺寸，输出与基线一致
+- **THEN** 画布边界函数按既定顺序调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；画布尺寸等于背景尺寸，输出与基线一致
 
 #### Scenario: Preserve encoding call order and first exception propagation
 
@@ -159,7 +159,7 @@
 - **GIVEN** 同尺寸两帧 RGB 张量（第一帧纯红、第二帧纯蓝）与两张掩码（全 0.25、全 0.75），以宿主列表包装形态调用保存节点并写入临时目录
 - **WHEN** 使用 psd-tools 按文件记录顺序回读生成的 PSD
 - **THEN** 图层依次为「图层1」RGBA `(0, 0, 255, 191)`、「图层2」RGBA `(255, 0, 0, 63)`，名称、顺序、RGB 像素与透明度一致
-- **AND** 非均匀掩码逐像素对应各自帧；单张掩码广播到所有帧；掩码批次数量不足时按翻转后的第 0 项回退（冻结行为保留）
+- **AND** 非均匀掩码逐像素对应各自帧；单张掩码广播到所有帧；掩码批次数量不足时按翻转后的第 0 项回退（已登记冻结缺陷的旧行为保留，修复须经独立缺陷规格变更并更新此场景）
 
 #### Scenario: Preserve batch group ordering in written PSD layers
 
@@ -171,7 +171,7 @@
 #### Scenario: Preserve preview side effects, counters, and partial artifacts
 
 - **WHEN** 使用默认输出目录（预览开启）反复保存同一 RGBA 背景图或带掩码的 RGBA 图层图像
-- **THEN** 调用方张量 alpha 按现有共享视图规则被就地缩放并累积（背景按不透明度、图层按掩码；上述为已登记冻结行为）；自定义输出路径（预览关闭）不触发该修改，背景适配仅改写去重后的图层副本
+- **THEN** 调用方张量 alpha 按已登记的共享视图规则被就地缩放并累积（背景按不透明度、图层按掩码；上述为已登记冻结行为）；自定义输出路径（预览关闭）不触发该修改，背景适配仅改写去重后的图层副本
 - **WHEN** PSD 写入在写出部分字节后失败，或 PSD 完成后预览渲染/PNG 写入失败，或多批次后续批次失败
 - **THEN** 异常向上传播且不返回 UI，已创建或部分写入的 PSD 与先前批次产物保留，不自动清理或重试
 - **WHEN** 目标目录已存在同前缀的既有产物
@@ -179,9 +179,9 @@
 
 ### Requirement: NB-06 API image generation as a control
 
-API 图像生成的宿主适配、批次服务与协议编排 SHALL 继续遵循 [api-image-generation 规格](../../../../specs/api-image-generation/spec.md) 与既有 IMG 回归测试；本规格不复制其行为断言。
+API 图像生成的宿主适配、批次服务与协议编排 SHALL 遵循 [api-image-generation 规格](../../../../../specs/api-image-generation/spec.md) 与既有 IMG 回归测试；行为与验收以该规格为准，本规格不重复断言。
 
 #### Scenario: Existing API image generation regressions remain the control
 
 - **WHEN** 运行既有 API 图像生成回归（乱序输出、并发与创建拒绝、过期凭据隔离、D1 普通缓存、凭据写删时机）
-- **THEN** 全部保持通过且行为与 api-image-generation 规格一致；节点无 `fingerprint_inputs`、`not_idempotent=False`，凭据写/删发生在请求之前
+- **THEN** 全部通过且行为与 api-image-generation 规格一致

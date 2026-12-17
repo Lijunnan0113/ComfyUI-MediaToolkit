@@ -32,6 +32,6 @@
 
 ## 4. API 对照和收尾
 
-- [x] 4.1 按 NB-06 运行[乱序与并发](../../../tests/integration/test_api_generation_concurrency.py)、[创建拒绝](../../../tests/integration/test_api_reliability.py)和[凭据隔离](../../../tests/integration/test_api_key_widget.py)测试。记录现有职责是否满足，不改真实服务、密钥或计费行为。
+- [x] 4.1 按 NB-06 运行[乱序与并发](../../../../tests/integration/test_api_generation_concurrency.py)、[创建拒绝](../../../../tests/integration/test_api_reliability.py)和[凭据隔离](../../../../tests/integration/test_api_key_widget.py)测试。记录现有职责是否满足，不改真实服务、密钥或计费行为。
 - [x] 4.2 将采纳的长期架构约束合入重构方案 §2，按 OpenSpec 流程合并验收增量。检查本次差异不含额外节点、接口、依赖或工作流迁移。
 - [x] 4.3 运行全量测试、Ruff、OpenSpec 严格校验、帮助导出对照及交付校验。分别列出静态、离线、mock、跳过和用户宿主待验收项。完成后归档并检查相对链接和交付清单。
