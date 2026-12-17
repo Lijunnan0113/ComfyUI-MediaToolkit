@@ -111,6 +111,12 @@
 - **WHEN** 执行保存准备而不打开文件或构造编码器
 - **THEN** 图像派生图层按逆序帧与翻转后的对应掩码配对并保留名称与索引回退；层序与批次分组按设计 §4 的排序、名称数字回退及混合规则生成，结果可在写入前检查
 
+#### Scenario: Keep ascending layer order ready for encoding
+
+- **GIVEN** 单批次与多批次中各含层序不同的图层 A(`layer_order=20`)、B(`layer_order=10`)
+- **WHEN** 执行保存准备与层序规划，不构造编码器
+- **THEN** 批次内待编码顺序按排序键升序为 B 在 A 前，多批次按 `batch_index` 升序；准备阶段不编码、不反转原始图层；编码后的子层反转发生在编码构建阶段
+
 ### Requirement: NB-05 Observable PSD save effects
 
 保存服务 SHALL 按现有路径契约产生文件，节点按实际产物返回 UI 信息。纯准备阶段和实际写入阶段分别验收。
@@ -147,6 +153,14 @@
 - **GIVEN** 背景配置包含图像且适应模式为「图层适应背景(居中)」
 - **WHEN** 保存有效图层
 - **THEN** 画布边界函数按现有顺序调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；画布尺寸等于背景尺寸，输出与基线一致
+
+#### Scenario: Preserve encoding call order and first exception propagation
+
+- **GIVEN** 单批次与多批次各含层序不同的异常图层：A(`layer_order=20`, `opacity=300`) 与 B(`layer_order=10`, `mask="bad"`)，或 A(`layer_order=20`, bfloat16 图像) 与 B(`layer_order=10`, `requires_grad=True` 图像)
+- **WHEN** 通过真实保存节点或记录调用顺序与首个失败位置的可控编码替身执行保存
+- **THEN** 每批按 `layer_sort_key` 升序调用 `build_nested_image`（先 B 后 A），随后反转已编码的子层；单批次与多批次复用同一编码顺序逻辑；可控替身记录到升序调用并在首个失败处停止
+- **AND** 首个向上传播的异常来自先编码的 B：分别保持 `AttributeError` 与 `RuntimeError`，不吞掉异常、不统一异常类型、不引入额外参数处理策略
+- **AND** 正常图层的最终 PSD 回读层序、分组、画布与 UI 顺序保持基线
 
 #### Scenario: Pair images and masks in written PSD layers
 
