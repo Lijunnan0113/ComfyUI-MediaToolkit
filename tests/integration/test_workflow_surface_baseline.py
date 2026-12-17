@@ -27,6 +27,7 @@ FINGERPRINT_NODE_IDS = {
     "MediaToolkit_ListSubfolders",
     "MediaToolkit_SelectVideoWithConfirmation",
     "MediaToolkit_PromptBatchQueue",
+    "MediaToolkit_LoadPSD",
 }
 
 NOT_IDEMPOTENT_NODE_IDS = {

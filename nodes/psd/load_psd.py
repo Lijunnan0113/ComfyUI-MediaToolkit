@@ -1,14 +1,17 @@
 """加载PSD文件节点（旧 HAIGC_LoadPSD，haigc_psd.py:2440-2806）。
 
-已登记缺陷冻结：无文件指纹（覆盖文件不触发重执行）；接受任意可读路径。
-psd-tools 惰性导入；读取逻辑在 core/psd_read.py。
+按所选文件路径/内容和目录有序成员计算缓存指纹；路径未知时每次排队重读。
+接受任意可读路径。psd-tools 惰性导入；读取逻辑在 core/psd_read.py。
 """
 
 import json
 import os
+import uuid
+from pathlib import Path
 
 from comfy_api.latest import io
 
+from ...core.files import file_identity
 from ...core.psd_read import (
     build_layer_info,
     collect_leaf_layers,
@@ -23,6 +26,55 @@ from ...core.validation import validate_parameters
 OUTPUT_MODES = ["按PSD原位置", "完整原图层"]
 
 
+def _clean_psd_path(value):
+    return (value or "").strip().strip('"')
+
+
+def _directory_psd_files(directory_clean):
+    file_paths = []
+    for name in os.listdir(directory_clean):
+        if name.lower().endswith(".psd"):
+            file_paths.append(os.path.join(directory_clean, name))
+    file_paths.sort()
+    return file_paths
+
+
+def _select_psd_files(psd_path, directory):
+    psd_path_clean = _clean_psd_path(psd_path)
+    directory_clean = _clean_psd_path(directory)
+    if psd_path_clean:
+        if not os.path.isfile(psd_path_clean):
+            raise ValueError(f"PSD文件路径无效: {psd_path_clean}")
+        return [psd_path_clean]
+    if directory_clean:
+        if not os.path.isdir(directory_clean):
+            raise ValueError(f"目录路径无效: {directory_clean}")
+        return _directory_psd_files(directory_clean)
+    raise ValueError("请提供PSD文件路径或目录路径。")
+
+
+def _streaming_identity(path):
+    try:
+        return file_identity(Path(path))
+    except OSError:
+        return "unreadable"
+
+
+def _file_fingerprint(psd_path_clean):
+    return ("file", psd_path_clean, _streaming_identity(psd_path_clean))
+
+
+def _directory_fingerprint(directory_clean):
+    try:
+        if not os.path.isdir(directory_clean):
+            return ("directory", "missing")
+        file_paths = _directory_psd_files(directory_clean)
+    except OSError:
+        return ("directory", "unreadable")
+    entries = tuple((os.path.basename(path), _streaming_identity(path)) for path in file_paths)
+    return ("directory", entries)
+
+
 class LoadPSD(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -30,7 +82,7 @@ class LoadPSD(io.ComfyNode):
             node_id="MediaToolkit_LoadPSD",
             display_name="加载PSD文件",
             category="MediaToolkit/PSD",
-            description="读取PSD文件或目录，输出合成图像、逐层图像、图层名称与图层信息JSON。PSD文件路径优先；为空时读取目录内全部PSD（按名称排序）。图层输出模式决定图层按PSD原位置铺满画布或裁剪为原图层内容；图层索引-1输出全部可见叶层，≥0输出单层。文本层带text_content，效果带effects与raw_effects。注意：文件变更不触发重执行（无指纹，旧行为冻结）；可读取任意可读路径。依赖psd-tools（可选依赖组psd）。实际读取效果待用户宿主验证。",
+            description="读取PSD文件或目录，输出合成图像、逐层图像、图层名称与图层信息JSON。PSD文件路径优先；为空时读取目录内全部PSD（按名称排序）。缓存按所选文件路径与内容、目录有序文件名与内容判断复用。文件路径非空时只检查该文件，不扫描备用目录；文件路径未求值，或文件路径为空且目录未求值时按路径未知处理，每次排队都在执行时按实际路径重新读取，可能使下游重新执行并导致付费请求重复提交（重复计费）。图层输出模式决定图层按PSD原位置铺满画布或裁剪为原图层内容；图层索引-1输出全部可见叶层，≥0输出单层。文本层带text_content，效果带effects与raw_effects。可读取任意可读路径。依赖psd-tools（可选依赖组psd）。实际读取效果待用户宿主验证。",
             inputs=[
                 io.String.Input(
                     "psd_path",
@@ -79,24 +131,7 @@ class LoadPSD(io.ComfyNode):
         validate_parameters(cls, locals())
         PSDImage = import_psd_image()
 
-        file_paths = []
-        psd_path_clean = (psd_path or "").strip().strip('"')
-        directory_clean = (directory or "").strip().strip('"')
-
-        if psd_path_clean:
-            if not os.path.isfile(psd_path_clean):
-                raise ValueError(f"PSD文件路径无效: {psd_path_clean}")
-            file_paths = [psd_path_clean]
-        elif directory_clean:
-            if not os.path.isdir(directory_clean):
-                raise ValueError(f"目录路径无效: {directory_clean}")
-            for name in os.listdir(directory_clean):
-                if name.lower().endswith(".psd"):
-                    file_paths.append(os.path.join(directory_clean, name))
-            file_paths.sort()
-        else:
-            raise ValueError("请提供PSD文件路径或目录路径。")
-
+        file_paths = _select_psd_files(psd_path, directory)
         if not file_paths:
             raise ValueError("未找到PSD文件。")
 
@@ -187,3 +222,18 @@ class LoadPSD(io.ComfyNode):
         layer_info_json = json.dumps(layer_data_list, indent=2, ensure_ascii=False)
 
         return io.NodeOutput(composite_batch, layer_images, layer_names_str, layer_info_json)
+
+    @classmethod
+    def fingerprint_inputs(cls, psd_path="", directory="", layer_output_mode="完整原图层", layer_index=-1):
+        """按方案 A 计算缓存指纹：可确定目标时按所选文件标识，路径未知时禁止跨次复用。"""
+        if psd_path is None:
+            return ("unresolved", uuid.uuid4().hex)
+        psd_path_clean = _clean_psd_path(psd_path)
+        if psd_path_clean:
+            return _file_fingerprint(psd_path_clean)
+        if directory is None:
+            return ("unresolved", uuid.uuid4().hex)
+        directory_clean = _clean_psd_path(directory)
+        if not directory_clean:
+            return ("empty",)
+        return _directory_fingerprint(directory_clean)

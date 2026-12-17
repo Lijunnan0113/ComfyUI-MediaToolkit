@@ -237,7 +237,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadPSD.md",
-    "sha256": "b0ef77f0bd11da406c0d85cc627a74f533fd7a5368330f54524bde582bd3816b"
+    "sha256": "1de109699797fe57cd45d0964e913ef6db89dde6e18b31f75d003b097c64e5ac"
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadRGBAImage.md",
@@ -365,15 +365,15 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "ce104435d6769a87f9da6355eb2ed902c6846f7d15de96d7bd6f94624d5e16b6"
+    "sha256": "e4d3f382e34feeb974e51687c42a39e9f74fc071cdd03a5c81017f5a157369a7"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "919f2caca67b987277298d1c1b123d8d8ee4d2c877c16260d6067c6754b882be"
+    "sha256": "00900bb232b25892432b12ba8bcbc24d0e70c93bf00633a08969ef771f822f79"
   },
   {
     "path": "docs/架构与开发规范.md",
-    "sha256": "72e0bae488ab6bdb37083fb5fee83290f5714186b0e7d9a895a74b81dbcc1c53"
+    "sha256": "510223f8e35092928a06c19579b40511d982fa19f91f04beebe0fbe344b934ae"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "1497eb982eac89041bfec7bb3baf2231b85c02c2bd40d897e89e3c5e3602d0b8"
+    "sha256": "b8f7c6adcd990cb887422fc87df9984b78e52fe28dc7e487a7f670a0f118f683"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -557,7 +557,7 @@
   },
   {
     "path": "nodes/psd/load_psd.py",
-    "sha256": "332ffe759629835df782ea46e31cef2ef8fb979310d8dd19e90abe118536f3ce"
+    "sha256": "013e4db927c702248b9c11cbe0f3e195f47deee72fb0a6e8fe2cd5af30757336"
   },
   {
     "path": "nodes/psd/psd_background.py",
@@ -1177,7 +1177,7 @@
   },
   {
     "path": "openspec/changes/fix-load-psd-cache/tasks.md",
-    "sha256": "85f526fa981cb99689a5b53c8f04e602973000e3afbf2f78f04e245dc8be216b"
+    "sha256": "273e42734229a5acd057eeb95cf28cdc1663fd2c597beffa26a0216a8a20eaca"
   },
   {
     "path": "openspec/project.md",
@@ -1233,7 +1233,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "cd1d2474c2b983ea614b65a35f07bc34b8e2fd1fc77c66d77e69e50dc694c5bc"
+    "sha256": "65c3146d1f2143ab092f8bfb4d32603e6cf573340cea7684af65eb1e8072c89f"
   },
   {
     "path": "tools/convert_workflow.py",
