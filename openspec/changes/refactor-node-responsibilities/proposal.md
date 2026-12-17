@@ -1,6 +1,6 @@
 # 节点职责分层与 PSD 重构
 
-**状态：实现进行中（Phase 1 完整审查与 P0 规格修订、Phase 2 行为基线已完成；Phase 3/4 待独立复核后开始）。** 设计基线为 `4338097`；2026-12-16 复核纳入 Phase 1 审查结论与用户认可的 IteratePSDLayers 契约。保留现有节点、工作流和正式规格的已发布行为。
+**状态：实现进行中（Phase 1 完整审查与 P0 规格修订、Phase 2 行为基线、Phase 3 BuildPSDLayers 内部重构已完成并按独立复核意见补强；Phase 4 SavePSD 基线补强与内部重构按本轮授权实施；Phase 5 未开始）。** 设计基线为 `4338097`；2026-12-16 复核纳入 Phase 1 审查结论与用户认可的 IteratePSDLayers 契约。保留现有节点、工作流和正式规格的已发布行为。
 
 [分层设计与取舍](design.md) · [可测试的验收场景](specs/node-package/spec.md) · [分阶段任务](tasks.md)
 

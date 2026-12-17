@@ -105,6 +105,12 @@
 - **WHEN** 交给保存节点整理并模拟写入
 - **THEN** 单层扁平列表不被再次解包；列表项坐标按组内最小 x/y 平移到 0，层序按 `item_idx * 10000` 偏移；批次哨兵存在时扁平列表项被丢弃的冻结行为与基线一致；各批次层序、分组与来源分布保持基线
 
+#### Scenario: Prepare image-mask pairing and batch order without writing
+
+- **GIVEN** 同尺寸红、蓝两帧 RGB 张量与 0.25、0.75 掩码，以及带 `batch_index`/`layer_order` 的 A、B、C、D 图层
+- **WHEN** 执行保存准备而不打开文件或构造编码器
+- **THEN** 图像派生图层按逆序帧与翻转后的对应掩码配对并保留名称与索引回退；层序与批次分组按设计 §4 的排序、名称数字回退及混合规则生成，结果可在写入前检查
+
 ### Requirement: NB-05 Observable PSD save effects
 
 保存服务 SHALL 按现有路径契约产生文件，节点按实际产物返回 UI 信息。纯准备阶段和实际写入阶段分别验收。
@@ -141,6 +147,29 @@
 - **GIVEN** 背景配置包含图像且适应模式为「图层适应背景(居中)」
 - **WHEN** 保存有效图层
 - **THEN** 画布边界函数按现有顺序调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；画布尺寸等于背景尺寸，输出与基线一致
+
+#### Scenario: Pair images and masks in written PSD layers
+
+- **GIVEN** 同尺寸两帧 RGB 张量（第一帧纯红、第二帧纯蓝）与两张掩码（全 0.25、全 0.75），以宿主列表包装形态调用保存节点并写入临时目录
+- **WHEN** 使用 psd-tools 按文件记录顺序回读生成的 PSD
+- **THEN** 图层依次为「图层1」RGBA `(0, 0, 255, 191)`、「图层2」RGBA `(255, 0, 0, 63)`，名称、顺序、RGB 像素与透明度一致
+- **AND** 非均匀掩码逐像素对应各自帧；单张掩码广播到所有帧；掩码批次数量不足时按翻转后的第 0 项回退（冻结行为保留）
+
+#### Scenario: Preserve batch group ordering in written PSD layers
+
+- **GIVEN** 图层 A(`batch_index=0`, `layer_order=20`)、B(`0`, 10)、C(`1`, 30)、D(`1`, 5)，按 A、B、C、D 输入
+- **WHEN** 保存并回读 PSD
+- **THEN** 顶层依次为「批次 1」「批次 2」，子层记录顺序分别为 B、A 与 D、C
+- **AND** 单批次多层按层序降序回读；相同 `layer_order` 保持稳定排序反转后的结果；缺失 `layer_order` 按名称中第一段数字回退；批次层/组后接无批次层并保持其输入顺序；背景层位于所有图层与组之前
+
+#### Scenario: Preserve preview side effects, counters, and partial artifacts
+
+- **WHEN** 使用默认输出目录（预览开启）反复保存同一 RGBA 背景图或带掩码的 RGBA 图层图像
+- **THEN** 调用方张量 alpha 按现有共享视图规则被就地缩放并累积（背景按不透明度、图层按掩码）；自定义输出路径（预览关闭）不触发该修改，背景适配仅改写去重后的图层副本
+- **WHEN** PSD 写入在写出部分字节后失败，或 PSD 完成后预览渲染/PNG 写入失败，或多批次后续批次失败
+- **THEN** 异常向上传播且不返回 UI，已创建或部分写入的 PSD 与先前批次产物保留，不自动清理或重试
+- **WHEN** 目标目录已存在同前缀的既有产物
+- **THEN** 每批按 `_N` 前缀和 `folder_paths` 计数器递增命名，UI 顺序与实际文件一致
 
 ### Requirement: NB-06 API image generation as a control
 

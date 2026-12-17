@@ -57,15 +57,21 @@
 
 ## 4. 将保存内容与实际写入分开
 
-[SavePSD](../../../nodes/psd/save_psd.py) 的 `_save_single` 同时处理图层、路径、分组、编码和预览。建议按以下顺序分离。
+[SavePSD](../../../nodes/psd/save_psd.py) 的 `_save_single` 同时处理图层、路径、分组、编码和预览。Phase 4 按以下顺序分离（2026-12-16 补强基线后实施）。
 
 1. 节点处理宿主列表包装、参数校验与输出适配。保留 `unwrap_link_input` 的取值时机（widget 标量先解包再校验），区分宿主包装和仅含一个图层的扁平列表。**`unwrap_link_input` 位于 `core/psd_layers.py`，被 5 个 `is_input_list` PSD 节点共用（SavePSD、CombinePSDUnits、FilterPSDLayers、IteratePSDLayers、ConnectPSDImages）：列表取首项、空列表回退 None 是该协议公共行为并包含已登记「多来源静默取首项」冻结缺陷；修复会同时影响 5 个节点，须单独缺陷流程，不得随 SavePSD 拆分顺手修改。**
 2. 保存准备函数处理 UID 去重（无 UID 时按对象身份与属性组合去重）、多来源合并 `_merge_layer_sources`（含单层 dict 探测、列表项坐标按组内最小 x/y 平移、`item_idx * 10000` 的 `layer_order` 偏移、`has_batches` 时扁平列表项被丢弃的冻结风险）、层序 `_layer_sort_key`、按 `batch_index` 分组、逐批取图（含图像列表反转与 mask 批量翻转规则）。给定图层即可检查每批要写入的内容，无需打开文件。避免为去重复制整批像素。
-3. 保存服务选择目录、展开 `%date`/`%time`，按批次顺序通过 `folder_paths` 取得文件名与计数器。保持自定义目录的创建与报错行为。**`compute_canvas_bounds` 在 `bg_config` 有图像且 `adapt_mode == 「图层适应背景(居中)」` 时被调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；两次调用与顺序必须保留**（实测第一次将 `(10,0,3,2)` 图层改写为 `(0,2,6,4)`，第二次返回 `(0,0,6,8)`）。
-4. 复用 [psd_write.py](../../../core/psd_write.py) 的编码和预览能力，保持可选依赖惰性导入。先写 PSD，按条件再写 PNG（`save_preview = not output_path_val`，仅自定义输出路径不生成 PNG）。默认输出目录下多批次仍逐批写入 PNG 与 PSD（每批 UI 为 PNG 在前、PSD 在后，如两批共四条）；服务返回产物信息，节点按原顺序封装 `SavedImages`。`save_psd.py:308` 直接导入 `psd_write` 私有 `_import_pytoshop_enums`，重构时收口为公开 helper（行为不变）。
-5. 分组规则：`batch_index` 多于一个时按 sorted 批次生成 `nested_layers.Group(name=f"批次 {idx+1}")`，子层按 `_layer_sort_key` 排序并 reverse；单批次展开为子层不建 Group；无 `batch_index` 走平铺分支。
-
-保存准备和执行可先放在同一个 `core/psd_save.py` 中。改变丢层、覆盖、重试或失败后残留文件的修复单独立项。
+   - **图像与掩码配对（2026-12-16 基线事实）**：`image` 为列表时，4D 项逐帧展开（多帧命名 `{name} {b + 1}`，单帧用 `name`），3D 项作为单层；非列表张量按第 0 维逐帧，名称取自 `image.names` 对应项（缺省空名）。最终帧/名称非空时先整体逆序；`mask` 首维大于 1 时整批 `torch.flip(mask, [0])`。随后按逆序后的索引取掩码：`shape[0] == 1` 用第 0 帧，`i < shape[0]` 用第 `i` 帧，否则回退第 0 帧（冻结）。空名称回退 `图层{len(已有图层) + 1}`（随追加递增）。真实回读样例：红、蓝两帧 RGB 张量与全 0.25、全 0.75 掩码以宿主列表包装保存后，PSD 记录依次为「图层1」RGBA `(0, 0, 255, 191)`、「图层2」RGBA `(255, 0, 0, 63)`。
+   - **层序与批次分组（2026-12-16 基线事实）**：批次层使用 `_layer_sort_key` 排序后逆序；`_layer_sort_key` 先取 `layer_order`（整数、整数值浮点、整数文本等经 `_to_int`），否则取名称中第一段数字，无数字为 0。`batch_index` 多于一个时按升序建立 `nested_layers.Group(name=f"批次 {idx + 1}")`（名称清除 NUL），组内层序按上述排序并逆序；单批次展开为普通图层不建组；无 `batch_index` 保持输入顺序；存在批次时无 `batch_index` 的层按输入顺序追加在批次层/组之后；背景层位于最前；最后 `output_layers.reverse()` 后交给编码。`psd-tools` 按文件记录顺序回读的基线结果：输入 A(`batch_index=0`, `layer_order=20`)、B(`0`, 10)、C(`1`, 30)、D(`1`, 5) 时，顶层依次「批次 1」子层 B、A 与「批次 2」子层 D、C；单批次多层按层序降序回读（输入层序 20、30、10 得 30、20、10）；相同 `layer_order` 输入 A、B、C 得 C、B、A；缺失 `layer_order` 时名称「图层10」「图层2」「无名」按数字回退得 图层10、图层2、无名；批次层/组后接无批次层（保持其输入顺序）。
+3. 保存服务选择目录、展开 `%date`/`%time`，按批次顺序通过 `folder_paths` 取得文件名与计数器。保持自定义目录的创建与报错行为。**`compute_canvas_bounds` 在 `bg_config` 有图像且 `adapt_mode == 「图层适应背景(居中)」` 时被调用两次：第一次就地改写图层位置/尺寸适配背景，第二次取最终画布边界；两次调用与顺序必须保留**（实测第一次将 `(10,0,3,2)` 图层改写为 `(0,2,6,4)`，第二次返回 `(0,0,6,8)`）。该就地改写作用于去重后的图层浅拷贝，原始调用方图层 dict 保持原坐标/尺寸（合法渲染路径外不复制张量）。自定义路径非空时 `save_preview = not output_path_val` 为假；默认输出目录为真。
+4. 复用 [psd_write.py](../../../core/psd_write.py) 的编码和预览能力，保持可选依赖惰性导入。先写 PSD，按条件再写 PNG（`save_preview = not output_path_val`，仅自定义输出路径不生成 PNG）。默认输出目录下多批次仍逐批写入 PNG 与 PSD（每批 UI 为 PNG 在前、PSD 在后，如两批共四条）；服务返回产物信息，节点按原顺序封装 `SavedImages`。`_import_pytoshop_enums` 跨模块私有引用收口为公开 helper（行为不变）。
+5. 分组规则：`batch_index` 多于一个时按 sorted 批次生成 `nested_layers.Group(name=f"批次 {idx+1}")`，子层按 `_layer_sort_key` 排序并 reverse；单批次展开为子层不建 Group；无 `batch_index` 走平铺分支。背景层（若配置）始终排在输出层首位；真实回读中多批次为 Background、批次 1、批次 2。
+6. 保存准备和执行可先放在同一个 `core/psd_save.py` 中，将图层整理与文件系统写入分为可独立测试的函数。改变丢层、覆盖、重试或失败后残留文件的修复单独立项。
+7. **失败路径与残留（2026-12-16 基线事实）**：目标 PSD 先创建文件再由 `psd.write` 写入；写入异常向上传播，已创建/部分写入的 PSD 文件保留，不自动清理，无 PNG/UI。PSD 写出成功后预览渲染或 PNG 写入失败时异常传播，PSD 保留、PNG 缺失或部分。逐批保存中后续批次失败时，先前批次已写文件保留，异常传播，已完成批次的 UI 合并结果不会返回。自定义路径不可创建时在编码/写入前报中文 `ValueError`，不落盘。
+8. **既有可观察副作用（本轮保持，不修复；如需改变另立缺陷流程）**：
+   - 仅在预览路径（默认输出目录，`save_preview=True`）且相关张量为 4 通道 RGBA CPU 张量时，`render_preview` 通过共享内存的 NumPy 视图就地缩放调用方张量：背景图 alpha 乘以 `opacity/100`，图层图像 alpha 乘以 mask（3 通道图像先拼接为新数组，不受影响）。同一输入对象多次保存会累积改变（实测背景 alpha `1 → 0.5 → 0.25`，图层 alpha `1 → 0.5 → 0.25`），导致后续预览与首次不同。自定义路径不触发预览，不改变这些输入。
+   - `get_blend_mode` 的英文名称映射按枚举声明顺序 zip，当前 pytoshop 中 `normal` 等英文名与预期枚举错位（中文表显式映射正常）；本轮不调整映射。
+   - `inject_raw_effects` 依赖 `LayerRecord.tagged_blocks`，当前固定依赖中该属性缺失时记录警告并跳过效果注入，不中止保存；本轮保持该行为。
 
 ## 5. 用 API 图像生成检验分层
 
