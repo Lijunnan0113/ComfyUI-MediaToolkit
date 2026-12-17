@@ -1180,6 +1180,18 @@
     "sha256": "abfcef7a4aad33ca4241ac63c242bb918664c9f8d106820452e7b0ec13de1e78"
   },
   {
+    "path": "openspec/changes/separate-documentation-responsibilities/proposal.md",
+    "sha256": "aae5b107c69a6b9325189d09fec8448c32acdc6a391bd57a2220bebe24ecd0c5"
+  },
+  {
+    "path": "openspec/changes/separate-documentation-responsibilities/specs/delivery-verification/spec.md",
+    "sha256": "eefbb0907401d9330899784accdc263c2a94635f6573e7b98b598c948312ecce"
+  },
+  {
+    "path": "openspec/changes/separate-documentation-responsibilities/tasks.md",
+    "sha256": "6dc784a1b1bd0dd6441a5124052120a29c97776d82e69d966194042af9f215bf"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "f7966acc6fefa8d405c009b12b377b6e0e1ed901d3ddd149b0dc1aafa6e87087"
   },
