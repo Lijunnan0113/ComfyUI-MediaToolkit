@@ -348,6 +348,10 @@
     "sha256": "3d579da67de0cda3f1495c3536d01c1823511439ee4602815b81079137082da1"
   },
   {
+    "path": "docs/代码审查报告-2026-12-16-架构审查.md",
+    "sha256": "91565a05cdfadb6ce8a701a2a5631abbd156c57372ea5eecd6a45f73785c7d6a"
+  },
+  {
     "path": "docs/手动验收清单.md",
     "sha256": "451a77591c19bdda3bdb2eff71b22110e70e144388437b1f5fc5aa3f1765767d"
   },
