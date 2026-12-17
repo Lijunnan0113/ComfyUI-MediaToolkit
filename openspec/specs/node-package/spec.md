@@ -73,7 +73,7 @@
 
 ### Requirement: PSD layer protocol stays frozen
 
-PSD 图层数据协议 SHALL 与旧 HAIGC 实现逐键一致：图层 dict 固定键（`__haigc_layer_uid`、`image`、`mask`、`name`、`opacity`(0-255)、`blend_mode`(原样字符串)、`x`、`y`、`width`、`height`）、分支性可选键（`batch_index`、`layer_order`）与批次哨兵 dict 形状（`__haigc_psd_layer_batches__` 键）原样保留；PSD_LAYERS 值保持「扁平列表 | 批次哨兵 dict」二形联合；间隔层（spacer）键集原样（无 batch_index/layer_order）。已登记缺陷的旧行为在本轮冻结不变。
+PSD 图层数据协议 SHALL 与旧 HAIGC 实现逐键一致：图层 dict 固定键（`__haigc_layer_uid`、`image`、`mask`、`name`、`opacity`(0-255)、`blend_mode`(原样字符串)、`x`、`y`、`width`、`height`）、分支性可选键（`batch_index`、`layer_order`）与批次哨兵 dict 形状（`__haigc_psd_layer_batches__` 键）原样保留；PSD_LAYERS 值保持「扁平列表 | 批次哨兵 dict」二形联合；间隔层（spacer）键集原样（无 batch_index/layer_order）。已登记的冻结缺陷旧行为保持兼容，不是永久产品目标；修复须通过独立缺陷规格变更并更新对应回归。
 
 #### Scenario: Layer dict round-trip
 
@@ -83,12 +83,12 @@ PSD 图层数据协议 SHALL 与旧 HAIGC 实现逐键一致：图层 dict 固�
 #### Scenario: Frozen defect behavior
 
 - **WHEN** LayerIterator 收到损坏的图层信息 JSON、JSON 对象元数据或缺失元数据，或 CombineUnits 处理带单元内偏移的图层
-- **THEN** LayerIterator 不裁剪并按原顺序逐张输出，CombineUnits 单元内 x/y 归零；上述为冻结行为
+- **THEN** LayerIterator 不裁剪并按原顺序逐张输出，CombineUnits 单元内 x/y 归零；上述为已登记的冻结行为，修复须通过独立缺陷规格变更
 
 #### Scenario: IteratePSDLayers accepted metadata contract
 
-- **WHEN** LayerIterator（`MediaToolkit_IteratePSDLayers`）收到有效 JSON 数组元数据且 `width`/`height` 小于图像尺寸
-- **THEN** 按元数据宽高裁剪并保留左上角像素（2026-12-16 用户认可契约）；经 LoadPSD 真实文件直连（完整原图层 / 按 PSD 原位置）时元数据尺寸等于实际输出张量尺寸，图层数量、顺序、尺寸与像素保持不变
+- **WHEN** LayerIterator（`MediaToolkit_IteratePSDLayers`）收到有效 JSON 数组元数据且 `width`/`height` 小于对应图像尺寸
+- **THEN** 按各自元数据宽高裁剪并保留左上角像素，多图层按各自元数据对应；经 LoadPSD 真实文件直连（完整原图层 / 按 PSD 原位置）时元数据尺寸等于实际输出张量尺寸，图层数量、顺序、尺寸与像素保持不变
 
 ### Requirement: HAIGC legacy contracts from second source
 

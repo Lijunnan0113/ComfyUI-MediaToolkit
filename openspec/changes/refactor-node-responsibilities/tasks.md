@@ -1,6 +1,6 @@
 # 实施与验收任务
 
-[设计](design.md)给出职责分配，[NB-01 至 NB-06](specs/node-package/spec.md)给出验收条件。当前状态：Phase 1 审查与 P0 规格修订、Phase 2 行为基线补强、Phase 3 BuildPSDLayers 内部重构通过独立复核；Phase 4 SavePSD 重构通过独立复核，编码顺序等价性修正完成待复核；Phase 5 API 图像生成架构对照与契约测试补强完成待复核；最终规格合并与归档未执行。变更保持进行中，不归档，不进入最终归档阶段。
+[设计](design.md)给出职责分配，[NB-01 至 NB-06](specs/node-package/spec.md)给出验收条件。当前状态：Phase 1–5 审查、基线、内部重构与 API 架构对照均完成并通过独立复核，Phase 6 验收修正、长期职责合入正式治理文档、正式规格合并与归档完成；归档副本保留于 `openspec/changes/archive/2026-12-16-refactor-node-responsibilities/`。
 
 ## 0. 规格准备
 
@@ -33,5 +33,5 @@
 ## 4. API 对照和收尾
 
 - [x] 4.1 按 NB-06 运行[乱序与并发](../../../tests/integration/test_api_generation_concurrency.py)、[创建拒绝](../../../tests/integration/test_api_reliability.py)和[凭据隔离](../../../tests/integration/test_api_key_widget.py)测试。记录现有职责是否满足，不改真实服务、密钥或计费行为。
-- [ ] 4.2 将采纳的长期架构约束合入重构方案 §2，按 OpenSpec 流程合并验收增量。检查本次差异不含额外节点、接口、依赖或工作流迁移。
-- [ ] 4.3 运行全量测试、Ruff、OpenSpec 严格校验、帮助导出对照及交付校验。分别列出静态、离线、mock、跳过和用户宿主待验收项。完成后归档并检查相对链接和交付清单。
+- [x] 4.2 将采纳的长期架构约束合入重构方案 §2，按 OpenSpec 流程合并验收增量。检查本次差异不含额外节点、接口、依赖或工作流迁移。
+- [x] 4.3 运行全量测试、Ruff、OpenSpec 严格校验、帮助导出对照及交付校验。分别列出静态、离线、mock、跳过和用户宿主待验收项。完成后归档并检查相对链接和交付清单。

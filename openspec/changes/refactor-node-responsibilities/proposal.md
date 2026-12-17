@@ -1,6 +1,6 @@
 # 节点职责分层与 PSD 重构
 
-**状态：实现进行中（Phase 1 完整审查与 P0 规格修订、Phase 2 行为基线、Phase 3 BuildPSDLayers 内部重构、Phase 4 SavePSD 重构通过独立复核；Phase 4 编码顺序等价性修正与 Phase 5 API 图像生成架构对照完成待独立复核；最终规格合并与归档未执行）。** 设计基线为 `4338097`；2026-12-16 复核纳入 Phase 1 审查结论与用户认可的 IteratePSDLayers 契约。保留现有节点、工作流和正式规格的已发布行为。
+**状态：已完成实施与独立复核验收（2026-12-16）；正式规格已合并，变更归档保留设计、验收与迁移证据。** 设计基线为 `4338097`；2026-12-16 复核纳入 Phase 1 审查结论与用户认可的 IteratePSDLayers 契约。节点、工作流与正式规格的已发布行为保持稳定。
 
 [分层设计与取舍](design.md) · [可测试的验收场景](specs/node-package/spec.md) · [分阶段任务](tasks.md)
 
@@ -26,4 +26,4 @@
 
 ## Impact
 
-增量归属 [node-package](specs/node-package/spec.md)；同步的正式规格为 [node-package](../../specs/node-package/spec.md)，沿用 [API 图像生成规格](../../specs/api-image-generation/spec.md)、[H3 视频规格](../../specs/h3-video/spec.md) 与 [交付校验规格](../../specs/delivery-verification/spec.md)。实施时将采纳的长期职责约束合入重构方案 §2，测试场景同步到正式规格。完成条件见[任务清单](tasks.md)。本轮完成后保留变更进行中，不归档。
+增量归属 [node-package](specs/node-package/spec.md)；同步的正式规格为 [node-package](../../specs/node-package/spec.md)，沿用 [API 图像生成规格](../../specs/api-image-generation/spec.md)、[H3 视频规格](../../specs/h3-video/spec.md) 与 [交付校验规格](../../specs/delivery-verification/spec.md)。采纳的长期职责约束已合入重构方案 §2，测试场景同步到正式规格。完成条件见[任务清单](tasks.md)。
