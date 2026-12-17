@@ -149,3 +149,102 @@ def test_not_idempotent_contract_is_bound_to_real_payable_nodes():
             assert isinstance(hidden, dict)
     finally:
         namespace["nodes"].NODE_CLASS_MAPPINGS = original_mapping
+
+
+def official_cache_types_with_hidden():
+    """加载官方缓存类与 include_unique_id_in_input（含模块级缓存声明）。"""
+    source = SOURCE.read_bytes()
+    assert hashlib.sha256(source).hexdigest() == SOURCE_SHA256
+    names = {
+        "NODE_CLASS_CONTAINS_UNIQUE_ID",
+        "include_unique_id_in_input",
+        "CacheKeySet",
+        "Unhashable",
+        "to_hashable",
+        "CacheKeySetInputSignature",
+    }
+    tree = ast.parse(source)
+    body = []
+    for node in tree.body:
+        name = getattr(node, "name", None)
+        if name is None and isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            name = node.target.id
+        if name in names:
+            body.append(node)
+    namespace = {
+        "asyncio": asyncio,
+        "itertools": itertools,
+        "ABC": ABC,
+        "abstractmethod": abstractmethod,
+        "Mapping": Mapping,
+        "Sequence": Sequence,
+        "nodes": SimpleNamespace(NODE_CLASS_MAPPINGS={}),
+        "is_link": lambda value: isinstance(value, list) and len(value) == 2 and isinstance(value[0], str),
+    }
+    exec(compile(ast.Module(body=body, type_ignores=[]), str(SOURCE), "exec"), namespace)  # noqa: S102
+    return namespace
+
+
+class _NodeGraph:
+    def __init__(self, nodes):
+        self._nodes = nodes
+
+    def has_node(self, node_id):
+        return node_id in self._nodes
+
+    def get_node(self, node_id):
+        return self._nodes[node_id]
+
+
+class _NoChange:
+    async def get(self, node_id):
+        return False
+
+
+async def _immediate_signature(namespace, node_class, node_id):
+    key_type = namespace["CacheKeySetInputSignature"]
+    graph = _NodeGraph({node_id: {"class_type": node_class.__name__, "inputs": {"prompt": "same"}}})
+    cache = key_type(graph, [node_id], _NoChange())
+    return await cache.get_immediate_node_signature(graph, node_id, {})
+
+
+def test_v3_hidden_and_not_idempotent_cache_signature_behavior():
+    """固定 SDK 行为：V3 INPUT_TYPES() hidden 值为元组，include_unique_id_in_input 返回 False；
+    node_id 并入签名来自 not_idempotent=True；PROMPT 不是签名输入。保留现有声明。"""
+    from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
+    from mediatoolkit.nodes.video.h3_regeneration import (
+        FetchH3Regeneration,
+        SubmitH3FirstFrameRegeneration,
+        SubmitH3ReferenceRegeneration,
+        SubmitH3TextRegeneration,
+    )
+    from mediatoolkit.nodes.video.select_video_with_confirmation import SelectVideoWithConfirmation
+
+    namespace = official_cache_types_with_hidden()
+    real = [
+        SubmitH3TextRegeneration,
+        SubmitH3FirstFrameRegeneration,
+        SubmitH3ReferenceRegeneration,
+        FetchH3Regeneration,
+        SelectVideoWithConfirmation,
+        GenerateImageByAPI,
+    ]
+    namespace["nodes"].NODE_CLASS_MAPPINGS = {cls.__name__: cls for cls in real}
+    try:
+        assert all(namespace["include_unique_id_in_input"](cls.__name__) is False for cls in real)
+        for node_class in real:
+            signature = asyncio.run(_immediate_signature(namespace, node_class, "node-7"))
+            assert ("node-7" in signature) is (node_class is not GenerateImageByAPI), node_class.__name__
+            assert "PROMPT" not in str(signature), node_class.__name__
+            assert "same" in str(signature), node_class.__name__
+    finally:
+        namespace["nodes"].NODE_CLASS_MAPPINGS = {}
+
+    class V1Shape:
+        @classmethod
+        def INPUT_TYPES(cls):
+            return {"hidden": {"unique_id": "UNIQUE_ID"}}
+
+    namespace["nodes"].NODE_CLASS_MAPPINGS = {"V1Shape": V1Shape}
+    assert namespace["include_unique_id_in_input"]("V1Shape") is True
+

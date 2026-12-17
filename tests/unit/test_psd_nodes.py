@@ -174,16 +174,19 @@ def test_combine_psd_units_freezes_intra_unit_offset_zeroing():
     assert merged[0]["x"] == 0 and merged[0]["y"] == 0
 
 
-def test_iterate_psd_layers_frozen_info_parse_defect():
+def test_iterate_psd_layers_metadata_forms():
     from mediatoolkit.nodes.psd.iterate_psd_layers import IteratePSDLayers
 
-    # is_input_list 节点：图层信息经 list 包装（旧缺陷：解析恒失败，不裁剪）
     image = [torch.zeros((1, 10, 10, 3))]
-    layer_info = ['{"width": 3, "height": 4}']
-    output = IteratePSDLayers.execute(image, layer_info)
-    result = output.result[0]
-    # 冻结缺陷：meta 未解包解析失败 → 张量保持 10x10 不裁剪
+    # 2026-12-16 认可契约：JSON 对象元数据撞 isinstance(parsed, list) 守卫，不裁剪
+    object_meta = ['{"width": 3, "height": 4}']
+    result = IteratePSDLayers.execute(image, object_meta).result[0]
     assert result[0].shape == (1, 10, 10, 3)
+    # 有效 JSON 数组元数据触发裁剪（旧测试只测对象形态，未覆盖此行为）
+    array_meta = ['[{"width": 4, "height": 3}]']
+    cropped = IteratePSDLayers.execute(image, array_meta).result[0]
+    assert cropped[0].shape == (1, 3, 4, 3)
+    # 真实 PSD 直连、多图层与缺失/损坏元数据见 test_psd_iterate_layers.py
 
 
 def test_filter_psd_layers_select_and_empty_result():

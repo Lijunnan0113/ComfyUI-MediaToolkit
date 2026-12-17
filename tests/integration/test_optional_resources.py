@@ -37,6 +37,23 @@ except RuntimeError as error:
     assert 'psd-tools' in str(error)
 else:
     raise AssertionError('missing psd-tools must fail explicitly')
+# NB-02 方案场景：缺写入库时仍可构建图层，保存明确失败且不留下产物。
+import tempfile
+from pathlib import Path
+import torch
+from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
+from mediatoolkit.nodes.psd.save_psd import SavePSD
+layers = BuildPSDLayers.execute([torch.zeros((1, 4, 4, 3))], '所有单元合成', 100, '正常', '向下', 0, '#FFFFFF', True).result[0]
+assert len(layers) == 1 and layers[0]['width'] == 4 and layers[0]['height'] == 4
+target = tempfile.mkdtemp()
+try:
+    SavePSD.execute('missing-writer', None, None, [layers], None, target)
+except RuntimeError as error:
+    assert 'pytoshop' in str(error)
+else:
+    raise AssertionError('missing pytoshop must fail explicitly')
+assert not list(Path(target).glob('*.psd'))
+assert not list(Path(target).glob('*.png'))
 """
     result = subprocess.run([sys.executable, "-c", script, str(root)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
