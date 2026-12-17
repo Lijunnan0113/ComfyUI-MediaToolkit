@@ -117,7 +117,7 @@
   },
   {
     "path": "docs/PSD与提示词队列缺陷修复设计.md",
-    "sha256": "2b9f52041b2af0e64f2ad5d26a030dc353b0dcf0074218fc18a26664120482f0"
+    "sha256": "f263968ec95f7337caebaa26ec683515b5a372b09aa48b2c6f509b2a1a602e69"
   },
   {
     "path": "docs/nodes/MediaToolkit_AlignImagesByFeatures.md",
@@ -1169,15 +1169,15 @@
   },
   {
     "path": "openspec/changes/fix-psd-save-multiple-sources/proposal.md",
-    "sha256": "09d2fbc3df989c0154f33c2aeb96d37938463963d507ac6fe555cb2f935e42ac"
+    "sha256": "1887207ae1333344aed4e3e6d489d60e714be53bb56f0f3beb80898977441baa"
   },
   {
     "path": "openspec/changes/fix-psd-save-multiple-sources/specs/node-package/spec.md",
-    "sha256": "b87722cca03f5e944661885d00554d3f5f4b1e4157e9cf568fd83e7aa26de030"
+    "sha256": "c7d8bbad27afa37018fe7f2c516df4b6a880ff3580749641ec9e48b47fede91b"
   },
   {
     "path": "openspec/changes/fix-psd-save-multiple-sources/tasks.md",
-    "sha256": "0febdabbaebf31e03bbe5798e304afc44e6731ce90c27a70026bc25226180efe"
+    "sha256": "a550774353d71c89d93060c2b67a90d8788c57c9f6eface37e8d8ceedb705fb7"
   },
   {
     "path": "openspec/project.md",
