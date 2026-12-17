@@ -38,6 +38,13 @@ def _fingerprint(**overrides):
     return PromptBatchQueue.fingerprint_inputs(**{**BASE_INPUTS, **overrides})
 
 
+@pytest.fixture(autouse=True)
+def _restore_global_random_state():
+    state = random.getstate()
+    yield
+    random.setstate(state)
+
+
 @pytest.mark.parametrize("field,value", FIELD_CHANGES, ids=[field for field, _ in FIELD_CHANGES])
 def test_fingerprint_changes_for_each_of_ten_inputs(field, value):
     base = _fingerprint()

@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "f6f82cfaa5e4b07e961b07e2d1a4a61d637c83fd525d65bd6a9feba29c1ba956"
+    "sha256": "f099538ab66bf0a4721f1a8643ce4209593f917860641b56b1c956a9d981a183"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -1120,6 +1120,18 @@
     "sha256": "b3daab08fe08f10471879f8113cbd4c098258564623da0d136a668da2144a613"
   },
   {
+    "path": "openspec/changes/archive/2026-12-17-fix-prompt-queue-fingerprint-and-rng/proposal.md",
+    "sha256": "7e5c4967ecf87b3f98a2040b1c780e2c88a84fa4eadb501b5e3b1766d4660f6b"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-17-fix-prompt-queue-fingerprint-and-rng/specs/node-package/spec.md",
+    "sha256": "ac0edb8db11351690496eef74487d58dbdd2dd2f13493836b78474eebeb3ef63"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-17-fix-prompt-queue-fingerprint-and-rng/tasks.md",
+    "sha256": "75fef9e3eca3dbcf4aa4862c5922072a3aeabd6f5858b6cf16b1e4bfaef4f929"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-17-fix-psd-blend-mode-mapping/proposal.md",
     "sha256": "fa82ecced50ea570637cb260193013bd22ed59cfbc937b18cb41ee9cbcc95398"
   },
@@ -1156,18 +1168,6 @@
     "sha256": "66fe746dc014d296a87e6989beffd14c5794e6d8c46d2b6db4b9ace336175272"
   },
   {
-    "path": "openspec/changes/fix-prompt-queue-fingerprint-and-rng/proposal.md",
-    "sha256": "7e5c4967ecf87b3f98a2040b1c780e2c88a84fa4eadb501b5e3b1766d4660f6b"
-  },
-  {
-    "path": "openspec/changes/fix-prompt-queue-fingerprint-and-rng/specs/node-package/spec.md",
-    "sha256": "ac0edb8db11351690496eef74487d58dbdd2dd2f13493836b78474eebeb3ef63"
-  },
-  {
-    "path": "openspec/changes/fix-prompt-queue-fingerprint-and-rng/tasks.md",
-    "sha256": "f83d751eae67e30904301d774951647923c4ecdf7d976d366ddb98f782d331dc"
-  },
-  {
     "path": "openspec/changes/fix-psd-effect-blocks/proposal.md",
     "sha256": "dd3ff9c51fd898549c6d84c7c3518f6fe23236fec1b918500d3295963af2534b"
   },
@@ -1201,7 +1201,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "f100de3f98f6e9a7c84e79ff8aa09986c9af0df5d1956b2d50f65f87c850f5aa"
+    "sha256": "c9ef874015aafacef0bfa24f042c7d55619fde4e0413f6f07affc77cd77d5cab"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",
