@@ -42,8 +42,34 @@
 #### Scenario: Bound media assignment before writing
 
 - **WHEN** 多个哨兵批次数不同，或哨兵同时收到新增的多个媒体来源
-- **THEN** 哨兵按索引对齐，输出批次数取最大值，缺席的哨兵不贡献层。新多来源媒体可按一份广播或每批一份分配。已有单张量和单个带名序列沿用现有切片与回退
+- **THEN** 哨兵按索引对齐，输出批次数取最大值，缺席的哨兵不贡献层。新多来源媒体可按一份广播或每批一份分配。已有单张量、单元素包装中的单个多帧张量及单个带名序列沿用现有切片与回退
 - **AND** 新组合有无法分配的来源时，在创建目录、编码和写入前以中文 ValueError 指明端口、来源数和目标批数，不产生部分产物。其他编码或写入失败仍按 NB-05 处理
+
+#### Scenario: Preserve single-element multi-frame sequence slicing in sentinel batches
+
+- **GIVEN** 一个含红、蓝两帧的多帧张量 X 与对应 0.25、0.75 掩码
+- **WHEN** 在批次哨兵路径分别传入 `[X]`、`[[X]]`、`[NamedImageList([X])]` 并按三个输出批次保存
+- **THEN** 三个文件依次只有一张图像层，alpha 分别为 63、191、63；前两批按帧切分，第三批回退首帧
+- **AND** 无哨兵时带名序列仍保留 `.names` 与多帧名称后缀
+
+#### Scenario: Validate every output batch before creating files
+
+- **WHEN** 批次哨兵有多个输出批次，且新增多来源媒体在任一批出现空掩码、空图像帧、图像与掩码空间尺寸不一致，或单个掩码广播到异尺寸图像来源而无法兼容
+- **THEN** 在创建输出目录、调用编码器和写入任何文件前抛出中文 ValueError，指明端口与批次或来源定位；不产生输出目录、编码器调用或部分文件
+- **AND** 单张图像来源只有一帧却配有多张掩码且无法确定配对时，同样在写入前报错，不静默忽略多余掩码；哨兵按批次逐一分配图像的既有合法形式保持可用
+- **AND** 真实编码、磁盘写入或预览失败仍保留 NB-05 的部分产物与异常传播行为，不以写盘后删除补救
+
+#### Scenario: Reject unassigned common layers without target batches
+
+- **GIVEN** 扁平公共图层与批次哨兵混合，哨兵的目标批次列表为 `[]`，无论来源顺序如何
+- **WHEN** 调用保存
+- **THEN** 在创建目录与写入前抛出提及图层端口的中文 ValueError，不静默丢弃公共层
+- **AND** `[[], []]` 表示两个可接收公共层的目标批次；其他哨兵存在有效目标批次时仍按最大批次数广播公共层
+
+#### Scenario: Reject unrecognized nested layer sources
+
+- **WHEN** 混合图层来源中含有无法识别的嵌套图层来源，或扁平来源、混合列表及哨兵批次中含有非法图层项
+- **THEN** 在创建目录和编码前抛出中文 ValueError 指出图层端口与项位置，不静默忽略或无条件递归拍平；既有的单层包装、多扁平来源与哨兵包装继续有效
 
 #### Scenario: Prepare image-mask pairing and batch order without writing
 
