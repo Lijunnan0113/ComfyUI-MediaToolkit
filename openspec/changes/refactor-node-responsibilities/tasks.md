@@ -1,6 +1,6 @@
 # 实施与验收任务
 
-[设计](design.md)给出职责分配，[NB-01 至 NB-06](specs/node-package/spec.md)给出验收条件。当前状态：Phase 1 审查与 P0 规格修订、Phase 2 行为基线补强完成；Phase 3 BuildPSDLayers 内部重构通过独立复核；Phase 4 SavePSD 基线补强与内部重构完成（待独立复核）；Phase 5 未开始。变更保持进行中，不归档。
+[设计](design.md)给出职责分配，[NB-01 至 NB-06](specs/node-package/spec.md)给出验收条件。当前状态：Phase 1 审查与 P0 规格修订、Phase 2 行为基线补强、Phase 3 BuildPSDLayers 内部重构通过独立复核；Phase 4 SavePSD 重构通过独立复核，编码顺序等价性修正完成待复核；Phase 5 API 图像生成架构对照与契约测试补强完成待复核；最终规格合并与归档未执行。变更保持进行中，不归档，不进入最终归档阶段。
 
 ## 0. 规格准备
 
@@ -28,9 +28,10 @@
 - [x] 3.1 分离图层整理与逐批保存，复用既有编码、路径和预览逻辑。核对背景适配、UID 去重及分组后图层顺序。
 - [x] 3.2 按 NB-04 模拟写入并核对实际输入。按 NB-05 在临时目录执行写入，回读文件确认尺寸、图层和顺序，检查 UI 条目及路径失败。自定义路径还需确认没有调用预览渲染。
 - [x] 3.3 单独提交保存阶段。列表丢项或分组异常若需修复，按重构方案 §5 另立变更并重新确定预期。
+- [x] 3.4 修正 SavePSD 批次组内编码执行顺序与首个异常传播（升序编码后反转已编码对象，单/多批次共用）；补充可控编码替身与真实异常回归。
 
 ## 4. API 对照和收尾
 
-- [ ] 4.1 按 NB-06 运行[乱序与并发](../../../tests/integration/test_api_generation_concurrency.py)、[创建拒绝](../../../tests/integration/test_api_reliability.py)和[凭据隔离](../../../tests/integration/test_api_key_widget.py)测试。记录现有职责是否满足，不改真实服务、密钥或计费行为。
+- [x] 4.1 按 NB-06 运行[乱序与并发](../../../tests/integration/test_api_generation_concurrency.py)、[创建拒绝](../../../tests/integration/test_api_reliability.py)和[凭据隔离](../../../tests/integration/test_api_key_widget.py)测试。记录现有职责是否满足，不改真实服务、密钥或计费行为。
 - [ ] 4.2 将采纳的长期架构约束合入重构方案 §2，按 OpenSpec 流程合并验收增量。检查本次差异不含额外节点、接口、依赖或工作流迁移。
 - [ ] 4.3 运行全量测试、Ruff、OpenSpec 严格校验、帮助导出对照及交付校验。分别列出静态、离线、mock、跳过和用户宿主待验收项。完成后归档并检查相对链接和交付清单。

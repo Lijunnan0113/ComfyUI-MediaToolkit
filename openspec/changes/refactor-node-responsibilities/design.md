@@ -90,6 +90,14 @@
 
 2026-12-16 复核结论：现有分工满足要求，保留实现。`_validate_config` 在 `generate_batch` 之前完成，先校验地址/模型再调用 `resolve_api_key`（可能写/删本机记录，发生在任何上传/创建之前）；进度回调仅在协调线程消费完成事件后触发；`CreationRejected` 关闭新编号准入，不影响已发请求计数。D1 未决时保留宿主普通缓存（无 `fingerprint_inputs`、`not_idempotent=False`）；`GenerateImageByAPI` 声明 `hidden=[unique_id]`（供节点 ID 使用）。两条「本轮不改」观察：`api_http.resolve_api_key` 把凭据入口与持久化副作用耦合在传输模块；`ProtocolError`/`PreparationError` 在 `api_diagnostics` 而 `CreationRejected` 在 `api_protocols`。行为验收直接引用 [api-image-generation 规格](../../specs/api-image-generation/spec.md) 与既有回归测试（含 IMG-06/07/17 的乱序、并发、凭据隔离、D1 普通缓存与凭据写删时机），不在 NB-06 复制第二套断言文本。
 
+2026-12-16 Phase 5 架构对照复核（源码、调用路径、模拟传输与前端 stub 证据；未修改运行实现）：
+
+- 职责边界：节点保留 Schema、宿主列表解包、DynamicCombo 解析、配置校验与宿主接缝（`nodes/image/generate_image_by_api.py`）；`api_batch` 负责批次顺序、并发补位、中断传播、结构化已发记账与汇总（`core/api_batch.py`）；`api_protocols` 负责协议能力表、四协议请求/响应、GPT Image 2 尺寸与 RunningHub 上传/轮询（`core/api_protocols.py`）；`api_media` 负责参考图展开、像素校验/编码与解码上限（`core/api_media.py`）；`api_http` 负责注入传输、无重定向、地址/模型校验、请求体与受控错误（`core/api_http.py`）；`api_credentials` 负责本机记录原子写入、权限、遮罩和地址绑定生命周期（`core/api_credentials.py`）；`api_diagnostics` 负责错误归因与脱敏日志（`core/api_diagnostics.py`）；`web/api_linkage.js` 只消费 Schema 下发的 `mediatoolkit.branches`，`web/api_key.js` 负责凭据输入遮罩与地址绑定。静态依赖保持单向，无 core 反向导入节点/入口；核心服务可通过 `Transport`/`BatchControl` 注入的模拟 opener、时钟、取消和记录独立验证。
+- 副作用阶段：配置/协议/地址/模型校验失败时零网络且不触碰凭据记录（新增契约测试）；校验通过后，`resolve_api_key` 的凭据写/删发生在参考图收集、上传或创建之前；运行期先收集参考图并启动日志，再准备素材（RunningHub 上传或 PNG 编码），随后一次性构造共享 `PostBody`，最后按并发上限调度；`sent` 仅在真正进入生成 `opener` 的 `generation_request` 上下文登记；进度只由协调线程在完成/未提交事件后更新；`CreationRejected` 关闭新准入。参考图预检或宿主中断失败发生在凭据写/删之后是当前既有顺序，保持不变。
+- 重复规则与耦合：比例、`active_fields`、`auto_hint` 单一来源为 `PROTOCOL_CAPABILITIES` → `frontend_branches()` → Schema 元数据 → JS，前端不维护第二套比例/有效字段表；Schema DynamicCombo 子控件树、协议键与 `request_format` 标签仍需与能力表手工同步（新增 `tests/integration/test_api_architecture_contract.py` 完整锁定分支字段、选项、默认值与前端元数据）。地址版本段、完整端点标记和路径模型协议表在 `api_http` 与 `api_protocols` 平行维护；GPT Image 2 auto 有效规则和 Google 搜索费用提示分别在能力表、构建器、Schema 提示、诊断/汇总日志中出现（搜索提示分支已补契约测试）。JS 与 Python 的凭据线协议常量（绑定前缀、遮罩字符）为跨语言镜像，现有前端 stub + 后端恢复测试桥接。以上属维护观察，当前值经测试一致，不以形式统一重写。
+- 后续独立变更候选（非本轮缺陷，需证据与优先级后再立项）：① `api_http.send_post`/`download_image_bytes` 的广义 `except Exception` 可把内部 `BatchStopped` 转成 `TransportError`；当前协调线程仍按停止标志传播宿主中断，但边界脆弱（低-中，建议豁免取消哨兵并补边界测试）；② `Transport`/`BatchControl` 的 `current_trace`/`log.private`/`log_prefix` 观测接口靠 duck typing，可显式协议或参数化（低）；③ 协议端点/版本/路径模型元数据与有效设置显示规则可收拢到能力表（低）；④ 已登记的 `resolve_api_key` 持久化耦合与错误类型归属分散，仅随未来凭据/错误相关性变更处理（低）。不拆分 `api_protocols.py` 等按行数判断的模块；分协议强行统一会增加转发层。
+- 测试补强：新增 `tests/integration/test_api_architecture_contract.py` 覆盖 Schema/能力表/前端元数据精确一致、原始外部 DynamicCombo 畸形输入、非法配置不触碰凭据记录与 `REFILL` 标记、Google 搜索费用提示仅活动分支、凭据记录写入失败保留旧记录并清理临时文件、进度不可用/抛错不影响生成。既有 API 回归与 Node.js 前端 stub 均已运行；真实宿主/Vue 渲染、D1 缓存执行语义与线上服务仍留给手动验收。后续缺陷登记见[重构方案](../../../docs/重构方案.md) §5。
+
 ## 6. 对照与回退
 
 - 修改前固定样本和期望值。分别调用核心函数和节点，禁止用新实现计算自身的期望值。
@@ -120,3 +128,4 @@
 - 后续需先补黄金数值基线再评估内聚拆分的算法内联节点：FuseImageDetails、AlignImagesByFeatures、StackImageFocus、CompareMaskSimilarity、DrawMaskContour。RemoveBackgroundBiRefNet 随[重构方案](../../../docs/重构方案.md) §7 功能设计处理。色彩、流程、视频、API 域当前为薄适配，保持现状；视频确认状态机与节点隐藏值翻译边界见 §6 与 NB-02。
 - 测试空窗：三个算法重节点无 golden 基线（`image_mask_golden.npz` 无键）；histogram_match 无数值基线；旧源码 legacy 回归依赖 `MEDIATOOLKIT_LEGACY_SOURCE`；重复错误消息文本无锁定。NB-03/04/05 与 Iterate 基线由本轮 Phase 2 落盘（见 tasks）。
 - 不按代码行数决定拆分；没有第二语义相同消费方前不建 `core/psd_layout.py`；不建通用管理器、多余基类或空包装。
+- 2026-12-16 Phase 4/5 复核新增后续缺陷登记（PSD-D1..D4、RGBA 预览高优先级候选与既有冻结项）见[重构方案](../../../docs/重构方案.md) §5，不在本轮结构重构中修复。
