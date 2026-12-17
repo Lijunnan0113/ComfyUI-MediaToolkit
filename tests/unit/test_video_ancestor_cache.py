@@ -247,4 +247,3 @@ def test_v3_hidden_and_not_idempotent_cache_signature_behavior():
 
     namespace["nodes"].NODE_CLASS_MAPPINGS = {"V1Shape": V1Shape}
     assert namespace["include_unique_id_in_input"]("V1Shape") is True
-

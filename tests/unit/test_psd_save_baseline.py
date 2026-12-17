@@ -275,3 +275,27 @@ def test_background_adapt_preserves_two_bounds_calls(tmp_path, monkeypatch):
         ([(0, 2, 6, 4)], [(0, 2, 6, 4)], (0, 0, 6, 8)),
     ]
     assert records["compiled"][0][:2] == (6, 8)
+
+
+def test_default_directory_multi_batches_write_preview_per_batch(tmp_path, monkeypatch):
+    import folder_paths
+
+    host = tmp_path / "host"
+    host.mkdir()
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(host))
+    image = torch.zeros((2, 4, 4, 3), dtype=torch.float32)
+    sentinel = BuildPSDLayers.execute(image, "单个单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
+    output = SavePSD.execute("multi", None, None, [sentinel], None, "")
+
+    assert sorted(path.name for path in host.iterdir()) == [
+        "multi_1_00001_.png",
+        "multi_1_00001_.psd",
+        "multi_2_00001_.png",
+        "multi_2_00001_.psd",
+    ]
+    assert [dict(item) for item in output.ui.results] == [
+        {"filename": "multi_1_00001_.png", "subfolder": "", "type": "output"},
+        {"filename": "multi_1_00001_.psd", "subfolder": "", "type": "output"},
+        {"filename": "multi_2_00001_.png", "subfolder": "", "type": "output"},
+        {"filename": "multi_2_00001_.psd", "subfolder": "", "type": "output"},
+    ]

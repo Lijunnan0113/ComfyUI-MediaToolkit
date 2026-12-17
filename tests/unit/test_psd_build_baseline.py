@@ -248,3 +248,115 @@ def test_build_does_not_query_host_output_directory(monkeypatch):
         [_image(4, 3, 0.2), _image(2, 5, 0.8)], "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True
     ).result[0]
     assert len(layers) == 2
+
+
+def _gradient_pair():
+    first_single = torch.arange(12, dtype=torch.float32).reshape(4, 3) / 11.0
+    second_single = torch.arange(10, dtype=torch.float32).reshape(2, 5) / 9.0
+    first_image = first_single.unsqueeze(0).unsqueeze(-1).expand(1, 4, 3, 3).contiguous()
+    second_image = second_single.unsqueeze(0).unsqueeze(-1).expand(1, 2, 5, 3).contiguous()
+    masks = [(1.0 - first_single).unsqueeze(0), (1.0 - second_single).unsqueeze(0)]
+    return first_image, second_image, masks
+
+
+def _named_sequence(first_image, second_image):
+    _, chain = ConnectPSDImages.execute([first_image], ["甲"], None).result
+    sequence, _ = ConnectPSDImages.execute([second_image], ["乙"], [chain]).result
+    return sequence
+
+
+def test_named_sequence_down_resize_image_and_mask_numeric_baseline():
+    first_image, second_image, masks = _gradient_pair()
+    layers = BuildPSDLayers.execute(
+        _named_sequence(first_image, second_image), "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True, masks
+    ).result[0]
+    assert _summary(layers) == [("甲", 0, 0, 3, 4, None, 0), ("乙", 0, 4, 3, 1, None, 1)]
+    assert torch.equal(layers[0]["image"], first_image[0])
+    assert torch.equal(layers[0]["mask"], masks[0][0])
+
+    expected_image = torch.tensor([17 / 54, 27 / 54, 37 / 54], dtype=torch.float32)
+    expected_mask = torch.tensor([37 / 54, 27 / 54, 17 / 54], dtype=torch.float32)
+    resized_image, resized_mask = layers[1]["image"], layers[1]["mask"]
+    assert resized_image.shape == (1, 3, 3) and resized_mask.shape == (1, 3)
+    assert resized_image.dtype == torch.float32 and resized_image.device.type == "cpu"
+    assert resized_mask.dtype == torch.float32 and resized_mask.device.type == "cpu"
+    for channel in range(3):
+        assert torch.allclose(resized_image[0, :, channel], expected_image, rtol=0, atol=1e-6)
+    assert torch.allclose(resized_mask[0], expected_mask, rtol=0, atol=1e-6)
+    # 图像与掩码空间对应：反向渐变掩码在缩放后仍为 1 - 图像单通道
+    assert torch.allclose(resized_mask[0], 1.0 - resized_image[0, :, 0], rtol=0, atol=1e-6)
+
+
+def test_named_sequence_overlap_resize_image_and_mask_numeric_baseline():
+    first_image, second_image, masks = _gradient_pair()
+    layers = BuildPSDLayers.execute(
+        _named_sequence(first_image, second_image), "所有单元合成", 100, "正常", "叠加", 0, "#FFFFFF", True, masks
+    ).result[0]
+    assert _summary(layers) == [("甲", 0, 0, 3, 4, None, 0), ("乙", 0, 0, 3, 4, None, 1)]
+    expected = torch.tensor(
+        [4 / 108, 24 / 108, 44 / 108, 19 / 108, 39 / 108, 59 / 108, 49 / 108, 69 / 108, 89 / 108, 64 / 108, 84 / 108, 104 / 108],
+        dtype=torch.float32,
+    ).reshape(4, 3)
+    resized_image, resized_mask = layers[1]["image"], layers[1]["mask"]
+    assert resized_image.shape == (4, 3, 3) and resized_mask.shape == (4, 3)
+    assert resized_image.dtype == torch.float32 and resized_image.device.type == "cpu"
+    assert resized_mask.dtype == torch.float32 and resized_mask.device.type == "cpu"
+    for channel in range(3):
+        assert torch.allclose(resized_image[..., channel], expected, rtol=0, atol=1e-6)
+    assert torch.allclose(resized_mask, 1.0 - expected, rtol=0, atol=1e-6)
+
+
+def test_plain_list_batch_expand_scales_but_all_mode_does_not():
+    first_image, second_image, masks = _gradient_pair()
+    expanded = BuildPSDLayers.execute(
+        [first_image, second_image], "批次展开为图层", 100, "正常", "向下", 0, "#FFFFFF", True, masks
+    ).result[0]
+    assert _summary(expanded) == [("图层1 1", 0, 0, 3, 4, None, 0), ("图层1 2", 0, 4, 3, 1, None, 1)]
+    assert torch.allclose(
+        expanded[1]["image"][0, :, 0],
+        torch.tensor([17 / 54, 27 / 54, 37 / 54], dtype=torch.float32),
+        rtol=0,
+        atol=1e-6,
+    )
+    assert torch.allclose(
+        expanded[1]["mask"][0],
+        torch.tensor([37 / 54, 27 / 54, 17 / 54], dtype=torch.float32),
+        rtol=0,
+        atol=1e-6,
+    )
+
+    flat = BuildPSDLayers.execute(
+        [first_image, second_image], "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True, masks
+    ).result[0]
+    assert _summary(flat) == [("图层1", 0, 0, 3, 4, 0, 0), ("图层1", 0, 4, 5, 2, 1, 0)]
+    assert torch.equal(flat[1]["image"], second_image[0])
+    assert torch.equal(flat[1]["mask"], masks[1][0])
+
+
+def test_named_sequence_each_mode_keeps_original_size():
+    first_image, second_image, _ = _gradient_pair()
+    sentinel = BuildPSDLayers.execute(
+        _named_sequence(first_image, second_image), "单个单元合成", 100, "正常", "向下", 0, "#FFFFFF", True
+    ).result[0]
+    batches = sentinel[LAYER_BATCHES_KEY]
+    assert len(batches) == 1 and len(batches[0]) == 2
+    assert _summary(batches[0]) == [("甲", 0, 0, 3, 4, None, None), ("乙", 0, 0, 5, 2, None, None)]
+    assert torch.equal(batches[0][0]["image"], first_image[0])
+    assert torch.equal(batches[0][1]["image"], second_image[0])
+
+
+def test_multi_source_batch_expand_inserts_spacers():
+    first = torch.zeros((2, 4, 3, 3))
+    second = torch.zeros((2, 2, 5, 3))
+    layers = BuildPSDLayers.execute(
+        [first, second], "批次展开为图层", 100, "正常", "向下", 2, "#FF0000", False
+    ).result[0]
+    assert _summary(layers) == [
+        ("图层1 1", 0, 0, 3, 4, None, 0),
+        ("Spacing 1", 0, 4, 3, 2, None, None),
+        ("图层1 2", 0, 6, 3, 4, None, 1),
+        ("Spacing 3", 0, 10, 5, 2, None, None),
+        ("图层1 3", 0, 12, 5, 2, None, 2),
+        ("Spacing 5", 0, 14, 5, 2, None, None),
+        ("图层1 4", 0, 16, 5, 2, None, 3),
+    ]

@@ -105,14 +105,15 @@ class _DependencyScanner:
         return bindings
 
     def _check_import_target(self, module: str, rel: str, line: int, target: str, symbol: str | None) -> None:
-        label = f"{target}.{symbol}" if symbol and target else (symbol or target)
-        if module.startswith("core") and (_is_node_module(target) or _is_extension(target)):
-            self._add("reverse_import", rel, line, label)
+        # `from .. import nodes` / `from mediatoolkit import nodes`：目标为空时别名本身是包根模块名
+        full = f"{target}.{symbol}" if symbol and target else (symbol or target)
+        if module.startswith("core") and (_is_node_module(full) or _is_extension(full)):
+            self._add("reverse_import", rel, line, full)
         elif _is_node_module(module):
-            if _is_extension(target):
-                self._add("reverse_import", rel, line, label)
-            elif _is_node_module(target) and target != module:
-                self._add("node_module_import", rel, line, label)
+            if _is_extension(full):
+                self._add("reverse_import", rel, line, full)
+            elif _is_node_module(full) and full != module:
+                self._add("node_module_import", rel, line, full)
 
     def _check_call(
         self, call: ast.Call, module: str, rel: str, bindings: dict[str, str], enclosing_class: str | None
@@ -245,6 +246,24 @@ def later():
     assert all(item["target"] == "NodeA" for item in calls)
 
 
+def test_detects_package_root_import_forms(tmp_path):
+    _write(tmp_path, "nodes/node_a.py", NODE_A)
+    _write(tmp_path, "extension.py", "NODE_CLASSES = ()\n")
+    _write(tmp_path, "__init__.py", "")
+    _write(tmp_path, "core/bad_root.py", """
+from .. import nodes
+from .. import extension as ext
+from mediatoolkit import nodes
+from mediatoolkit import extension as mt_ext
+""")
+    violations = scan_package(tmp_path)
+    reverse = [item for item in violations if item["kind"] == "reverse_import"]
+    assert {item["file"] for item in reverse} == {"core/bad_root.py"}
+    assert sorted(item["line"] for item in reverse) == [2, 3, 4, 5]
+    assert sum("nodes" in item["target"] for item in reverse) == 2
+    assert sum("extension" in item["target"] for item in reverse) == 2
+
+
 def test_allows_legitimate_host_adapters_and_document_scope(tmp_path):
     _write(tmp_path, "nodes/node_a.py", NODE_A)
     _write(tmp_path, "core/helpers.py", CORE_HELPERS)
@@ -264,6 +283,7 @@ class NodeC:
     _write(tmp_path, "extension.py", "from .nodes.node_a import NodeA\nfrom .nodes.node_c import NodeC\nNODE_CLASSES = (NodeA, NodeC)\n")
     _write(tmp_path, "__init__.py", "")
     _write(tmp_path, "core/host_adapter.py", "import folder_paths\nfrom comfy_api.latest import io\n")
+    _write(tmp_path, "nodes/node_d.py", "from .. import core\n")
 
     assert scan_package(tmp_path) == []
 
