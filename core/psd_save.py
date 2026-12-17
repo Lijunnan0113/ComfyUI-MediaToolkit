@@ -65,13 +65,46 @@ def dedupe_layers(layer_rows):
     return result
 
 
-def _flat_source_layers(item):
-    """返回扁平来源项的图层列表；不是扁平来源时返回 None。"""
+def _parse_flat_source_layers(item, position):
+    """解析扁平来源，拒绝无法识别的嵌套项与非法图层项。"""
     if is_layer_dict(item):
         return [item]
     if isinstance(item, list):
-        return [layer for layer in item if is_layer_dict(layer)]
-    return None
+        for layer_index, layer in enumerate(item):
+            if not is_layer_dict(layer):
+                kind = "无法识别的嵌套项" if isinstance(layer, list) else "非法图层项"
+                raise ValueError(
+                    f"图层端口：第 {position} 个扁平来源的第 {layer_index + 1} 项为{kind}"
+                    f"（实际 {type(layer).__name__}，共 {len(item)} 项）"
+                )
+        return item
+    raise ValueError(
+        f"图层端口：第 {position} 项既不是扁平图层列表也不是批次哨兵（实际 {type(item).__name__}）"
+    )
+
+
+def _sentinel_batches_for_merge(item, position):
+    """校验批次哨兵结构；合法批次列表按原样返回。"""
+    raw_batches = item.get(LAYER_BATCHES_KEY)
+    if raw_batches is None:
+        return []
+    if not isinstance(raw_batches, list):
+        raise ValueError(
+            f"图层端口：第 {position} 个批次哨兵的批次值必须为列表（实际 {type(raw_batches).__name__}）"
+        )
+    for batch_index, batch_layers in enumerate(raw_batches):
+        if not isinstance(batch_layers, list):
+            raise ValueError(
+                f"图层端口：第 {position} 个批次哨兵的第 {batch_index + 1} 批必须为图层列表"
+                f"（实际 {type(batch_layers).__name__}）"
+            )
+        for layer_index, layer in enumerate(batch_layers):
+            if not is_layer_dict(layer):
+                raise ValueError(
+                    f"图层端口：第 {position} 个批次哨兵的第 {batch_index + 1} 批"
+                    f"第 {layer_index + 1} 项为非法图层项（实际 {type(layer).__name__}）"
+                )
+    return raw_batches
 
 
 def _transform_flat_source_layers(item_idx, item_layers):
@@ -110,7 +143,8 @@ def merge_layer_sources(layer_data_in):
 
     标量/单来源宿主管包装沿用原有单层探测；混合来源中的扁平项按来源顺序与
     坐标/层序规则处理，并复制到每个输出批次。每批字典互相独立，后续去重只在
-    单个文件内进行。
+    单个文件内进行。无法识别的嵌套来源、非法图层项以及存在公共层却无目标批次
+    的情况在写入前报中文 ValueError。
     """
     if isinstance(layer_data_in, list) and len(layer_data_in) == 1:
         first = layer_data_in[0]
@@ -118,7 +152,23 @@ def merge_layer_sources(layer_data_in):
         if not first_is_layer_dict:
             layer_data_in = first
 
-    if not isinstance(layer_data_in, list) or len(layer_data_in) == 0:
+    if layer_data_in is None:
+        return None
+
+    if isinstance(layer_data_in, dict):
+        if LAYER_BATCHES_KEY in layer_data_in:
+            _sentinel_batches_for_merge(layer_data_in, 1)
+            return layer_data_in
+        if is_layer_dict(layer_data_in):
+            return [layer_data_in]
+        raise ValueError(
+            f"图层端口：无法识别的图层来源（{type(layer_data_in).__name__} 缺少图层 image 或批次哨兵键）"
+        )
+
+    if not isinstance(layer_data_in, list):
+        raise ValueError(f"图层端口：图层数据必须为图层列表或批次哨兵（实际 {type(layer_data_in).__name__}）")
+
+    if len(layer_data_in) == 0:
         return layer_data_in
 
     if all(is_layer_dict(x) for x in layer_data_in):
@@ -130,36 +180,28 @@ def merge_layer_sources(layer_data_in):
     for item_idx, item in enumerate(layer_data_in):
         if isinstance(item, dict) and LAYER_BATCHES_KEY in item:
             has_batches = True
-            item_batches = item.get(LAYER_BATCHES_KEY) or []
-            if not isinstance(item_batches, list):
-                item_batches = []
+            item_batches = _sentinel_batches_for_merge(item, item_idx + 1)
             parsed.append((item_idx, "sentinel", item_batches))
-            for batch_idx, batch_layers in enumerate(item_batches):
-                if isinstance(batch_layers, list) and batch_idx + 1 > batch_count:
-                    batch_count = batch_idx + 1
+            if len(item_batches) > batch_count:
+                batch_count = len(item_batches)
         else:
-            item_layers = _flat_source_layers(item)
-            if item_layers is None:
-                parsed.append((item_idx, "ignored", None))
-            else:
-                parsed.append((item_idx, "flat", item_layers))
+            item_layers = _parse_flat_source_layers(item, item_idx + 1)
+            parsed.append((item_idx, "flat", item_layers))
 
     if not has_batches:
         combined_layers = []
-        for item_idx, kind, item_layers in parsed:
-            if kind == "flat":
-                combined_layers.extend(_transform_flat_source_layers(item_idx, item_layers))
+        for item_idx, _kind, item_layers in parsed:
+            combined_layers.extend(_transform_flat_source_layers(item_idx, item_layers))
         return combined_layers
+
+    if batch_count == 0 and any(payload for _idx, kind, payload in parsed if kind == "flat"):
+        raise ValueError("图层端口：存在待分配的公共图层，但所有批次哨兵均未提供目标批次（目标批次数 0）")
 
     combined_batches = [[] for _ in range(batch_count)]
     for item_idx, kind, payload in parsed:
         if kind == "sentinel":
             for batch_idx, batch_layers in enumerate(payload):
-                if not isinstance(batch_layers, list) or batch_idx >= batch_count:
-                    continue
                 for layer in batch_layers:
-                    if not isinstance(layer, dict):
-                        continue
                     ld = layer.copy()
                     existing_order = ld.get("layer_order")
                     if isinstance(existing_order, int):
@@ -167,7 +209,7 @@ def merge_layer_sources(layer_data_in):
                     else:
                         ld["layer_order"] = int(item_idx) * 10000
                     combined_batches[batch_idx].append(ld)
-        elif kind == "flat":
+        else:
             transformed = _transform_flat_source_layers(item_idx, payload)
             for batch_idx in range(batch_count):
                 combined_batches[batch_idx].extend(layer.copy() for layer in transformed)
@@ -212,7 +254,13 @@ def layer_sort_key(layer):
 
 def _validate_image_tensor(tensor, *, count=None, index=None):
     if tensor.dim() in (3, 4):
-        return
+        if all(int(size) > 0 for size in tensor.shape):
+            return
+        if count is not None and index is not None:
+            raise ValueError(
+                f"图像端口：来源张量不能为空帧（共 {count} 项，第 {index + 1} 项形状 {tuple(tensor.shape)}）"
+            )
+        raise ValueError(f"图像端口：输入张量不能为空帧（形状 {tuple(tensor.shape)}）")
     if count is not None and index is not None:
         raise ValueError(
             f"图像端口：来源张量维度必须为 3 或 4（共 {count} 项，第 {index + 1} 项为 {tensor.dim()} 维）"
@@ -222,7 +270,13 @@ def _validate_image_tensor(tensor, *, count=None, index=None):
 
 def _validate_mask_tensor(tensor, *, count=None, index=None):
     if tensor.dim() in (2, 3):
-        return
+        if all(int(size) > 0 for size in tensor.shape):
+            return
+        if count is not None and index is not None:
+            raise ValueError(
+                f"遮罩端口：来源张量不能为空帧（共 {count} 项，第 {index + 1} 项形状 {tuple(tensor.shape)}）"
+            )
+        raise ValueError(f"遮罩端口：输入张量不能为空帧（形状 {tuple(tensor.shape)}）")
     if count is not None and index is not None:
         raise ValueError(
             f"遮罩端口：来源张量维度必须为 2 或 3（共 {count} 项，第 {index + 1} 项为 {tensor.dim()} 维）"
@@ -362,15 +416,18 @@ def _image_groups_from_payload(kind, payload):
     return groups
 
 
-def collect_image_frames(image):
-    """展开 image 输入为 (final_images, final_names)，保留列表/张量与命名分支。"""
-    kind, payload = _classify_image_payload(image)
-    final_images = []
-    final_names = []
-    for frames, names in _image_groups_from_payload(kind, payload):
-        final_images.extend(frames)
-        final_names.extend(names)
-    return final_images, final_names
+def _ensure_mask_not_more_than_frames(mask_batch_count, frame_count):
+    if mask_batch_count > frame_count and mask_batch_count > 1:
+        raise ValueError(f"遮罩端口：掩码帧数 {mask_batch_count} 多于图像帧数 {frame_count}，无法确定配对")
+
+
+def _validate_mask_frame_shape(image_frame, mask_frame, position):
+    image_h, image_w = int(image_frame.shape[0]), int(image_frame.shape[1])
+    mask_h, mask_w = int(mask_frame.shape[0]), int(mask_frame.shape[1])
+    if (image_h, image_w) != (mask_h, mask_w):
+        raise ValueError(
+            f"遮罩端口：第 {position} 个图像帧尺寸 {image_w}x{image_h} 与掩码尺寸 {mask_w}x{mask_h} 不一致"
+        )
 
 
 def _masks_for_global_tensor(mask_tensor, frame_count):
@@ -381,6 +438,7 @@ def _masks_for_global_tensor(mask_tensor, frame_count):
         return []
     if batch_count <= 0:
         raise ValueError("遮罩端口：掩码批次为空，无法配对图像帧")
+    _ensure_mask_not_more_than_frames(batch_count, frame_count)
     flipped = torch.flip(mask_tensor, [0]) if batch_count > 1 else mask_tensor
     masks = []
     for frame_index in range(frame_count):
@@ -401,6 +459,7 @@ def _masks_for_single_source(mask_tensor, frame_count):
         return []
     if batch_count <= 0:
         raise ValueError("遮罩端口：掩码批次为空，无法配对图像帧")
+    _ensure_mask_not_more_than_frames(batch_count, frame_count)
     if batch_count == 1:
         return [mask_tensor[0]] * frame_count
     flipped = torch.flip(mask_tensor, [0])
@@ -422,6 +481,8 @@ def _build_image_entries(image, mask):
     if total_frames == 0:
         if mask_kind == "sources":
             raise ValueError(f"遮罩端口：多来源遮罩数量 {len(mask_payload)} 缺少可配对的图像来源")
+        if image_kind != "none":
+            raise ValueError("图像端口：图像来源不能为空（没有可保存的图像帧）")
         return []
     if mask_kind == "none":
         entries = []
@@ -439,13 +500,20 @@ def _build_image_entries(image, mask):
             flat_names.extend(names)
         flat_frames.reverse()
         flat_names.reverse()
-        return list(zip(flat_frames, layer_masks, flat_names))
+        entries = []
+        for position, (frame, mask_frame, name) in enumerate(
+            zip(flat_frames, layer_masks, flat_names), 1
+        ):
+            _validate_mask_frame_shape(frame, mask_frame, position)
+            entries.append((frame, mask_frame, name))
+        return entries
     if len(mask_payload) != len(groups):
         raise ValueError(f"遮罩端口：多来源遮罩数量 {len(mask_payload)} 与图像来源数量 {len(groups)} 无法配对")
     entries = []
     for (frames, names), mask_tensor in zip(groups, mask_payload):
         masks = _masks_for_single_source(mask_tensor, len(frames))
         for frame, mask_frame, name in zip(frames, masks, names):
+            _validate_mask_frame_shape(frame, mask_frame, len(entries) + 1)
             entries.append((frame, mask_frame, name))
     entries.reverse()
     return entries
@@ -542,37 +610,6 @@ def build_encoded_layers(layers_to_process, bg_layer, min_x, min_y):
     return output_layers, did_group_batches
 
 
-def select_batch_inputs(image, mask, batch_index):
-    """为哨兵字典的第 batch_index 批选择图像/掩码切片（含首项回退规则）。"""
-    batch_image = None
-    if image is not None:
-        if hasattr(image, "shape") and len(image.shape) == 4:
-            if image.shape[0] == 1:
-                batch_image = image
-            elif batch_index < image.shape[0]:
-                batch_image = image[batch_index].unsqueeze(0)
-            else:
-                batch_image = image[0].unsqueeze(0)
-        elif isinstance(image, list):
-            if len(image) == 1:
-                batch_image = image
-            elif batch_index < len(image):
-                batch_image = [image[batch_index]]
-            else:
-                batch_image = [image[0]]
-
-    batch_mask = None
-    if mask is not None:
-        if hasattr(mask, "shape") and len(mask.shape) == 3:
-            if mask.shape[0] == 1:
-                batch_mask = mask
-            elif batch_index < mask.shape[0]:
-                batch_mask = mask[batch_index].unsqueeze(0)
-            else:
-                batch_mask = mask[0].unsqueeze(0)
-    return batch_image, batch_mask
-
-
 def _normalize_batch_mask(mask_tensor):
     if mask_tensor.dim() == 2:
         return mask_tensor.unsqueeze(0)
@@ -605,14 +642,17 @@ def _select_legacy_batch_mask(mask, batch_index):
 
 def _select_named_batch_image(sequence, batch_index):
     if len(sequence) == 1:
-        return sequence[0]
+        item = sequence[0]
+        if isinstance(item, torch.Tensor) and item.dim() == 4 and int(item.shape[0]) > 1:
+            return _select_legacy_batch_image(item, batch_index)
+        return item
     if batch_index < len(sequence):
         return [sequence[batch_index]]
     return [sequence[0]]
 
 
 def plan_batch_media(image, mask, batch_count):
-    """为哨兵批次分配媒体：保留旧切片/回退，并按规则分配新增多来源。"""
+    """为哨兵批次分配媒体：保留旧切片/回退，并在写入前校验所有批次。"""
     image_kind, image_payload = _classify_image_payload(image)
     mask_kind, mask_payload = _classify_mask_payload(mask)
     if image_kind == "none" and mask_kind == "sources":
@@ -629,7 +669,11 @@ def plan_batch_media(image, mask, batch_count):
         if batch_count <= 0 or (source_count != 1 and source_count != batch_count):
             raise ValueError(f"图像端口：多来源数量 {source_count} 与输出批次数 {batch_count} 无法配对")
         if source_count == 1:
-            batch_images = [image_payload[0] for _ in range(batch_count)]
+            only_source = image_payload[0]
+            if only_source.dim() == 4 and int(only_source.shape[0]) > 1:
+                batch_images = [_select_legacy_batch_image(only_source, index) for index in range(batch_count)]
+            else:
+                batch_images = [only_source for _ in range(batch_count)]
         else:
             batch_images = list(image_payload)
 
@@ -649,7 +693,13 @@ def plan_batch_media(image, mask, batch_count):
         else:
             batch_masks = [_normalize_batch_mask(item) for item in mask_payload]
 
-    return list(zip(batch_images, batch_masks))
+    batch_media = list(zip(batch_images, batch_masks))
+    for batch_index, (batch_image, batch_mask) in enumerate(batch_media, 1):
+        try:
+            _build_image_entries(batch_image, batch_mask)
+        except ValueError as error:
+            raise ValueError(f"{error}（第 {batch_index} 批）") from error
+    return batch_media
 
 
 def _resolve_output_directory(output_path):
@@ -714,44 +764,53 @@ def save_single(prefix, image, mask, layer_data, bg_config, output_dir, save_pre
     return _save_prepared_single(prefix, layers_to_process, bg_config, output_dir, save_preview)
 
 
-def save_batched(prefix, image, mask, layer_data, bg_config, output_dir, save_preview, batch_media=None):
-    """批次哨兵：逐批选择媒体输入并保存，按原顺序合并产物信息。"""
+def prepare_batch_layers(layer_data, batch_media):
+    """在创建目录或写入前准备并校验全部批次图层。"""
     batches = layer_data.get(LAYER_BATCHES_KEY) or []
-    batch_count = len(batches) if isinstance(batches, list) else 0
-    if batch_media is None:
-        batch_media = plan_batch_media(image, mask, batch_count)
-    merged_ui = {"images": [], "psd_filename": [], "subfolder": []}
+    if not isinstance(batches, list):
+        return []
+    prepared = []
     for i, batch_layers in enumerate(batches):
         if not isinstance(batch_layers, list):
             continue
         batch_image, batch_mask = batch_media[i] if i < len(batch_media) else (None, None)
-        ui = save_single(f"{prefix}_{i + 1}", batch_image, batch_mask, batch_layers, bg_config, output_dir, save_preview)
+        prepared.append((i, prepare_layers(batch_layers, batch_image, batch_mask)))
+    return prepared
+
+
+def _save_prepared_batches(prefix, prepared_batches, bg_config, output_dir, save_preview):
+    merged_ui = {"images": [], "psd_filename": [], "subfolder": []}
+    for i, prepared_layers in prepared_batches:
+        ui = _save_prepared_single(
+            f"{prefix}_{i + 1}", prepared_layers, bg_config, output_dir, save_preview
+        )
         merged_ui["images"].extend(ui.get("images", []) or [])
         merged_ui["psd_filename"].extend(ui.get("psd_filename", []) or [])
         merged_ui["subfolder"].extend(ui.get("subfolder", []) or [])
     return merged_ui
 
 
+def save_batched(prefix, image, mask, layer_data, bg_config, output_dir, save_preview, batch_media=None):
+    """批次哨兵：逐批准备并保存，按原顺序合并产物信息。"""
+    batches = layer_data.get(LAYER_BATCHES_KEY) or []
+    batch_count = len(batches) if isinstance(batches, list) else 0
+    if batch_media is None:
+        batch_media = plan_batch_media(image, mask, batch_count)
+    prepared_batches = prepare_batch_layers(layer_data, batch_media)
+    return _save_prepared_batches(prefix, prepared_batches, bg_config, output_dir, save_preview)
+
+
 def save_psd(prefix, image, mask, layers, bg_config, output_path):
     """保存服务入口：合并来源、准备并校验媒体，再解析目录写入。"""
     layers_val = merge_layer_sources(layers)
+    save_preview = not output_path
     if isinstance(layers_val, dict) and LAYER_BATCHES_KEY in layers_val:
         batches = layers_val.get(LAYER_BATCHES_KEY) or []
         batch_count = len(batches) if isinstance(batches, list) else 0
         batch_media = plan_batch_media(image, mask, batch_count)
+        prepared_batches = prepare_batch_layers(layers_val, batch_media)
         target_dir = _resolve_output_directory(output_path)
-        save_preview = not output_path
-        return save_batched(
-            prefix,
-            image,
-            mask,
-            layers_val,
-            bg_config,
-            target_dir,
-            save_preview,
-            batch_media=batch_media,
-        )
+        return _save_prepared_batches(prefix, prepared_batches, bg_config, target_dir, save_preview)
     prepared_layers = prepare_layers(layers_val, image, mask)
     target_dir = _resolve_output_directory(output_path)
-    save_preview = not output_path
     return _save_prepared_single(prefix, prepared_layers, bg_config, target_dir, save_preview)

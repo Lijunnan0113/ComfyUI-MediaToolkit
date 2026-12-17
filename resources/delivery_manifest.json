@@ -81,7 +81,7 @@
   },
   {
     "path": "core/psd_save.py",
-    "sha256": "14c9c0c5f4d2b13f0edc9e83ee3cf603ead372c77e3ec9b22c010a78eb29be33"
+    "sha256": "41a85c3f5f39fe34fedfe1ca4ce968e69e21a39c1e6efbd0d2340f1ffc51503b"
   },
   {
     "path": "core/psd_upload.py",
@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "0ae7430f34563354173f0cfb8bca10bec6fad1404048af9dca72249f760508ca"
+    "sha256": "1d9047086fe70db8f4eefdaaa2158358fd675e3acec99f21b85100e9466f1f20"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -1173,11 +1173,11 @@
   },
   {
     "path": "openspec/changes/fix-psd-save-multiple-sources/specs/node-package/spec.md",
-    "sha256": "c7d8bbad27afa37018fe7f2c516df4b6a880ff3580749641ec9e48b47fede91b"
+    "sha256": "0d8bd29c5f72b90ddce178d91badda433e26487e93f00eec4711376577684919"
   },
   {
     "path": "openspec/changes/fix-psd-save-multiple-sources/tasks.md",
-    "sha256": "6d4d58d5468de86c9b91cd2b223ff549b3d509e5e02509aacff2224a06f5cc50"
+    "sha256": "83b91145bcb0cc14cd2e3bf6518ecfa09d29f85e6e4e4d355111a6b873a0b9a0"
   },
   {
     "path": "openspec/project.md",

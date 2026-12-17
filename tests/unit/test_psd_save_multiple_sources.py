@@ -942,3 +942,286 @@ def test_shared_unwrap_consumers_keep_existing_ports_and_semantics():
     sequence, _ = ConnectPSDImages.execute([torch.zeros((1, 2, 2, 3))], ["甲", "乙"], None).result
     assert list(sequence.names) == ["甲"]
     assert len(sequence) == 1
+
+
+# ── PSD-D2 独立复核：批次切片、写前校验与公共层归属 ────────────────────
+
+
+@pytest.mark.parametrize("wrap", ["tensor", "list", "named"])
+def test_review_single_multiframe_source_slices_and_falls_back_per_file(tmp_path, wrap):
+    """单元素宿主包装中的多帧张量保留原切片规则，第三批回退第一帧。"""
+    from mediatoolkit.nodes.psd.psd_image_sequence import NamedImageList
+
+    frames = torch.cat([_rgb_batch((1, 0, 0)), _rgb_batch((0, 0, 1))])
+    masks = torch.stack([torch.full((2, 2), 0.25), torch.full((2, 2), 0.75)])
+    images = {
+        "tensor": [frames],
+        "list": [[frames]],
+        "named": [NamedImageList([frames], names=["组"])],
+    }[wrap]
+    target = tmp_path / wrap
+    output = SavePSD.execute(["slice"], images, [masks], [{LAYER_BATCHES_KEY: [[], [], []]}], None, [str(target)])
+    expected = [(255, 0, 0, 63), (0, 0, 255, 191), (255, 0, 0, 63)]
+    assert len(output.ui.results) == 3
+    for index, pixel in enumerate(expected, 1):
+        _, layers = _read_layers(target / f"slice_{index}_00001_.psd")
+        assert [row["pixel"] for row in layers] == [pixel]
+
+
+@pytest.mark.parametrize("case", ["empty-mask", "empty-frame", "wrong-size", "zero-target", "zero-target-reversed"])
+def test_review_unassignable_new_sources_fail_before_any_io(tmp_path, monkeypatch, case):
+    """可预先判断的来源分配错误不可产生第一批文件或输出目录。"""
+    import folder_paths
+
+    target = tmp_path / "out"
+    common = _box_layer("公共", (0, 1, 0))
+    layers = [[common], {LAYER_BATCHES_KEY: [[], []]}]
+    images = [_rgb_batch((1, 0, 0)), _rgb_batch((0, 0, 1))]
+    masks = [torch.full((1, 2, 2), 0.25), torch.full((1, 2, 2), 0.75)]
+    ports = ("遮罩", "掩码")
+    if case == "empty-mask":
+        masks[1] = torch.empty((0, 2, 2))
+    elif case == "empty-frame":
+        images[1] = images[1][:0]
+        ports = ("图像",)
+    elif case == "wrong-size":
+        masks[1] = torch.ones((1, 3, 3))
+    else:
+        layers[1] = {LAYER_BATCHES_KEY: []}
+        if case == "zero-target-reversed":
+            layers.reverse()
+        images = masks = None
+        ports = ("图层",)
+
+    events = []
+
+    def record(obj, name):
+        original = getattr(obj, name)
+
+        def observed(*args, **kwargs):
+            events.append(name)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(obj, name, observed)
+
+    record(folder_paths, "get_save_image_path")
+    record(save_module, "build_nested_image")
+    record(save_module, "write_psd_file")
+    error = None
+    try:
+        SavePSD.execute(["early"], images, masks, layers, None, [str(target)])
+    except ValueError as exc:
+        error = str(exc)
+    assert (events, target.exists()) == ([], False), (events, sorted(target.glob("*")), error)
+    assert error and any(port in error for port in ports), error
+
+
+@pytest.mark.parametrize("sentinel_first", [False, True])
+def test_review_uid_winner_follows_source_order_and_resets_for_each_file(tmp_path, sentinel_first):
+    logo = _box_layer("Logo", (1, 0, 0), uid="same")
+    other = _box_layer("批次Logo", (0, 0, 1), uid="same")
+    product_a = _box_layer("A", (1, 1, 0))
+    product_b = _box_layer("B", (0, 1, 1))
+    sources = [[logo], {LAYER_BATCHES_KEY: [[product_a, other], [product_b]]}]
+    if sentinel_first:
+        sources.reverse()
+    SavePSD.execute(["order"], None, None, sources, None, [str(tmp_path)])
+    assert _file_names(tmp_path) == ["order_1_00001_.psd", "order_2_00001_.psd"]
+    for index, name in enumerate(("A", "B"), 1):
+        _, rows = _read_layers(tmp_path / f"order_{index}_00001_.psd")
+        assert len(rows) == 2
+        pixels = {row["name"]: row["pixel"] for row in rows}
+        assert name in pixels
+        if sentinel_first and index == 1:
+            assert pixels["批次Logo"] == (0, 0, 255, 255)
+        else:
+            assert pixels["Logo"] == (255, 0, 0, 255)
+
+
+# ── PSD-D2 复核修正：生产路径切片、写前边界与非法来源 ────────────────────
+
+
+def test_plan_batch_media_single_element_multiframe_wrappers_slice_per_batch():
+    from mediatoolkit.nodes.psd.psd_image_sequence import NamedImageList
+
+    frames = torch.cat([_rgb_batch((1, 0, 0)), _rgb_batch((0, 0, 1))])
+    masks = torch.stack([torch.full((2, 2), 0.25), torch.full((2, 2), 0.75)])
+    wrappers = {
+        "tensor": [frames],
+        "list": [[frames]],
+        "named": [NamedImageList([frames], names=["组"])],
+    }
+    for label, images in wrappers.items():
+        planned = save_module.plan_batch_media(images, [masks], 3)
+        assert len(planned) == 3, label
+        for index, expected in enumerate((0, 1, 0)):
+            batch_image, batch_mask = planned[index]
+            assert batch_image.shape == (1, 2, 2, 3), (label, index)
+            assert torch.equal(batch_image, frames[expected : expected + 1]), (label, index)
+            assert batch_mask.shape == (1, 2, 2), (label, index)
+            assert torch.equal(batch_mask, masks[expected : expected + 1]), (label, index)
+
+
+def test_plan_batch_media_validates_all_batches_and_broadcast_shapes():
+    red = _rgb_batch((1, 0, 0))
+    small = _rgb_batch((1, 0, 0), height=2, width=2)
+    large = _rgb_batch((0, 0, 1), height=4, width=4)
+    mask_small = torch.full((1, 2, 2), 0.25)
+    mask_wrong = torch.full((1, 3, 3), 0.75)
+
+    with pytest.raises(ValueError, match=r"遮罩端口.*第 2 批"):
+        save_module.plan_batch_media([small, large], [mask_small, mask_wrong], 2)
+    with pytest.raises(ValueError, match=r"遮罩端口.*第 2 批"):
+        save_module.plan_batch_media([small, large], [mask_small], 2)
+    with pytest.raises(ValueError, match="图像端口"):
+        save_module.plan_batch_media([red, torch.empty((0, 2, 2, 3))], None, 2)
+    with pytest.raises(ValueError, match="遮罩端口"):
+        save_module.plan_batch_media(
+            [red, red],
+            [torch.zeros((1, 2, 2)), torch.empty((0, 2, 2))],
+            2,
+        )
+
+
+def test_prepare_layers_rejects_empty_frames_spatial_mismatch_and_extra_masks():
+    red = _rgb_batch((1, 0, 0))
+    small = _rgb_batch((1, 0, 0), height=2, width=2)
+    large = _rgb_batch((0, 0, 1), height=4, width=4)
+    mask_small = torch.full((1, 2, 2), 0.25)
+    two_masks = torch.stack([torch.full((2, 2), 0.25), torch.full((2, 2), 0.75)])
+
+    with pytest.raises(ValueError, match="图像端口"):
+        save_module.prepare_layers(None, torch.empty((0, 2, 2, 3)), None)
+    with pytest.raises(ValueError, match="遮罩端口"):
+        save_module.prepare_layers(None, red, torch.empty((0, 2, 2)))
+    with pytest.raises(ValueError, match="遮罩端口") as mismatch:
+        save_module.prepare_layers(None, [small, large], mask_small)
+    assert "4x4" in str(mismatch.value) and "2x2" in str(mismatch.value)
+    with pytest.raises(ValueError, match=r"遮罩端口.*2.*1"):
+        save_module.prepare_layers(None, red, two_masks)
+
+
+def test_save_incompatible_broadcast_mask_fails_before_any_io(tmp_path, monkeypatch):
+    import folder_paths
+
+    target = tmp_path / "out"
+    small = _rgb_batch((1, 0, 0), height=2, width=2)
+    large = _rgb_batch((0, 0, 1), height=4, width=4)
+    mask_small = torch.full((1, 2, 2), 0.25)
+    events = []
+
+    def record(obj, name):
+        original = getattr(obj, name)
+
+        def observed(*args, **kwargs):
+            events.append(name)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(obj, name, observed)
+
+    record(folder_paths, "get_save_image_path")
+    record(save_module, "build_nested_image")
+    record(save_module, "build_psd_object")
+    record(save_module, "write_psd_file")
+    with pytest.raises(ValueError, match=r"遮罩端口.*第 2 批"):
+        SavePSD.execute(
+            ["broadcast_bad"],
+            [small, large],
+            [mask_small],
+            [{LAYER_BATCHES_KEY: [[], []]}],
+            None,
+            [str(target)],
+        )
+    assert events == [] and not target.exists()
+
+
+def test_save_single_image_source_with_multiple_masks_boundary(tmp_path):
+    red = _rgb_batch((1, 0, 0))
+    mask_a = torch.full((1, 2, 2), 0.25)
+    mask_b = torch.full((1, 2, 2), 0.75)
+    mask_batch = torch.stack([mask_a[0], mask_b[0]])
+    sentinel = {LAYER_BATCHES_KEY: [[], []]}
+    for label, masks in (("sources", [mask_a, mask_b]), ("tensor", mask_batch)):
+        target = tmp_path / label
+        SavePSD.execute(["one"], [red], masks, [sentinel], None, [str(target)])
+        assert _file_names(target) == ["one_1_00001_.psd", "one_2_00001_.psd"], label
+        _, first = _read_layers(target / "one_1_00001_.psd")
+        _, second = _read_layers(target / "one_2_00001_.psd")
+        assert [layer["pixel"] for layer in first] == [(255, 0, 0, 63)], label
+        assert [layer["pixel"] for layer in second] == [(255, 0, 0, 191)], label
+
+
+def test_save_common_layers_broadcast_with_two_empty_target_batches(tmp_path):
+    common = _box_layer("公共", (0, 1, 0))
+    target = tmp_path / "two"
+    SavePSD.execute(["common"], None, None, [[common], {LAYER_BATCHES_KEY: [[], []]}], None, [str(target)])
+    assert _file_names(target) == ["common_1_00001_.psd", "common_2_00001_.psd"]
+    for name in ("common_1_00001_.psd", "common_2_00001_.psd"):
+        _, layers = _read_layers(target / name)
+        assert [layer["name"] for layer in layers] == ["公共"]
+        assert [layer["pixel"] for layer in layers] == [(0, 255, 0, 255)]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "string",
+        "dict",
+        "nested-sentinel",
+        "nested-flat",
+        "flat-illegal",
+        "sentinel-illegal",
+        "sentinel-nondict",
+        "direct-sentinel-illegal",
+        "top-string",
+        "top-dict",
+    ],
+)
+def test_save_invalid_nested_or_illegal_layer_sources_fail_before_any_io(tmp_path, monkeypatch, case):
+    import folder_paths
+
+    target = tmp_path / "out"
+    flat = _box_layer("F", (0, 1, 0))
+    sentinel = {LAYER_BATCHES_KEY: [[], []]}
+    if case == "string":
+        layers = [[flat], sentinel, "bad"]
+    elif case == "dict":
+        layers = [[flat], sentinel, {"name": "bad"}]
+    elif case == "nested-sentinel":
+        layers = [[flat], sentinel, [sentinel]]
+    elif case == "nested-flat":
+        layers = [[flat], sentinel, [[flat]]]
+    elif case == "flat-illegal":
+        layers = [[flat], sentinel, [flat, "bad"]]
+    elif case == "sentinel-illegal":
+        layers = [[flat], {LAYER_BATCHES_KEY: [[flat], ["bad"]]}]
+    elif case == "sentinel-nondict":
+        layers = [[flat], {LAYER_BATCHES_KEY: [[flat], [42]]}]
+    elif case == "direct-sentinel-illegal":
+        layers = [{LAYER_BATCHES_KEY: [[flat], ["bad"]]}]
+    elif case == "top-string":
+        layers = ["bad"]
+    else:
+        layers = [{"name": "bad"}]
+    events = []
+
+    def record(obj, name):
+        original = getattr(obj, name)
+
+        def observed(*args, **kwargs):
+            events.append(name)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(obj, name, observed)
+
+    record(folder_paths, "get_save_image_path")
+    record(save_module, "build_nested_image")
+    record(save_module, "build_psd_object")
+    record(save_module, "write_psd_file")
+    error = None
+    try:
+        SavePSD.execute(["bad"], None, None, layers, None, [str(target)])
+    except ValueError as exc:
+        error = str(exc)
+    assert (events, target.exists()) == ([], False), (events, sorted(target.glob("*")), error)
+    assert error and "图层端口" in error, error

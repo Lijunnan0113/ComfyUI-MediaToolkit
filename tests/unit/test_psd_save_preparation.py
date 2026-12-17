@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import torch
 from mediatoolkit.core import psd_save
 
@@ -86,28 +87,34 @@ def test_group_layers_and_sort_keys_before_encoding():
     assert psd_save.layer_sort_key({"name": "无名"}) == 0
 
 
-def test_select_batch_inputs_handles_tensor_and_list_fallbacks():
+def test_plan_batch_media_handles_tensor_slices_and_source_assignments():
     first = torch.zeros((1, 2, 3), dtype=torch.float32)
     second = torch.ones((1, 2, 3), dtype=torch.float32)
     image = torch.stack([first, second], dim=0)
     mask = torch.full((2, 1, 2), 0.5, dtype=torch.float32)
 
-    image0, mask0 = psd_save.select_batch_inputs(image, mask, 0)
-    assert torch.equal(image0, first.unsqueeze(0))
-    assert torch.equal(mask0, mask[0].unsqueeze(0))
-    image2, mask2 = psd_save.select_batch_inputs(image, mask, 2)
-    assert torch.equal(image2, first.unsqueeze(0))
-    assert torch.equal(mask2, mask[0].unsqueeze(0))
+    planned = psd_save.plan_batch_media(image, mask, 3)
+    assert len(planned) == 3
+    assert torch.equal(planned[0][0], first.unsqueeze(0))
+    assert torch.equal(planned[0][1], mask[0].unsqueeze(0))
+    assert torch.equal(planned[2][0], first.unsqueeze(0))
+    assert torch.equal(planned[2][1], mask[0].unsqueeze(0))
 
     image_list = [first, second]
-    list0, list_mask = psd_save.select_batch_inputs(image_list, None, 0)
-    assert list0 == [first] and list_mask is None
-    list2, _ = psd_save.select_batch_inputs(image_list, None, 2)
-    assert list2 == [first]
-    single_list = [first]
-    same_list, _ = psd_save.select_batch_inputs(single_list, None, 5)
-    assert same_list is single_list
-    _, broadcast_mask = psd_save.select_batch_inputs(None, torch.full((1, 1, 2), 0.25), 3)
-    assert broadcast_mask.shape == (1, 1, 2)
-    _, no_mask = psd_save.select_batch_inputs(None, torch.zeros((1, 1, 2, 1)), 0)
-    assert no_mask is None
+    source_plan = psd_save.plan_batch_media(image_list, None, 2)
+    assert len(source_plan) == 2
+    assert torch.equal(source_plan[0][0], first)
+    assert torch.equal(source_plan[1][0], second)
+    assert all(item[1] is None for item in source_plan)
+    with pytest.raises(ValueError, match=r"图像端口.*2.*3"):
+        psd_save.plan_batch_media(image_list, None, 3)
+
+    single_plan = psd_save.plan_batch_media([first], None, 3)
+    assert all(torch.equal(item[0], first) for item in single_plan)
+    assert all(item[1] is None for item in single_plan)
+
+    broadcast = psd_save.plan_batch_media(None, torch.full((1, 1, 2), 0.25), 3)
+    assert all(item[0] is None for item in broadcast)
+    assert all(torch.equal(item[1], torch.full((1, 1, 2), 0.25)) for item in broadcast)
+    with pytest.raises(ValueError, match="遮罩端口"):
+        psd_save.plan_batch_media(None, torch.zeros((1, 1, 2, 1)), 0)
