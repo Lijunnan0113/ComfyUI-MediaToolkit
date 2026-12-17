@@ -299,3 +299,548 @@ def test_default_directory_multi_batches_write_preview_per_batch(tmp_path, monke
         {"filename": "multi_2_00001_.png", "subfolder": "", "type": "output"},
         {"filename": "multi_2_00001_.psd", "subfolder": "", "type": "output"},
     ]
+
+
+# ── Phase 4 基线补强：真实文件回读与高风险行为 ─────────────────────────
+
+
+def _rgb_layer(
+    name,
+    rgb,
+    *,
+    x=0,
+    y=0,
+    width=2,
+    height=2,
+    opacity=255,
+    blend_mode="normal",
+    batch_index=None,
+    layer_order=None,
+    mask=None,
+    uid=None,
+):
+    image = torch.zeros((height, width, 3), dtype=torch.float32)
+    for channel, value in enumerate(rgb):
+        image[..., channel] = float(value)
+    layer = {
+        "__haigc_layer_uid": uid or ("uid-" + name),
+        "image": image,
+        "mask": mask,
+        "name": name,
+        "opacity": opacity,
+        "blend_mode": blend_mode,
+        "x": x,
+        "y": y,
+        "width": width,
+        "height": height,
+    }
+    if batch_index is not None:
+        layer["batch_index"] = batch_index
+    if layer_order is not None:
+        layer["layer_order"] = layer_order
+    return layer
+
+
+def _save_host(prefix, *, image=None, mask=None, layers=None, bg_config=None, output_path=""):
+    """以宿主 is_input_list 的 list 包装形态调用 SavePSD。"""
+    return SavePSD.execute([prefix], [image], [mask], [layers], [bg_config], [output_path])
+
+
+def _patch_host_output(monkeypatch, host):
+    import folder_paths
+
+    host.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(host))
+    monkeypatch.setattr(
+        folder_paths,
+        "get_save_image_path",
+        lambda prefix, output_dir, w=0, h=0: (str(host), prefix, 1, "", prefix),
+    )
+
+
+def _name(layer):
+    return layer.name.rstrip("\x00")
+
+
+def _rgba(layer):
+    import numpy as np
+
+    return np.asarray(layer.topil().convert("RGBA"))
+
+
+def test_image_mask_correspondence_host_list_readback(tmp_path):
+    import numpy as np
+    from psd_tools import PSDImage
+
+    red = torch.zeros((2, 3, 3), dtype=torch.float32)
+    red[..., 0] = 1.0
+    blue = torch.zeros((2, 3, 3), dtype=torch.float32)
+    blue[..., 2] = 1.0
+    frames = torch.stack([red, blue], dim=0)
+    mask = torch.stack(
+        [torch.full((2, 3), 0.25, dtype=torch.float32), torch.full((2, 3), 0.75, dtype=torch.float32)],
+        dim=0,
+    )
+    target = tmp_path / "mask_pair"
+    output = _save_host("pair", image=frames, mask=mask, output_path=str(target))
+
+    assert [dict(item) for item in output.ui.results] == [
+        {"filename": "pair_00001_.psd", "subfolder": "", "type": "output"}
+    ]
+    psd = PSDImage.open(str(target / "pair_00001_.psd"))
+    assert (psd.width, psd.height) == (3, 2)
+    layers = list(psd)
+    assert [_name(layer) for layer in layers] == ["图层1", "图层2"]
+    assert all(layer.opacity == 255 for layer in layers)
+    blue_expected = np.tile(np.array([0, 0, 255, 191], dtype=np.uint8), (2, 3, 1))
+    red_expected = np.tile(np.array([255, 0, 0, 63], dtype=np.uint8), (2, 3, 1))
+    assert np.array_equal(_rgba(layers[0]), blue_expected)
+    assert np.array_equal(_rgba(layers[1]), red_expected)
+
+
+def test_nonuniform_mask_pairing_from_real_file(tmp_path):
+    import numpy as np
+    from psd_tools import PSDImage
+
+    red = torch.zeros((2, 2, 3), dtype=torch.float32)
+    red[..., 0] = 1.0
+    blue = torch.zeros((2, 2, 3), dtype=torch.float32)
+    blue[..., 2] = 1.0
+    frames = torch.stack([red, blue], dim=0)
+    first_mask = torch.tensor([[0.0, 0.25], [0.5, 0.75]], dtype=torch.float32)
+    second_mask = torch.tensor([[1.0, 0.75], [0.5, 0.25]], dtype=torch.float32)
+    mask = torch.stack([first_mask, second_mask], dim=0)
+    target = tmp_path / "nonuniform"
+    _save_host("nu", image=frames, mask=mask, output_path=str(target))
+
+    layers = list(PSDImage.open(str(target / "nu_00001_.psd")))
+    assert [_name(layer) for layer in layers] == ["图层1", "图层2"]
+    blue_expected = np.zeros((2, 2, 4), dtype=np.uint8)
+    blue_expected[..., 2] = 255
+    blue_expected[..., 3] = np.array([[255, 191], [127, 63]], dtype=np.uint8)
+    red_expected = np.zeros((2, 2, 4), dtype=np.uint8)
+    red_expected[..., 0] = 255
+    red_expected[..., 3] = np.array([[0, 63], [127, 191]], dtype=np.uint8)
+    assert np.array_equal(_rgba(layers[0]), blue_expected)
+    assert np.array_equal(_rgba(layers[1]), red_expected)
+
+
+def test_single_mask_broadcast_from_real_file(tmp_path):
+    import numpy as np
+    from psd_tools import PSDImage
+
+    red = torch.zeros((2, 2, 3), dtype=torch.float32)
+    red[..., 0] = 1.0
+    blue = torch.zeros((2, 2, 3), dtype=torch.float32)
+    blue[..., 2] = 1.0
+    frames = torch.stack([red, blue], dim=0)
+    mask = torch.full((1, 2, 2), 0.5, dtype=torch.float32)
+    target = tmp_path / "broadcast"
+    _save_host("bc", image=frames, mask=mask, output_path=str(target))
+
+    layers = list(PSDImage.open(str(target / "bc_00001_.psd")))
+    assert [_name(layer) for layer in layers] == ["图层1", "图层2"]
+    blue_expected = np.tile(np.array([0, 0, 255, 127], dtype=np.uint8), (2, 2, 1))
+    red_expected = np.tile(np.array([255, 0, 0, 127], dtype=np.uint8), (2, 2, 1))
+    assert np.array_equal(_rgba(layers[0]), blue_expected)
+    assert np.array_equal(_rgba(layers[1]), red_expected)
+
+
+def test_mask_batch_shortage_falls_back_after_flip_from_real_file(tmp_path):
+    import numpy as np
+    from psd_tools import PSDImage
+
+    frames = torch.zeros((3, 2, 2, 3), dtype=torch.float32)
+    frames[0, ..., 0] = 1.0
+    frames[1, ..., 1] = 1.0
+    frames[2, ..., 2] = 1.0
+    mask = torch.stack(
+        [torch.full((2, 2), 0.25, dtype=torch.float32), torch.full((2, 2), 0.75, dtype=torch.float32)],
+        dim=0,
+    )
+    target = tmp_path / "short_mask"
+    _save_host("short", image=frames, mask=mask, output_path=str(target))
+
+    layers = list(PSDImage.open(str(target / "short_00001_.psd")))
+    assert [_name(layer) for layer in layers] == ["图层1", "图层2", "图层3"]
+    expected = [
+        np.tile(np.array([0, 0, 255, 191], dtype=np.uint8), (2, 2, 1)),
+        np.tile(np.array([0, 255, 0, 63], dtype=np.uint8), (2, 2, 1)),
+        np.tile(np.array([255, 0, 0, 191], dtype=np.uint8), (2, 2, 1)),
+    ]
+    assert all(np.array_equal(_rgba(layer), pixels) for layer, pixels in zip(layers, expected))
+
+
+def test_batch_group_order_and_style_from_real_file(tmp_path):
+    from psd_tools import PSDImage
+
+    layers = [
+        _rgb_layer("A", (1, 0, 0), batch_index=0, layer_order=20, opacity=128, blend_mode="正片叠底"),
+        _rgb_layer("B", (0, 1, 0), batch_index=0, layer_order=10),
+        _rgb_layer("C", (0, 0, 1), batch_index=1, layer_order=30),
+        _rgb_layer("D", (1, 1, 0), batch_index=1, layer_order=5),
+    ]
+    target = tmp_path / "groups"
+    _save_host("ABCD", layers=layers, output_path=str(target))
+
+    psd = PSDImage.open(str(target / "ABCD_00001_.psd"))
+    top = list(psd)
+    assert [_name(layer) for layer in top] == ["批次 1", "批次 2"]
+    assert all(layer.is_group() for layer in top)
+    assert all(layer.visible and layer.opacity == 255 for layer in top)
+    batch1, batch2 = [list(group) for group in top]
+    assert [_name(layer) for layer in batch1] == ["B", "A"]
+    assert [_name(layer) for layer in batch2] == ["D", "C"]
+    assert [layer.topil().getpixel((0, 0)) for layer in batch1] == [
+        (0, 255, 0, 255),
+        (255, 0, 0, 255),
+    ]
+    assert [layer.topil().getpixel((0, 0)) for layer in batch2] == [
+        (255, 255, 0, 255),
+        (0, 0, 255, 255),
+    ]
+    assert batch1[1].opacity == 128
+    assert batch1[1].blend_mode.name == "MULTIPLY"
+    assert all(tuple(layer.bbox) == (0, 0, 2, 2) for layer in batch1 + batch2)
+
+
+def test_single_batch_multiple_layers_order_from_real_file(tmp_path):
+    from psd_tools import PSDImage
+
+    layers = [
+        _rgb_layer("C", (0, 0, 1), batch_index=0, layer_order=20),
+        _rgb_layer("A", (1, 0, 0), batch_index=0, layer_order=30),
+        _rgb_layer("B", (0, 1, 0), batch_index=0, layer_order=10),
+    ]
+    target = tmp_path / "single_batch"
+    _save_host("single", layers=layers, output_path=str(target))
+
+    top = list(PSDImage.open(str(target / "single_00001_.psd")))
+    assert [_name(layer) for layer in top] == ["A", "C", "B"]
+    assert all(not layer.is_group() for layer in top)
+    assert [layer.topil().getpixel((0, 0)) for layer in top] == [
+        (255, 0, 0, 255),
+        (0, 0, 255, 255),
+        (0, 255, 0, 255),
+    ]
+
+
+def test_equal_layer_order_stable_order_from_real_file(tmp_path):
+    from psd_tools import PSDImage
+
+    layers = [
+        _rgb_layer("A", (1, 0, 0), batch_index=0, layer_order=10),
+        _rgb_layer("B", (0, 1, 0), batch_index=0, layer_order=10),
+        _rgb_layer("C", (0, 0, 1), batch_index=0, layer_order=10),
+    ]
+    target = tmp_path / "equal_order"
+    _save_host("equal", layers=layers, output_path=str(target))
+
+    top = list(PSDImage.open(str(target / "equal_00001_.psd")))
+    assert [_name(layer) for layer in top] == ["C", "B", "A"]
+
+
+def test_missing_layer_order_uses_name_number_fallback_from_real_file(tmp_path):
+    from psd_tools import PSDImage
+
+    layers = [
+        _rgb_layer("无名", (0, 0, 1), batch_index=0),
+        _rgb_layer("图层10", (1, 0, 0), batch_index=0),
+        _rgb_layer("图层2", (0, 1, 0), batch_index=0),
+    ]
+    target = tmp_path / "name_fallback"
+    _save_host("namefallback", layers=layers, output_path=str(target))
+
+    top = list(PSDImage.open(str(target / "namefallback_00001_.psd")))
+    assert [_name(layer) for layer in top] == ["图层10", "图层2", "无名"]
+    assert [layer.topil().getpixel((0, 0)) for layer in top] == [
+        (255, 0, 0, 255),
+        (0, 255, 0, 255),
+        (0, 0, 255, 255),
+    ]
+
+
+def test_mixed_batch_and_plain_layers_order_from_real_file(tmp_path):
+    from psd_tools import PSDImage
+
+    x_layer = _rgb_layer("X", (1, 0, 1))
+    y_layer = _rgb_layer("Y", (0, 1, 1))
+    single_target = tmp_path / "mixed_single"
+    _save_host(
+        "mixed1",
+        layers=[
+            x_layer,
+            _rgb_layer("A", (1, 0, 0), batch_index=0, layer_order=20),
+            y_layer,
+            _rgb_layer("B", (0, 1, 0), batch_index=0, layer_order=10),
+        ],
+        output_path=str(single_target),
+    )
+    single_top = list(PSDImage.open(str(single_target / "mixed1_00001_.psd")))
+    assert [_name(layer) for layer in single_top] == ["A", "B", "X", "Y"]
+    assert all(not layer.is_group() for layer in single_top)
+
+    multi_target = tmp_path / "mixed_multi"
+    _save_host(
+        "mixed2",
+        layers=[
+            x_layer,
+            _rgb_layer("A", (1, 0, 0), batch_index=0, layer_order=20),
+            y_layer,
+            _rgb_layer("C", (0, 0, 1), batch_index=1, layer_order=30),
+            _rgb_layer("B", (0, 1, 0), batch_index=0, layer_order=10),
+            _rgb_layer("D", (1, 1, 0), batch_index=1, layer_order=5),
+        ],
+        output_path=str(multi_target),
+    )
+    multi_top = list(PSDImage.open(str(multi_target / "mixed2_00001_.psd")))
+    assert [_name(layer) for layer in multi_top] == ["批次 1", "批次 2", "X", "Y"]
+    assert [_name(layer) for layer in multi_top[0]] == ["B", "A"]
+    assert [_name(layer) for layer in multi_top[1]] == ["D", "C"]
+    assert [multi_top[2].topil().getpixel((0, 0)), multi_top[3].topil().getpixel((0, 0))] == [
+        (255, 0, 255, 255),
+        (0, 255, 255, 255),
+    ]
+
+
+def test_background_precedes_groups_and_layers_from_real_file(tmp_path):
+    from psd_tools import PSDImage
+
+    layers = [
+        _rgb_layer("A", (1, 0, 0), batch_index=0, layer_order=20),
+        _rgb_layer("B", (0, 1, 0), batch_index=0, layer_order=10),
+        _rgb_layer("C", (0, 0, 1), batch_index=1, layer_order=30),
+        _rgb_layer("D", (1, 1, 0), batch_index=1, layer_order=5),
+    ]
+    bg_config = {
+        "color": "#112233",
+        "opacity": 100,
+        "locked": True,
+        "adapt_mode": "背景适应图层(居中)",
+    }
+    target = tmp_path / "bg_groups"
+    _save_host("bgorder", layers=layers, bg_config=bg_config, output_path=str(target))
+
+    top = list(PSDImage.open(str(target / "bgorder_00001_.psd")))
+    assert [_name(layer) for layer in top] == ["Background", "批次 1", "批次 2"]
+    assert not top[0].is_group() and top[1].is_group() and top[2].is_group()
+    assert top[0].topil().getpixel((0, 0)) == (17, 34, 51, 255)
+    assert [_name(layer) for layer in top[1]] == ["B", "A"]
+    assert [_name(layer) for layer in top[2]] == ["D", "C"]
+
+
+def test_background_adaptation_coordinate_readback_and_input_isolation(tmp_path):
+    from psd_tools import PSDImage
+
+    layer = _rgb_layer("L", (1, 0, 0), x=10, y=0, width=3, height=2)
+    original_image = layer["image"].clone()
+    bg_config = {
+        "image": torch.zeros(1, 6, 8, 3, dtype=torch.float32),
+        "color": "#ffffff",
+        "opacity": 100,
+        "locked": False,
+        "adapt_mode": "图层适应背景(居中)",
+    }
+    target = tmp_path / "adapt"
+    _save_host("adapt", layers=[layer], bg_config=bg_config, output_path=str(target))
+
+    psd = PSDImage.open(str(target / "adapt_00001_.psd"))
+    assert (psd.width, psd.height) == (6, 8)
+    background, foreground = list(psd)
+    assert [_name(background), _name(foreground)] == ["Background", "L"]
+    assert tuple(background.bbox) == (0, 0, 8, 6)
+    assert background.topil().getpixel((0, 0)) == (0, 0, 0, 255)
+    assert tuple(foreground.bbox) == (0, 2, 6, 6)
+    assert foreground.topil().size == (6, 4)
+    assert foreground.topil().getpixel((0, 0)) == (255, 0, 0, 255)
+    assert (layer["x"], layer["y"], layer["width"], layer["height"]) == (10, 0, 3, 2)
+    assert torch.equal(layer["image"], original_image)
+
+
+def test_default_preview_pixels_follow_mask_and_background(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+
+    host = tmp_path / "host"
+    _patch_host_output(monkeypatch, host)
+    layer = _rgb_layer("L", (1, 0, 0), width=2, height=2, mask=torch.tensor([[0.0, 0.5], [1.0, 0.0]]))
+    bg_config = {
+        "color": "#000000",
+        "opacity": 100,
+        "locked": False,
+        "adapt_mode": "背景适应图层(居中)",
+    }
+    output = _save_host("pixels", layers=[layer], bg_config=bg_config, output_path="")
+
+    assert [dict(item) for item in output.ui.results] == [
+        {"filename": "pixels_00001_.png", "subfolder": "", "type": "output"},
+        {"filename": "pixels_00001_.psd", "subfolder": "", "type": "output"},
+    ]
+    preview = np.asarray(Image.open(host / "pixels_00001_.png"))
+    expected = np.array(
+        [
+            [[0, 0, 0, 255], [127, 0, 0, 255]],
+            [[255, 0, 0, 255], [0, 0, 0, 255]],
+        ],
+        dtype=np.uint8,
+    )
+    assert np.array_equal(preview, expected)
+
+
+def test_multi_batch_counter_uses_existing_prefix_files(tmp_path):
+    custom = tmp_path / "custom"
+    custom.mkdir()
+    (custom / "multi_1_00002_.psd").write_bytes(b"old")
+    (custom / "multi_2_00001_.png").write_bytes(b"old")
+    image = torch.zeros((2, 4, 4, 3), dtype=torch.float32)
+    sentinel = BuildPSDLayers.execute(image, "单个单元合成", 100, "正常", "向下", 0, "#FFFFFF", True).result[0]
+    output = _save_host("multi", layers=sentinel, output_path=str(custom))
+
+    assert sorted(path.name for path in custom.iterdir()) == [
+        "multi_1_00002_.psd",
+        "multi_1_00003_.psd",
+        "multi_2_00001_.png",
+        "multi_2_00002_.psd",
+    ]
+    assert [dict(item) for item in output.ui.results] == [
+        {"filename": "multi_1_00003_.psd", "subfolder": "", "type": "output"},
+        {"filename": "multi_2_00002_.psd", "subfolder": "", "type": "output"},
+    ]
+
+
+def test_multi_source_merge_end_to_end_drops_plain_items(tmp_path, monkeypatch):
+    records = _patch_pipeline(monkeypatch, _records())
+    flat = _layer("flat", 0.25, x=5, y=7)
+    batch0 = _layer("b0", 0.25, layer_order=5)
+    batch1 = _layer("b1", 0.5)
+    sentinel = {LAYER_BATCHES_KEY: [[batch0], [batch1]]}
+    target = tmp_path / "merged"
+    output = SavePSD.execute(["mix"], [None], [None], [[flat, sentinel]], [None], [str(target)])
+
+    assert [item["name"] for item in records["nested"]] == ["b0", "b1"]
+    assert [item.get("layer_order") for item in records["nested"]] == [10005, 10000]
+    assert all(item.get("layer_order") != 0 for item in records["nested"])
+    assert [dict(item) for item in output.ui.results] == [
+        {"filename": "mix_1_00001_.psd", "subfolder": "", "type": "output"},
+        {"filename": "mix_2_00001_.psd", "subfolder": "", "type": "output"},
+    ]
+
+
+def test_write_failure_propagates_and_keeps_partial_psd(tmp_path, monkeypatch):
+    class _PartialWriter:
+        def write(self, stream):
+            stream.write(b"partial")
+            raise RuntimeError("disk full")
+
+    monkeypatch.setattr(save_module, "build_psd_object", lambda *args, **kwargs: _PartialWriter())
+    target = tmp_path / "partial"
+    with pytest.raises(RuntimeError, match="disk full"):
+        _save_host("fail", layers=[_layer("L")], output_path=str(target))
+    assert [path.name for path in target.iterdir()] == ["fail_00001_.psd"]
+    assert (target / "fail_00001_.psd").read_bytes() == b"partial"
+
+
+def test_preview_failure_after_psd_write_keeps_psd(tmp_path, monkeypatch):
+    from psd_tools import PSDImage
+
+    host = tmp_path / "host"
+    _patch_host_output(monkeypatch, host)
+
+    def fail_preview(*args, **kwargs):
+        raise RuntimeError("preview failed")
+
+    monkeypatch.setattr(save_module, "render_preview", fail_preview)
+    with pytest.raises(RuntimeError, match="preview failed"):
+        _save_host("prev", layers=[_layer("L")], output_path="")
+    assert sorted(path.name for path in host.iterdir()) == ["prev_00001_.psd"]
+    psd = PSDImage.open(str(host / "prev_00001_.psd"))
+    assert [_name(layer) for layer in psd] == ["L"]
+
+
+def test_multi_batch_failure_keeps_earlier_batch_files(tmp_path, monkeypatch):
+    calls = []
+
+    class _Writer:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def write(self, stream):
+            stream.write(self.payload)
+            if self.payload == b"second":
+                raise RuntimeError("second batch failed")
+
+    def fake_build(*args, **kwargs):
+        payload = b"first" if not calls else b"second"
+        calls.append(payload)
+        return _Writer(payload)
+
+    monkeypatch.setattr(save_module, "build_psd_object", fake_build)
+    sentinel = {LAYER_BATCHES_KEY: [[_layer("b0")], [_layer("b1")]]}
+    target = tmp_path / "multi_fail"
+    with pytest.raises(RuntimeError, match="second batch failed"):
+        _save_host("mf", layers=sentinel, output_path=str(target))
+    assert sorted(path.name for path in target.iterdir()) == ["mf_1_00001_.psd", "mf_2_00001_.psd"]
+    assert (target / "mf_1_00001_.psd").read_bytes() == b"first"
+    assert (target / "mf_2_00001_.psd").read_bytes() == b"second"
+
+
+def test_preview_mutates_shared_rgba_background_tensor_across_runs(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+
+    host = tmp_path / "host"
+    _patch_host_output(monkeypatch, host)
+    bg_image = torch.zeros((1, 4, 4, 4), dtype=torch.float32)
+    bg_image[..., 0] = 1.0
+    bg_image[..., 3] = 1.0
+    bg_config = {
+        "image": bg_image,
+        "color": "#000000",
+        "opacity": 50,
+        "locked": False,
+        "adapt_mode": "图层适应背景(居中)",
+    }
+    custom = tmp_path / "custom"
+    _save_host("custom", bg_config=bg_config, output_path=str(custom))
+    assert torch.equal(bg_image[..., 3], torch.ones((1, 4, 4), dtype=torch.float32))
+
+    _save_host("first", bg_config=bg_config, output_path="")
+    assert torch.equal(bg_image[..., 3], torch.full((1, 4, 4), 0.5, dtype=torch.float32))
+    first_preview = np.asarray(Image.open(host / "first_00001_.png"))
+    assert first_preview[0, 0].tolist() == [255, 0, 0, 127]
+
+    _save_host("second", bg_config=bg_config, output_path="")
+    assert torch.equal(bg_image[..., 3], torch.full((1, 4, 4), 0.25, dtype=torch.float32))
+    second_preview = np.asarray(Image.open(host / "second_00001_.png"))
+    assert second_preview[0, 0].tolist() == [255, 0, 0, 63]
+    assert not np.array_equal(first_preview, second_preview)
+
+
+def test_preview_mutates_shared_rgba_layer_image_with_mask(tmp_path, monkeypatch):
+    import numpy as np
+    from PIL import Image
+
+    host = tmp_path / "host"
+    _patch_host_output(monkeypatch, host)
+    image = torch.ones((2, 2, 4), dtype=torch.float32)
+    mask = torch.full((2, 2), 0.5, dtype=torch.float32)
+    layer = {
+        "__haigc_layer_uid": "uid-layer",
+        "image": image,
+        "mask": mask,
+        "name": "L",
+        "opacity": 255,
+        "blend_mode": "normal",
+        "x": 0,
+        "y": 0,
+        "width": 2,
+        "height": 2,
+    }
+
+    _save_host("layer1", layers=[layer], output_path="")
+    assert torch.equal(image[..., 3], torch.full((2, 2), 0.5, dtype=torch.float32))
+    assert np.asarray(Image.open(host / "layer1_00001_.png"))[0, 0].tolist() == [255, 255, 255, 127]
+
+    _save_host("layer2", layers=[layer], output_path="")
+    assert torch.equal(image[..., 3], torch.full((2, 2), 0.25, dtype=torch.float32))
+    assert np.asarray(Image.open(host / "layer2_00001_.png"))[0, 0].tolist() == [255, 255, 255, 63]
