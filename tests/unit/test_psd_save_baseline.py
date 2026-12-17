@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import pytest
 import torch
+from mediatoolkit.core import psd_save as save_module
+from mediatoolkit.core import psd_write as psd_write_module
 from mediatoolkit.core.psd_layers import LAYER_BATCHES_KEY
-from mediatoolkit.nodes.psd import save_psd as save_module
+from mediatoolkit.core.psd_save import merge_layer_sources
 from mediatoolkit.nodes.psd.build_psd_layers import BuildPSDLayers
-from mediatoolkit.nodes.psd.save_psd import SavePSD, _merge_layer_sources
+from mediatoolkit.nodes.psd.save_psd import SavePSD
 
 
 class _FakeStream:
@@ -49,7 +51,7 @@ def _patch_pipeline(monkeypatch, records):
     monkeypatch.setattr(save_module, "lock_background_layer", lambda psd, bg: None)
     monkeypatch.setattr(save_module, "render_preview", lambda *a, **k: records["preview"].append("render"))
     monkeypatch.setattr(save_module, "save_preview_png", lambda *a, **k: records["preview"].append("png"))
-    monkeypatch.setattr(save_module, "open", fake_open, raising=False)
+    monkeypatch.setattr(psd_write_module, "open", fake_open, raising=False)
     return records
 
 
@@ -126,7 +128,7 @@ def test_uid_and_identity_deduplication_rules(tmp_path, monkeypatch):
 def test_merge_layer_sources_baseline():
     item0 = [_layer("a", x=5, y=7, layer_order=2), _layer("a2", x=1, y=2, layer_order=5)]
     item1 = [_layer("b", x=3, y=4, layer_order=7)]
-    merged = _merge_layer_sources([item0, item1])
+    merged = merge_layer_sources([item0, item1])
     assert [
         (layer["name"], layer["x"], layer["y"], layer.get("layer_order")) for layer in merged
     ] == [("a", 4, 5, 2), ("a2", 0, 0, 5), ("b", 0, 0, 10007)]
@@ -134,7 +136,7 @@ def test_merge_layer_sources_baseline():
     # 无既有 layer_order 时按 batch_index 存在性补 item_idx * 10000
     c = _layer("c", x=2, y=3, batch_index=0)
     d = _layer("d", x=0, y=0, batch_index=1)
-    merged_batch = _merge_layer_sources([[c], [d]])
+    merged_batch = merge_layer_sources([[c], [d]])
     assert [
         (layer["name"], layer["x"], layer["y"], layer.get("layer_order"), layer.get("batch_index"))
         for layer in merged_batch
@@ -142,12 +144,12 @@ def test_merge_layer_sources_baseline():
 
     # 单层扁平列表不被再次解包
     solo = [_layer("solo")]
-    assert _merge_layer_sources(solo) == solo
+    assert merge_layer_sources(solo) == solo
 
     # 有批次哨兵时扁平列表项被丢弃（冻结风险）
     flat = [_layer("flat", x=5, y=7)]
     sentinel = {LAYER_BATCHES_KEY: [[_layer("b0")], [_layer("b1")]]}
-    mixed = _merge_layer_sources([flat, sentinel])
+    mixed = merge_layer_sources([flat, sentinel])
     assert isinstance(mixed, dict) and LAYER_BATCHES_KEY in mixed
     batches = mixed[LAYER_BATCHES_KEY]
     assert [[layer["name"] for layer in batch] for batch in batches] == [["b0"], ["b1"]]

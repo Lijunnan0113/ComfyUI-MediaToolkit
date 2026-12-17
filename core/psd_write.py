@@ -57,7 +57,7 @@ _BLEND_MODE_NAMES_CN = (
 
 def get_blend_mode(mode_name):
     """混合模式名 → pytoshop BlendMode；未知回退 normal（旧规则）。惰性导入 pytoshop。"""
-    pytoshop_enums = _import_pytoshop_enums()
+    pytoshop_enums = import_pytoshop_enums()
     if not mode_name:
         return pytoshop_enums.BlendMode.normal
     name = str(mode_name).strip()
@@ -84,7 +84,7 @@ def get_blend_mode(mode_name):
     return mapping.get(name, pytoshop_enums.BlendMode.normal)
 
 
-def _import_pytoshop_enums():
+def import_pytoshop_enums():
     try:
         from pytoshop import enums
     except ImportError as error:
@@ -377,7 +377,7 @@ def build_psd_object(output_layers, canvas_width: int, canvas_height: int):
     返回对象而非 bytes：调用方（save_psd）在写盘前还要 inject_raw_effects 与
     lock_background_layer，bytes 形态无法完成这两步注入。
     """
-    pytoshop_enums = _import_pytoshop_enums()
+    pytoshop_enums = import_pytoshop_enums()
     try:
         from pytoshop.user import nested_layers
     except ImportError as error:
@@ -466,7 +466,7 @@ def lock_background_layer(psd, bg_config):
 
 def build_background_layer(bg_config, canvas_width: int, canvas_height: int, canvas_min_x: int, canvas_min_y: int):
     """构造背景 nested_layers.Image（旧 1922-2044 规则）。返回 (bg_layer, bg_tensor)。"""
-    pytoshop_enums = _import_pytoshop_enums()
+    pytoshop_enums = import_pytoshop_enums()
     from pytoshop.user import nested_layers
 
     bg_tensor = None
@@ -532,7 +532,7 @@ def build_background_layer(bg_config, canvas_width: int, canvas_height: int, can
 
 def build_nested_image(layer_data, canvas_min_x: int, canvas_min_y: int):
     """图层 dict → pytoshop nested_layers.Image（旧 build_nested_image 1876-1919）。"""
-    _import_pytoshop_enums()  # 缺 pytoshop 时在此抛中文错误
+    import_pytoshop_enums()  # 缺 pytoshop 时在此抛中文错误
     from pytoshop.user import nested_layers
 
     img_tensor = layer_data["image"]
@@ -564,6 +564,28 @@ def build_nested_image(layer_data, canvas_min_x: int, canvas_min_y: int):
         right=final_left + width,
         channels={0: img_np[:, :, 0], 1: img_np[:, :, 1], 2: img_np[:, :, 2], -1: mask_np},
     )
+
+
+def build_batch_group(name, child_layers):
+    """构造批次分组 nested_layers.Group（旧 save_psd 分组编码规则）。"""
+    pytoshop_enums = import_pytoshop_enums()
+    from pytoshop.user import nested_layers
+
+    return nested_layers.Group(
+        name=name.replace("\x00", ""),
+        visible=True,
+        opacity=255,
+        group_id=0,
+        blend_mode=pytoshop_enums.BlendMode.pass_through,
+        layers=child_layers,
+        closed=True,
+    )
+
+
+def write_psd_file(psd, file_path: str):
+    """将 PSD 对象写入目标路径（保持 open/write 异常直接传播）。"""
+    with open(file_path, "wb") as stream:
+        psd.write(stream)
 
 
 def render_preview(layers, bg_config, bg_tensor, canvas_width: int, canvas_height: int, canvas_min_x: int, canvas_min_y: int):

@@ -80,12 +80,16 @@
     "sha256": "b8b12188c6ff0086f1e7e4062fb43880a326f7a9dbcd4a1c5168221ada57c98f"
   },
   {
+    "path": "core/psd_save.py",
+    "sha256": "4e6d342e2a029f88d82591a51ce08f6f60ba43e51e29e741664b24537c295b43"
+  },
+  {
     "path": "core/psd_upload.py",
     "sha256": "f175c54b80c155371d1a5bc442820c58b5ce50ebdb44af4f9fe30903d2c477ad"
   },
   {
     "path": "core/psd_write.py",
-    "sha256": "8188c814d0bfbb1926be8adc788e484bb7fa4995c130b8c155962a1807daadc7"
+    "sha256": "c35b4604b0be8e7c8e813da9f946986bf83818cb461b036f39ee89c12c5fdc72"
   },
   {
     "path": "core/tensors.py",
@@ -369,7 +373,7 @@
   },
   {
     "path": "docs/重构方案.md",
-    "sha256": "87d29d19a7d206c5cde9378402b985718c97cc630abc22829120fce929c43869"
+    "sha256": "9344109489a75c6a5322ae10d453e876fdbd5f5e97a0f6cfcd3e5bdc16ce1393"
   },
   {
     "path": "docs/验证报告.md",
@@ -557,7 +561,7 @@
   },
   {
     "path": "nodes/psd/save_psd.py",
-    "sha256": "94d79f6ce40cb13e9fc241e673ce5a3ac69ebc5e0afc5e9afae447847b55f967"
+    "sha256": "42331c1cd644145d4b81ab147c7574ec149bf5ca05103743f14465862bd2f171"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -1069,19 +1073,19 @@
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/design.md",
-    "sha256": "88c0b80eab5ac812e8437e30014df347a7c08885a807ff6b7f5c8950e4244d9d"
+    "sha256": "bbeaed1631cc9ff0f55af286c0332b669a7551fc2ed7b4856dd2899b964c3a19"
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/proposal.md",
-    "sha256": "9722e8885a1891f643df232589d148804d6a2bb4d1767d571b932ba3b5c5054c"
+    "sha256": "f99ad7a5b1d7ea2cea88a8b0cbafc8fd9ec97b604317293fc8c6e2e3fc62ad13"
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/specs/node-package/spec.md",
-    "sha256": "a3294de8b50dacb92adecd865d24871a5af2bb119b22e104e692dbf937b878a9"
+    "sha256": "42df88d94427c7aa0f56fea1694e24a0997165d04011b34d50fef6b4726f0dce"
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/tasks.md",
-    "sha256": "8a4cc86ec0afaa58e19a543b676efd0c788bceddac7ae880b3e90bcff54f83d9"
+    "sha256": "cb6ec87d4cef7f14717555c378b761539b9c51192fdc6d13c08ff45cafba3279"
   },
   {
     "path": "openspec/project.md",
