@@ -67,10 +67,10 @@ def extract_units(data, allow_split_by_batch_index=True):
 
 
 def unwrap_link_input(value):
-    """解掉 is_input_list 节点收到的 list 包装（取首项），空列表回退默认值。
+    """解掉 is_input_list 节点收到的标量/单值 list 包装（取首项），空列表回退默认值。
 
-    与旧 get_val（haigc_psd.py:1406-1411 等）语义一致——包括其「多来源静默取首项」
-    的已登记缺陷（docs/已知问题.md PSD-D2），本轮冻结不改。
+    与旧 get_val（haigc_psd.py:1406-1411 等）语义一致，供标量控件与既有消费者保持原行为；
+    SavePSD 的媒体/图层有效载荷由保存准备层按来源识别（见 openspec NB-04）。
     """
     if isinstance(value, list):
         if len(value) > 0:

@@ -1,11 +1,11 @@
 [
   {
     "path": "AGENTS.md",
-    "sha256": "adf74676c67b06d6755a6d3f2fc28a83af2b44c11d95a4c843590be5340ddfa8"
+    "sha256": "b760780c45531adad1320af5f4eb2dd21c512935f729448ef9803d96cb9bcdfb"
   },
   {
     "path": "README.md",
-    "sha256": "77b13e8595a12c719e9e2f73fbd7108073001032a65d00ff3a389ddfeeda3139"
+    "sha256": "a9fb8e78ba9c9e8e0b6d5ccb21bf142adf7b9f9ec4802eff1968bf9885f54d43"
   },
   {
     "path": "__init__.py",
@@ -73,7 +73,7 @@
   },
   {
     "path": "core/psd_layers.py",
-    "sha256": "06b316bf97003e06e8b10c78d96c25feb81d890f1f3d958cb2c4ca43057303ec"
+    "sha256": "dc1a7a8f63fc665315b17afafae4b18d5ca06f963ad4739ab2e69daf41659561"
   },
   {
     "path": "core/psd_read.py",
@@ -81,7 +81,7 @@
   },
   {
     "path": "core/psd_save.py",
-    "sha256": "7d448ce495c2942837a711598642aed2cb5f27104b87f794c6f5a60522298771"
+    "sha256": "14c9c0c5f4d2b13f0edc9e83ee3cf603ead372c77e3ec9b22c010a78eb29be33"
   },
   {
     "path": "core/psd_upload.py",
@@ -289,7 +289,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_SavePSD.md",
-    "sha256": "5c4f3f99a47051f90247a236f57bafbfc4b8555be0e8798a7069eb4528b5bafc"
+    "sha256": "52d0dceaa50b172b6ca96e4f14c6e4f2e27712568eea2ec42fc71728d969ee55"
   },
   {
     "path": "docs/nodes/MediaToolkit_SelectImageByBoolean.md",
@@ -365,11 +365,11 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "ce61132e2aa79acb80deaf920e166c85bb6d57e012c79085276a6704324f0859"
+    "sha256": "37e8349e0deba3ace109b6ad1f1531a0391b01e2293a80a19e8051216162fe0d"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "2ad94b37494cd56f4d57e9388fb1087d524d90038665604bef2118660a433b9c"
+    "sha256": "0bdf6e7132f192e559afebee452d3e5b3d669589cbb2f4630f9469b0cf2bd608"
   },
   {
     "path": "docs/架构与开发规范.md",
@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "137bd8b46671e90c6e16eddafc1c063f6bf8850234e85b09f0a5a6963e78bd9e"
+    "sha256": "0ae7430f34563354173f0cfb8bca10bec6fad1404048af9dca72249f760508ca"
   },
   {
     "path": "examples/纯色与条件透传_API.json",
@@ -569,7 +569,7 @@
   },
   {
     "path": "nodes/psd/save_psd.py",
-    "sha256": "0177d857486b964136b00271c15f7c6541b6e41d39125d418083cdeb836dab44"
+    "sha256": "97858f325dcb7684069635700321eaf4ad56aa70aba3f7736c6f963fa2ebc704"
   },
   {
     "path": "nodes/segmentation/__init__.py",
@@ -1177,7 +1177,7 @@
   },
   {
     "path": "openspec/changes/fix-psd-save-multiple-sources/tasks.md",
-    "sha256": "a550774353d71c89d93060c2b67a90d8788c57c9f6eface37e8d8ceedb705fb7"
+    "sha256": "6d4d58d5468de86c9b91cd2b223ff549b3d509e5e02509aacff2224a06f5cc50"
   },
   {
     "path": "openspec/project.md",
@@ -1233,7 +1233,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "43befbad3f481c40316b12bdbd65ce715f344383e60485c3cf5f3f510c99f984"
+    "sha256": "3a7d496f044ed6b4d16ebb1d75df53066a98c8cba374716818d7f1ada55c5f6b"
   },
   {
     "path": "tools/convert_workflow.py",

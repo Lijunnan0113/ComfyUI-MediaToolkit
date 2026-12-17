@@ -75,13 +75,16 @@ def _layer(name="图层1", value=0.25, x=0, y=0, width=2, height=2, uid=None, **
 # ── NB-04 保存准备 ────────────────────────────────────────────────────
 
 
-def test_host_list_and_tensor_batch_keep_baseline_inputs(tmp_path, monkeypatch):
+def test_host_list_and_tensor_batch_preserve_all_frames(tmp_path, monkeypatch):
     records = _patch_pipeline(monkeypatch, _records())
     a = torch.full((1, 2, 2, 3), 0.25)
     b = torch.full((1, 2, 2, 3), 0.75)
 
     SavePSD.execute("p", [a, b], None, None, None, str(tmp_path / "list"))
-    assert [(layer["name"], float(layer["image"].mean())) for layer in records["nested"]] == [("图层1", 0.25)]
+    assert [(layer["name"], float(layer["image"].mean())) for layer in records["nested"]] == [
+        ("图层1", 0.75),
+        ("图层2", 0.25),
+    ]
 
     records["nested"].clear()
     SavePSD.execute("p", [torch.cat([a, b], dim=0)], None, None, None, str(tmp_path / "batch"))
@@ -154,18 +157,21 @@ def test_merge_layer_sources_baseline():
         for layer in solo
     ] == solo_snapshot
 
-    # 有批次哨兵时扁平列表项被丢弃（冻结风险）
+    # 有批次哨兵时扁平列表作为公共层广播到每个批次（独立副本）
     flat = [_layer("flat", x=5, y=7)]
     sentinel = {LAYER_BATCHES_KEY: [[_layer("b0")], [_layer("b1")]]}
     mixed = merge_layer_sources([flat, sentinel])
     assert isinstance(mixed, dict) and LAYER_BATCHES_KEY in mixed
     batches = mixed[LAYER_BATCHES_KEY]
-    assert [[layer["name"] for layer in batch] for batch in batches] == [["b0"], ["b1"]]
-    assert all(
-        layer["layer_order"] == 10000 and layer["x"] == 0 and layer["y"] == 0
-        for batch in batches
-        for layer in batch
-    )
+    assert [[layer["name"] for layer in batch] for batch in batches] == [
+        ["flat", "b0"],
+        ["flat", "b1"],
+    ]
+    assert batches[0][0] is not batches[1][0]
+    assert [(layer["x"], layer["y"]) for batch in batches for layer in batch] == [(0, 0)] * 4
+    assert [layer.get("layer_order") for layer in batches[0]] == [None, 10000]
+    assert [layer.get("layer_order") for layer in batches[1]] == [None, 10000]
+    assert (flat[0]["x"], flat[0]["y"]) == (5, 7)
 
 
 # ── NB-05 可观察保存效果 ──────────────────────────────────────────────
@@ -761,7 +767,7 @@ def test_multi_batch_counter_uses_existing_prefix_files(tmp_path):
     ]
 
 
-def test_multi_source_merge_end_to_end_drops_plain_items(tmp_path, monkeypatch):
+def test_multi_source_merge_end_to_end_broadcasts_plain_items(tmp_path, monkeypatch):
     records = _patch_pipeline(monkeypatch, _records())
     flat = _layer("flat", 0.25, x=5, y=7)
     batch0 = _layer("b0", 0.25, layer_order=5)
@@ -770,12 +776,13 @@ def test_multi_source_merge_end_to_end_drops_plain_items(tmp_path, monkeypatch):
     target = tmp_path / "merged"
     output = SavePSD.execute(["mix"], [None], [None], [[flat, sentinel]], [None], [str(target)])
 
-    assert [item["name"] for item in records["nested"]] == ["b0", "b1"]
-    assert [item.get("layer_order") for item in records["nested"]] == [10005, 10000]
+    assert [item["name"] for item in records["nested"]] == ["flat", "b0", "flat", "b1"]
+    assert [item.get("layer_order") for item in records["nested"]] == [None, 10005, None, 10000]
     assert [dict(item) for item in output.ui.results] == [
         {"filename": "mix_1_00001_.psd", "subfolder": "", "type": "output"},
         {"filename": "mix_2_00001_.psd", "subfolder": "", "type": "output"},
     ]
+    assert (flat["x"], flat["y"]) == (5, 7)
 
 
 def test_write_failure_propagates_and_keeps_partial_psd(tmp_path, monkeypatch):

@@ -1,11 +1,9 @@
 """保存PSD文件节点（旧 HAIGC_SavePSD，haigc_psd.py:1378-2330）。
 
-V3 输出根：Schema(is_output_node=True) + NodeOutput(ui=...)；已登记缺陷
-（get_val 静默取首项、多来源合并丢层风险）冻结不改，见 docs/已知问题.md PSD-D2。
-图层整理与保存编排在 core/psd_save.py，pytoshop 写入逻辑在 core/psd_write.py。
+V3 输出根：Schema(is_output_node=True) + NodeOutput(ui=...)。
+图层整理、媒体配对与保存编排在 core/psd_save.py，pytoshop 写入逻辑在 core/psd_write.py。
 """
 
-import torch
 from comfy_api.latest import io
 from comfy_api.latest import ui as comfy_ui
 
@@ -21,7 +19,7 @@ class SavePSD(io.ComfyNode):
             node_id="MediaToolkit_SavePSD",
             display_name="保存PSD文件",
             category="MediaToolkit/PSD",
-            description="把图像/遮罩/图层数据组装为PSD并保存到输出目录，同时生成PNG预览；执行完成后可经前端按钮下载。填写输出路径时不生成PNG预览，仅写PSD。图层数据按uid去重、按batch_index分组为「批次 N」组；背景配置决定背景与画布尺寸。已登记缺陷（多来源输入静默取首项等）按旧行为冻结。实际PSD文件兼容性与下载按钮待用户宿主验证。",
+            description="把图像/遮罩/图层数据组装为PSD并保存到输出目录，同时生成PNG预览；执行完成后可经前端按钮下载。填写输出路径时不生成PNG预览，仅写PSD。图层数据按uid去重、按batch_index分组为「批次 N」组；背景配置决定背景与画布尺寸。图像列表、遮罩列表和多个图层来源都会保留：扁平图层与批次哨兵混合时，扁平图层作为公共层分配给每个输出批次，各文件内独立按uid去重；多来源图像与遮罩按来源配对，批次哨兵按索引逐批分配新增多来源媒体。无法配对的组合在写入前报错。实际PSD文件兼容性与下载按钮待用户宿主验证。",
             is_output_node=True,
             is_input_list=True,
             inputs=[
@@ -35,19 +33,19 @@ class SavePSD(io.ComfyNode):
                     "image",
                     display_name="图像",
                     optional=True,
-                    tooltip="可选图像；支持普通批次或多图串联输入的图像序列（早期输入位于较上层）。",
+                    tooltip="可选图像；支持单张量批次、图像列表或多图串联输入的图像序列（上游列表会完整保留）。多来源时按来源展开并保持遮罩配对。",
                 ),
                 io.Mask.Input(
                     "mask",
                     display_name="遮罩",
                     optional=True,
-                    tooltip="可选遮罩 [B,H,W]；与图像按索引对应，多遮罩与图像数量不一致时按旧行为翻转整批。",
+                    tooltip="可选遮罩 [B,H,W]；支持单张量批次或与图像来源对应的遮罩列表。单张掩码广播到所有帧；多来源掩码按来源配对，数量无法配对时写入前报错。",
                 ),
                 PSD_LAYERS.Input(
                     "layers",
                     display_name="图层数据",
                     optional=True,
-                    tooltip="构建PSD图层数据/合并PSD单元的输出；扁平列表或批次哨兵字典。",
+                    tooltip="构建PSD图层数据/合并PSD单元的输出；扁平列表或批次哨兵字典。扁平图层与批次哨兵混合时作为公共图层广播到每个输出批次，每个文件内独立去重。",
                 ),
                 PSD_BG_CONFIG.Input(
                     "bg_config",
@@ -74,16 +72,9 @@ class SavePSD(io.ComfyNode):
         output_path = unwrap_link_input(output_path) or ""
         validate_parameters(cls, locals())
         prefix = filename_prefix
-        image_val = unwrap_link_input(image)
-        mask_val = unwrap_link_input(mask)
-        layers_val = unwrap_link_input(layers)
         bg_val = unwrap_link_input(bg_config)
         output_path_val = str(output_path).strip()
 
-        if isinstance(image_val, list) and len(image_val) == 1 and isinstance(image_val[0], torch.Tensor):
-            image_val = image_val[0]
-        if isinstance(mask_val, list) and len(mask_val) == 1 and isinstance(mask_val[0], torch.Tensor):
-            mask_val = mask_val[0]
-
-        ui = save_psd(prefix, image_val, mask_val, layers_val, bg_val, output_path_val)
+        # 媒体与图层端口保留宿主载荷形态，由保存准备层统一识别来源、配对与分配。
+        ui = save_psd(prefix, image, mask, layers, bg_val, output_path_val)
         return io.NodeOutput(ui=comfy_ui.SavedImages(ui["images"]))

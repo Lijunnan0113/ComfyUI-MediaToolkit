@@ -62,7 +62,7 @@ def test_extract_units_empty_and_invalid_inputs():
 
 def test_unwrap_link_input_takes_first_and_empty_returns_none():
     assert unwrap_link_input(["x"]) == "x"
-    assert unwrap_link_input(["x", "y"]) == "x"  # 冻结缺陷：多来源取首项
+    assert unwrap_link_input(["x", "y"]) == "x"  # 共享 helper 保持取首项；SavePSD 有效载荷由准备层识别
     assert unwrap_link_input([]) is None
     assert unwrap_link_input("raw") == "raw"
 

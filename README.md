@@ -27,10 +27,10 @@
 | 给照片校正白平衡 | 将灰阶卡送入[计算白平衡矩阵](docs/nodes/MediaToolkit_ComputeWhiteBalance.md)。把矩阵接到[应用白平衡校正](docs/nodes/MediaToolkit_ApplyWhiteBalance.md)，待校正照片接后者的图像输入。 |
 | 把透明 Logo 放到背景上 | 用[加载透明通道图像](docs/nodes/MediaToolkit_LoadRGBAImage.md)读取 Logo，把图像接到[透明度图像合成](docs/nodes/MediaToolkit_BlendImageWithAlpha.md)的 Logo 输入，另接背景图。 |
 | 扩展掩码并生成透明图 | 将[定向扩展掩码](docs/nodes/MediaToolkit_ExpandMaskDirections.md)的结果和原图接到[由掩码生成透明图像](docs/nodes/MediaToolkit_CreateRGBAFromMask.md)。这里的掩码表示不透明度，使用官方 `LoadImage` 的透明通道掩码时先取反再扩展。 |
-| 保存可编辑的图层 | 将[构建PSD图层数据](docs/nodes/MediaToolkit_BuildPSDLayers.md)的图层输出接到[保存PSD文件](docs/nodes/MediaToolkit_SavePSD.md)。指定自定义输出目录时，直接到该目录取文件，不生成 PNG 预览。 |
+| 保存可编辑的图层 | 将[构建PSD图层数据](docs/nodes/MediaToolkit_BuildPSDLayers.md)的图层输出接到[保存PSD文件](docs/nodes/MediaToolkit_SavePSD.md)。指定自定义输出目录时，直接到该目录取文件，不生成 PNG 预览。图像列表每项保留为图像图层；扁平图层与批次哨兵混合时作为公共层广播到每个输出批次，各文件独立去重。 |
 | 从多路输入中选图 | 用[按布尔值选择图像](docs/nodes/MediaToolkit_SelectImageByBoolean.md)或[按优先级选择图像](docs/nodes/MediaToolkit_SelectImageByPriority.md)决定传给下游的图像。 |
 | 抠出主体 | 使用 [BiRefNet 主体抠图](docs/nodes/MediaToolkit_RemoveBackgroundBiRefNet.md)前，先核对[模型资源](docs/BiRefNet模型安装.md)。 |
-| 通过 API 生成候选图 | [API 图像生成](docs/nodes/MediaToolkit_GenerateImageByAPI.md)按请求顺序列出成功的图像。多张候选图直接接「保存PSD文件」的图像输入时只会取第一张，请先选出要保存的图像。 |
+| 通过 API 生成候选图 | [API 图像生成](docs/nodes/MediaToolkit_GenerateImageByAPI.md)按请求顺序列出成功的图像。多张候选图直接接「保存PSD文件」的图像输入时会按来源展开为多个图层，请核对生成张数与层数；需要单张时先选图。 |
 | 生成或续查 H3 视频 | 首次运行可将[提交 H3 文本视频再生成](docs/nodes/MediaToolkit_SubmitH3TextRegeneration.md)的 `task_id` 接到[查询并下载 H3 视频](docs/nodes/MediaToolkit_FetchH3Regeneration.md)。已有编号时直接填入查询节点。 |
 
 ## 使用前须知
