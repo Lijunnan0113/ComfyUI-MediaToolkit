@@ -34,7 +34,7 @@
 - **WHEN** 检查 59 个节点类的缓存钩子、`not_idempotent` 与最终化 `hidden` 声明
 - **THEN** 在类 `__dict__` 中定义 `fingerprint_inputs` 的节点恰为 FolderImageLoader、ListSubfolders、LoadRGBAImage、OverlayLogoFromFile、SelectVideoWithConfirmation、PromptBatchQueue 六个；SelectVideo 每次返回不同随机值且不依赖已求值上游输入；PromptBatchQueue 哈希仅由文本/种子/最少字符数决定；其余按文件或目录身份计算
 - **AND** `not_idempotent` 为真的节点恰为三个 H3 提交节点、FetchH3Regeneration、SelectVideoWithConfirmation；最终化 hidden 保持：三提交节点 `[PROMPT, UNIQUE_ID, EXTRA_PNGINFO]`、FetchH3Regeneration `[PROMPT, EXTRA_PNGINFO]`、SelectVideoWithConfirmation `[UNIQUE_ID, EXTRA_PNGINFO]`、GenerateImageByAPI `[UNIQUE_ID]`、SavePSD `[PROMPT, EXTRA_PNGINFO]`（输出节点的 PROMPT/EXTRA_PNGINFO 由 SDK finalize 自动追加）；保留 UNIQUE_ID 声明不做推测性清理
-- **AND** 固定 SDK 缓存签名在 `NOT_IDEMPOTENT` 或 hidden 含 `UNIQUE_ID` 时把 node_id 并入签名；`PROMPT` 不是签名输入
+- **AND** 固定 SDK 缓存签名对 `not_idempotent=True` 节点（三提交、FetchH3Regeneration、SelectVideoWithConfirmation）把 node_id 并入签名；该 SDK 的 `include_unique_id_in_input` 对 V3 hidden 元组返回 False，`UNIQUE_ID` 声明不额外改变签名（GenerateImageByAPI 签名无 node_id）；`PROMPT` 不是签名输入
 
 #### Scenario: IteratePSDLayers metadata contract
 

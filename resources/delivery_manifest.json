@@ -349,7 +349,7 @@
   },
   {
     "path": "docs/代码审查报告-2026-12-16-架构审查.md",
-    "sha256": "91565a05cdfadb6ce8a701a2a5631abbd156c57372ea5eecd6a45f73785c7d6a"
+    "sha256": "740d9bf26cf9da7e43f113143b84faf3016d60047df7eed48c75ab3c613dd4b7"
   },
   {
     "path": "docs/手动验收清单.md",
@@ -365,7 +365,7 @@
   },
   {
     "path": "docs/重构方案.md",
-    "sha256": "f15f82bb1102a4585fe092d43fa6f38524688069f5a2931fc383ac88a422dab9"
+    "sha256": "123b2801859db324816aefae8dac4ce766be4373b75e1a1b4aeedc462f0a4348"
   },
   {
     "path": "docs/验证报告.md",
@@ -1073,7 +1073,7 @@
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/specs/node-package/spec.md",
-    "sha256": "77690eb66b2fd84655e70ff80883606adb3ee39bf1d281dfe1841203556b7081"
+    "sha256": "0ca15abbf34179283f5da9ff0f0bfac456a6720c0fa8d1762a384573bf91cb6e"
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/tasks.md",
