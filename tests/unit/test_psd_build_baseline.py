@@ -360,3 +360,36 @@ def test_multi_source_batch_expand_inserts_spacers():
         ("Spacing 5", 0, 14, 5, 2, None, None),
         ("图层1 4", 0, 16, 5, 2, None, 3),
     ]
+
+
+def test_core_build_layers_matches_node_output():
+    from mediatoolkit.core import psd_build
+
+    first_image, second_image, masks = _gradient_pair()
+    sequence = _named_sequence(first_image, second_image)
+    node_layers = BuildPSDLayers.execute(
+        sequence, "所有单元合成", 100, "正常", "向下", 0, "#FFFFFF", True, masks
+    ).result[0]
+    core_layers = psd_build.build_layers(
+        sequence,
+        list(sequence.names),
+        masks,
+        mode=psd_build.MODE_ALL,
+        opacity=100,
+        blend_mode="正常",
+        layout_mode="向下",
+        spacing=0,
+        spacing_color="#FFFFFF",
+        match_previous_size=True,
+    )
+    assert len(core_layers) == len(node_layers) == 2
+    for node_layer, core_layer in zip(node_layers, core_layers):
+        assert set(core_layer) == set(node_layer)
+        for key in ("name", "opacity", "blend_mode", "x", "y", "width", "height", "batch_index", "layer_order"):
+            if key in node_layer:
+                assert core_layer[key] == node_layer[key]
+        assert torch.equal(core_layer["image"], node_layer["image"])
+        assert torch.equal(core_layer["mask"], node_layer["mask"])
+        assert isinstance(core_layer["__haigc_layer_uid"], str) and core_layer["__haigc_layer_uid"]
+    uids = [layer["__haigc_layer_uid"] for layer in core_layers + node_layers]
+    assert len(set(uids)) == len(uids)

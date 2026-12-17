@@ -68,6 +68,10 @@
     "sha256": "870dcfffc5ab6f8dcd5c1b4c95dd01f6d8d43b06b16c0d7a8d3cb9bc7d1b5897"
   },
   {
+    "path": "core/psd_build.py",
+    "sha256": "cd31c6d85235e528c76c35ef7da0c49a8dfd42db9188f4c741c069af79cadb41"
+  },
+  {
     "path": "core/psd_layers.py",
     "sha256": "3ce3ee74c51730cc9ebf0c0e88226cda6923bf9490c17a4266f317a9663d4493"
   },
@@ -525,7 +529,7 @@
   },
   {
     "path": "nodes/psd/build_psd_layers.py",
-    "sha256": "53b73a2ef95b0b6aba620ae66ce5f83f74dd4b15cfc198ea18b287aeaa40ce5b"
+    "sha256": "dac14b1b1f0d9ff7c67abf10df14507c4c459433ed2a9b08286eeea52f71ae2f"
   },
   {
     "path": "nodes/psd/combine_psd_units.py",
@@ -1077,7 +1081,7 @@
   },
   {
     "path": "openspec/changes/refactor-node-responsibilities/tasks.md",
-    "sha256": "0b0924b233bcc5622540bd3e2a6902466624967e38b67a0c0fb511954cd0153e"
+    "sha256": "8a4cc86ec0afaa58e19a543b676efd0c788bceddac7ae880b3e90bcff54f83d9"
   },
   {
     "path": "openspec/project.md",
