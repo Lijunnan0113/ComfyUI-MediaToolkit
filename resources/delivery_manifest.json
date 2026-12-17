@@ -1088,6 +1088,18 @@
     "sha256": "acc4f8ec7f199f9d5dc09ed731ef797102ba3382dc7f74573b92c4fb4b60ec1a"
   },
   {
+    "path": "openspec/changes/organize-engineering-docs/proposal.md",
+    "sha256": "cacabc9684b0147707dfa114776a0a905f10597c1db4c3004d22957d06e7d0cb"
+  },
+  {
+    "path": "openspec/changes/organize-engineering-docs/specs/delivery-verification/spec.md",
+    "sha256": "e62e27216f7d445b1541eb35274e371aeff3893d189eafbb972fa6d6f8563ad5"
+  },
+  {
+    "path": "openspec/changes/organize-engineering-docs/tasks.md",
+    "sha256": "05ec68ebde697f8aabf7b3ca3841ea82fb44a617e07a7172bca693fcab5f6cdf"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "627b02e27d90a351f5a3096356492b9b4bf4f70cd73ecc47c6b9e6f1e4360dff"
   },
