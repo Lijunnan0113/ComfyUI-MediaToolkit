@@ -1173,11 +1173,11 @@
   },
   {
     "path": "openspec/changes/fix-load-psd-cache/specs/node-package/spec.md",
-    "sha256": "c47628700c0fbbc8576340d6acca7c2ac385a4f5eab5eb93c1883600f6a42afa"
+    "sha256": "03b79d2aba45a79b99133d9a77477d83688de9918e421c0a027204506de65b59"
   },
   {
     "path": "openspec/changes/fix-load-psd-cache/tasks.md",
-    "sha256": "273e42734229a5acd057eeb95cf28cdc1663fd2c597beffa26a0216a8a20eaca"
+    "sha256": "03b481511f97f82440efdbdca79d0a614f70b6962b5b603e276f860b6c650a05"
   },
   {
     "path": "openspec/project.md",
