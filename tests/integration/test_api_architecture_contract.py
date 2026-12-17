@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from comfy_api.latest import io
 from mediatoolkit.core import api_credentials
-from mediatoolkit.core import api_protocols as protocols
 from mediatoolkit.core.api_http import DEFAULT_BASE_URL, resolve_api_key
 from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
 
@@ -17,8 +16,30 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
     schema = GenerateImageByAPI.define_schema()
     by_id = {field.id: field for field in schema.inputs}
 
-    assert list(by_id["aspect_ratio"].options) == list(protocols.ALL_RATIOS)
-    assert list(by_id["resolution"].options) == list(protocols.RESOLUTIONS)
+    generic_ratios = [
+        "auto", "1:1", "2:3", "3:2", "4:3", "3:4", "4:5", "9:16", "16:9", "9:21", "21:9",
+    ]
+    expected_ratios = {
+        ("v1beta/models", ""): [
+            "auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4",
+            "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1",
+        ],
+        ("v1/images", "通用"): generic_ratios,
+        ("v1/images", "GPT Image 2"): generic_ratios + ["1:3", "3:1"],
+        ("v1/chat/completions", ""): generic_ratios,
+        ("runninghub-/openapi/v2", ""): generic_ratios,
+    }
+    expected_auto_hint = {
+        ("v1beta/models", ""): "不发送比例",
+        ("v1/images", "通用"): "不发送比例",
+        ("v1/images", "GPT Image 2"): "size=auto，分辨率档位不生效",
+        ("v1/chat/completions", ""): "不追加比例约束",
+        ("runninghub-/openapi/v2", ""): "实际发送 1:1",
+    }
+    assert list(by_id["aspect_ratio"].options) == list(
+        dict.fromkeys(ratio for ratios in expected_ratios.values() for ratio in ratios)
+    )
+    assert list(by_id["resolution"].options) == ["1K", "2K", "4K"]
 
     branches = {}
     leaf_fields = {}
@@ -33,6 +54,9 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
         if dynamic_children:
             assert len(dynamic_children) == 1
             selector = dynamic_children[0]
+            assert api_format == "v1/images"
+            assert selector.id == "request_format"
+            assert [option.key for option in selector.options] == ["通用", "GPT Image 2"]
             for format_option in selector.options:
                 branch_id = (api_format, format_option.key)
                 leafs = {**plain_children, **{child.id: child for child in format_option.inputs}}
@@ -49,30 +73,50 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
     for api_format, request_format in branches:
         schema_formats.setdefault(api_format, set()).add(request_format)
     assert schema_formats == metadata_formats
-    assert linkage["branches"] == protocols.frontend_branches()
+    assert set(branches) == set(expected_ratios)
 
-    top_level_ids = set(by_id)
-    for (api_format, request_format), declared in branches.items():
-        branch_key = protocols.branch_key(api_format, request_format or "通用")
-        capability = protocols.PROTOCOL_CAPABILITIES[branch_key]
-        assert declared == set(capability["active_fields"]) - top_level_ids, (api_format, request_format)
-        metadata = linkage["branches"][api_format][request_format]
-        assert set(metadata["active_fields"]) == set(capability["active_fields"])
-        assert metadata["ratios"] == list(capability["ratios"])
-
-    expected_leaf_options = {
-        ("v1beta/models", "", "response_modalities"): (list(protocols.RESPONSE_MODALITIES), "IMAGE"),
-        ("v1beta/models", "", "thinking_level"): (list(protocols.THINKING_LEVELS), "medium"),
-        ("v1/images", "GPT Image 2", "quality"): (list(protocols.GPT_IMAGE2_QUALITIES), "medium"),
-        ("v1/images", "GPT Image 2", "moderation"): (list(protocols.GPT_IMAGE2_MODERATIONS), "auto"),
-        ("runninghub-/openapi/v2", "", "quality"): (list(protocols.RUNNINGHUB_QUALITIES), "medium"),
+    assert list(branches) == [
+        ("v1beta/models", ""),
+        ("v1/images", "通用"),
+        ("v1/images", "GPT Image 2"),
+        ("v1/chat/completions", ""),
+        ("runninghub-/openapi/v2", ""),
+    ]
+    expected_branch_fields = {
+        ("v1beta/models", ""): {"response_modalities", "thinking_level"},
+        ("v1/images", "通用"): {"request_format"},
+        ("v1/images", "GPT Image 2"): {"request_format", "quality", "moderation"},
+        ("v1/chat/completions", ""): set(),
+        ("runninghub-/openapi/v2", ""): {"quality"},
     }
+    expected_metadata_active = {
+        ("v1beta/models", ""): {
+            "aspect_ratio", "resolution", "google_search", "response_modalities", "thinking_level",
+        },
+        ("v1/images", "通用"): {"aspect_ratio", "resolution", "request_format"},
+        ("v1/images", "GPT Image 2"): {
+            "aspect_ratio", "resolution", "request_format", "quality", "moderation",
+        },
+        ("v1/chat/completions", ""): {"aspect_ratio"},
+        ("runninghub-/openapi/v2", ""): {"aspect_ratio", "resolution", "quality"},
+    }
+    expected_leaf_options = {
+        ("v1beta/models", "", "response_modalities"): (["IMAGE", "IMAGE+TEXT"], "IMAGE"),
+        ("v1beta/models", "", "thinking_level"): (["minimal", "medium", "high"], "medium"),
+        ("v1/images", "GPT Image 2", "quality"): (["low", "medium", "high", "auto"], "medium"),
+        ("v1/images", "GPT Image 2", "moderation"): (["auto", "low"], "auto"),
+        ("runninghub-/openapi/v2", "", "quality"): (["medium", "high"], "medium"),
+    }
+    for branch_id, declared in branches.items():
+        assert declared == expected_branch_fields[branch_id], branch_id
+        metadata = linkage["branches"][branch_id[0]][branch_id[1]]
+        assert set(metadata) == {"active_fields", "ratios", "auto_hint"}
+        assert set(metadata["active_fields"]) == expected_metadata_active[branch_id]
+        assert metadata["ratios"] == expected_ratios[branch_id]
+        assert metadata["auto_hint"] == expected_auto_hint[branch_id]
+
     for (api_format, request_format), leafs in leaf_fields.items():
         for field_id, field in leafs.items():
-            if isinstance(field, io.DynamicCombo.Input):
-                assert (api_format, request_format, field_id) == ("v1/images", "通用", "request_format")
-                assert [option.key for option in field.options] == ["通用", "GPT Image 2"]
-                continue
             options, default = expected_leaf_options[(api_format, request_format, field_id)]
             assert list(field.options) == options
             assert field.default == default
@@ -83,16 +127,16 @@ def test_invalid_configuration_does_not_touch_credential_store(monkeypatch):
     assert api_credentials.save_key("139", "saved-key-123456", DEFAULT_BASE_URL)
     before = api_credentials.STORE_FILE.read_bytes()
     cases = [
-        {"prompt": ["   "], "api_key": ["replacement-key-111"]},
-        {"base_url": ["http://api.apiyi.com"], "api_key": ["replacement-key-222"]},
-        {"model": [""], "api_key": [""]},
-        {"aspect_ratio": ["7:5"], "api_key": [""]},
-        {"max_concurrency": [0], "api_key": ["replacement-key-333"]},
-        {"api_key": ["⟦请重新填写 API Key⟧"]},
+        ({"prompt": ["   "], "api_key": ["replacement-prompt-key"]}, "提示词"),
+        ({"base_url": ["http://api.apiyi.com"], "api_key": ["replacement-base-key"]}, "HTTPS"),
+        ({"model": [""], "api_key": ["replacement-model-key"]}, "模型名"),
+        ({"aspect_ratio": ["7:5"], "api_key": ["replacement-ratio-key"]}, "画面比例"),
+        ({"max_concurrency": [0], "api_key": ["replacement-concurrency-key"]}, "最大并发数"),
+        ({"api_key": ["⟦请重新填写 API Key⟧"]}, "API Key"),
     ]
-    for overrides in cases:
+    for overrides, expected_message in cases:
         transport = RecordingTransport()
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=expected_message):
             run_node(transport, hidden_node_id="139", **overrides)
         assert transport.calls == []
         assert api_credentials.STORE_FILE.read_bytes() == before
@@ -163,17 +207,41 @@ def test_progress_failures_do_not_affect_generation(monkeypatch):
 
     import comfy_execution.progress as sdk_progress
 
+    progress_calls = []
+    original_progress = GenerateImageByAPI._progress
+
+    def counting_progress(done, total, node_id=None):
+        progress_calls.append((done, total, node_id))
+        return original_progress(done, total, node_id)
+
+    monkeypatch.setattr(GenerateImageByAPI, "_progress", staticmethod(counting_progress))
+
     with monkeypatch.context() as patch:
         patch.setitem(sys.modules, "comfy_execution.progress", None)
         transport = RecordingTransport(("generateContent", gemini_ok()))
         output = run_node(transport, image_count=[2], max_concurrency=[2])
         assert len(output.result[0]) == 2 and transport.count("generateContent") == 2
+        lens = [(done, total) for done, total, _ in progress_calls]
+        assert lens == [(1, 2), (2, 2)]
+        assert len({node_id for _, _, node_id in progress_calls}) == 1
+
+    progress_calls.clear()
 
     class _BrokenRegistry:
+        def __init__(self):
+            self.calls = []
+
         def update_progress(self, **kwargs):
+            self.calls.append(kwargs)
             raise RuntimeError("progress registry failed")
 
-    monkeypatch.setattr(sdk_progress, "get_progress_state", lambda: _BrokenRegistry())
+    registry = _BrokenRegistry()
+    monkeypatch.setattr(sdk_progress, "get_progress_state", lambda: registry)
     transport = RecordingTransport(("generateContent", gemini_ok()))
     output = run_node(transport, image_count=[2], max_concurrency=[2])
     assert len(output.result[0]) == 2 and transport.count("generateContent") == 2
+    assert len(registry.calls) == 2
+    assert [call["value"] for call in registry.calls] == [1, 2]
+    lens = [(done, total) for done, total, _ in progress_calls]
+    assert lens == [(1, 2), (2, 2)]
+    assert len({node_id for _, _, node_id in progress_calls}) == 1
