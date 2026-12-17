@@ -700,6 +700,26 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
+    "path": "openspec/changes/add-photoshop-object-selection/design.md",
+    "sha256": "1994b37b733cb12e834e8b765216b50199f9ee329c409ad11815df933c46002c"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/proposal.md",
+    "sha256": "e4235b930f91532d18d462cfacf12b226c08919bc70c2768fff22f95bc2c445e"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/specs/node-package/spec.md",
+    "sha256": "4e7f3982aaa9ce86de3e87e592f13bde38ae4952b1dc21936fa16911e0edf090"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/specs/photoshop-object-selection/spec.md",
+    "sha256": "30baff7ef8d9689359197e09b47346dc2cc4c1a50ca047157a50cc94a83488cf"
+  },
+  {
+    "path": "openspec/changes/add-photoshop-object-selection/tasks.md",
+    "sha256": "48b24cae6478f155ed665c01b5bcc41d884e1aed67ef0953bd9a18d0ea4bc7f2"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
