@@ -28,7 +28,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[color,model,video,psd,dev]"
+          pip install -e ".[color,model,video,dev]"
 
       - name: Ruff
         run: ruff check .

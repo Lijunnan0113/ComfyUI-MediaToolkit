@@ -49,7 +49,7 @@ def import_pytoshop_enums():
     try:
         from pytoshop import enums
     except ImportError as error:
-        raise RuntimeError("缺少依赖：pytoshop。请安装节点包的可选依赖组 psd 后重启ComfyUI。") from error
+        raise RuntimeError("缺少依赖：pytoshop。请用运行 ComfyUI 的 Python 安装节点包的 requirements.txt，然后重启 ComfyUI。") from error
     return enums
 
 
@@ -342,7 +342,7 @@ def build_psd_object(output_layers, canvas_width: int, canvas_height: int):
     try:
         from pytoshop.user import nested_layers
     except ImportError as error:
-        raise RuntimeError("缺少依赖：pytoshop。请安装节点包的可选依赖组 psd 后重启ComfyUI。") from error
+        raise RuntimeError("缺少依赖：pytoshop。请用运行 ComfyUI 的 Python 安装节点包的 requirements.txt，然后重启 ComfyUI。") from error
 
     try:
         from pytoshop import codecs as psd_codecs

@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "9253af9cc1c22297f8c964d9bae43431301541c7c45d7da927957fd1367cf661"
+    "sha256": "a8aacc613ff9c44b94ede93f3fbd2651d6555e9a5c78c7ed3383aded5d45d0ca"
   },
   {
     "path": "__init__.py",
@@ -81,7 +81,7 @@
   },
   {
     "path": "core/psd_read.py",
-    "sha256": "b8b12188c6ff0086f1e7e4062fb43880a326f7a9dbcd4a1c5168221ada57c98f"
+    "sha256": "8e3836298449d86657a9f3792a3dda654d6ccef516f089cb9c8aa98decc6a6e6"
   },
   {
     "path": "core/psd_save.py",
@@ -93,7 +93,7 @@
   },
   {
     "path": "core/psd_write.py",
-    "sha256": "aee164eacba37427759ced1802a45ad325b64fcf4f318467616b4d748f491996"
+    "sha256": "e549b374b3ee2ce9ea8f2af818c50f4dad9e0c7ebc28a4a87dc3c2ef422c468d"
   },
   {
     "path": "core/tensors.py",
@@ -241,7 +241,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadPSD.md",
-    "sha256": "1de109699797fe57cd45d0964e913ef6db89dde6e18b31f75d003b097c64e5ac"
+    "sha256": "102aabeb7303f40600d89b7c0869b9a282c9174173aa5cbc2e63b5aba2547458"
   },
   {
     "path": "docs/nodes/MediaToolkit_LoadRGBAImage.md",
@@ -377,11 +377,11 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "adb4cb3d261a26a7b193a09f72a7a62c2d4bd6708b7de4113dc21d9c498c6c4b"
+    "sha256": "420dc2d07f5fdd148d4ca89b96a5f4c132f77f23deeb2cb49b403cecabddd2f0"
   },
   {
     "path": "docs/架构与开发规范.md",
-    "sha256": "5b83c03e0d5902e810267846898e1e4074c82855160fd189088d63adc512f5aa"
+    "sha256": "d0100c8737ca460d67f96097aa68f731c33073773fe54d65eb78610517be6707"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -393,7 +393,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "07d534ec43a90d58775b0529662e14d46b3fa2aecacf75a508561adb3a5a060a"
+    "sha256": "459fc3396ea774a4078386e157af1034203a75776ad217648ac44e3d7d60c2ca"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -434,6 +434,10 @@
   {
     "path": "docs/验证记录/PSD预览.md",
     "sha256": "45185452816eaaf89999868f957e37e3e4da49b3b53951122de3db3dc57983b3"
+  },
+  {
+    "path": "docs/验证记录/PSD默认依赖.md",
+    "sha256": "fcf24c970b7794d9798a7c7369a0795a3f955ec6d8ccdfc0b6098086fdfc915f"
   },
   {
     "path": "docs/验证记录/Photoshop对象选择.md",
@@ -625,7 +629,7 @@
   },
   {
     "path": "nodes/psd/load_psd.py",
-    "sha256": "1a46b08667b78fd8dd1ec83e59858ccdbeaee922ac84993003d6032d958207c9"
+    "sha256": "5a28a71ff4782804eed519a49778731858b68560da22a25095666d15acb34446"
   },
   {
     "path": "nodes/psd/psd_background.py",
@@ -1364,6 +1368,18 @@
     "sha256": "e372681431d303ca90dc640505b58a18bbf503a520be6e0a236d9e82af86764a"
   },
   {
+    "path": "openspec/changes/archive/2026-12-18-install-psd-dependencies-by-default/proposal.md",
+    "sha256": "95bec51896901c0456645e01720805faee02c80b1f5aa0a2ebf0c62a1bc9c5df"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-18-install-psd-dependencies-by-default/specs/node-package/spec.md",
+    "sha256": "cfba9d2718604808ef48c1089c4a107040bd7098ff6d7822bcea8eb9b096d068"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-18-install-psd-dependencies-by-default/tasks.md",
+    "sha256": "dcad8715ad3711a657281a1cef0e4c7bedbc97457c21e964eee5704501b4a2d2"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "962e5a4621c0b9fad34b6df46fda329780b2d5d3abb70a86859d8a87923fe352"
   },
@@ -1385,7 +1401,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "1727e50c5b34c6b0c571f7d672fbc58ae2f62c2d870008bd6ca2a8ab00fa0209"
+    "sha256": "3056f835ded874632a914d5cdc19a68954c7ca9318d8c26842aef27d0b2eac97"
   },
   {
     "path": "openspec/specs/photoshop-object-selection/spec.md",
@@ -1397,11 +1413,11 @@
   },
   {
     "path": "pyproject.toml",
-    "sha256": "e60f571b58de856ff94cde719af5da3090d533fc552ab765aacf01d6cdd0a92a"
+    "sha256": "74aa7df6e5739aff9ca37634d0f6eab7f7f1f08118d352c3a2253314a32c2166"
   },
   {
     "path": "requirements.txt",
-    "sha256": "c8d0fbe50e26c78f4bb5b6520f2c0305b045fd9638838c103367e3bef1a363ce"
+    "sha256": "f3f08e12a17b8ff084caccd0b62aae5471e457fdde1c70323da9101268ad424d"
   },
   {
     "path": "resources/color_charts/CC24_sRGB_finlayson2015.npy",
@@ -1421,7 +1437,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "3fd9926de7d35fe5a8f90164fec5909fd99b8912bb43db321feefc71dc636254"
+    "sha256": "91e0fb3bb6b4a9a61d933b5e79630a0eb66c1a713ba30b8f2d564ea15a141535"
   },
   {
     "path": "tools/convert_workflow.py",

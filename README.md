@@ -10,6 +10,8 @@
 2. 在节点包目录下，用运行 ComfyUI 的 Python 执行 `python -m pip install -r requirements.txt`。宿主提供 torch 和 ComfyUI SDK，无需安装其他节点包。
 3. 重启 ComfyUI，在画布中搜索「图像或纯色背景」。
 
+PSD 读写所需的 `psd-tools`、`pytoshop` 和 `six` 随默认依赖安装。从旧版升级后，请重新执行第 2、3 步。
+
 ### 试跑一张纯色图
 
 这个示例无需模型或 API 密钥。可以使用[示例文件（API prompt）](examples/纯色与条件透传_API.json)，也可以在画布上手动连线。
@@ -42,7 +44,6 @@
 
 | 功能 | 需要准备 |
 |---|---|
-| PSD 读写 | `psd` 组包括 `psd-tools`、`pytoshop` 和 `six`。缺少读写库时仍可搜索节点，执行对应读写操作时会报错。 |
 | 视频处理 | `video` 组提供 PyAV，用于视频解码和下载校验。 |
 | 色卡校正 | `color` 组提供 `colour-science`。求解路径见[计算色卡校正矩阵](docs/nodes/MediaToolkit_ComputeColorCorrection.md)。 |
 | BiRefNet | `model` 组只提供 `safetensors`。配套架构和配置尚未随包提供，单独放入权重无法推理。 |

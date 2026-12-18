@@ -21,7 +21,7 @@ def import_psd_image():
     try:
         from psd_tools import PSDImage
     except ImportError as error:
-        raise RuntimeError("缺少依赖：psd-tools。请安装节点包的可选依赖组 psd 后重启ComfyUI。") from error
+        raise RuntimeError("缺少依赖：psd-tools。请用运行 ComfyUI 的 Python 安装节点包的 requirements.txt，然后重启 ComfyUI。") from error
     return PSDImage
 
 

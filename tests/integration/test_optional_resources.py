@@ -56,6 +56,7 @@ try:
     LoadPSD.execute('','/nonexistent','完整原图层',-1)
 except RuntimeError as error:
     assert 'psd-tools' in str(error)
+    assert 'requirements.txt' in str(error)
 else:
     raise AssertionError('missing psd-tools must fail explicitly')
 # NB-02 方案场景：缺写入库时仍可构建图层，保存明确失败且不留下产物。
@@ -69,6 +70,7 @@ try:
     SavePSD.execute('missing-writer', None, None, [layers], None, target)
 except RuntimeError as error:
     assert 'pytoshop' in str(error)
+    assert 'requirements.txt' in str(error)
 else:
     raise AssertionError('missing pytoshop must fail explicitly')
 assert not list(Path(target).glob('*.psd'))
@@ -90,7 +92,7 @@ from mediatoolkit.core import photoshop_selection
 
 image = torch.zeros((1, 4, 3, 3), dtype=torch.float32)
 crop_box = [0, 0, 2, 2]
-# 前面 BiRefNet/PSD 检查本身会尝试各自的可选库；快照基线以隔离 Photoshop 部分的新增尝试。
+# 前面 BiRefNet/PSD 检查本身会尝试各自的依赖；快照基线以隔离 Photoshop 部分的新增尝试。
 baseline_attempts = list(blocked_attempts)
 
 

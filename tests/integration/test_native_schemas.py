@@ -168,6 +168,8 @@ def test_requirements_share_core_dependency_declaration():
         if line.strip() and not line.startswith("#")
     ]
     assert requirements == declaration["dependencies"]
+    assert {"psd-tools>=1.9,<2", "pytoshop>=1.2,<2", "six>=1.16,<2"} <= set(requirements)
+    assert "psd" not in declaration["optional-dependencies"]
     assert not any(x.startswith(("torch", "torchvision")) for x in requirements)
 
 
