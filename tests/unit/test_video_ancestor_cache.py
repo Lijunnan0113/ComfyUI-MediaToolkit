@@ -5,7 +5,8 @@ import itertools
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from typing import Dict, get_type_hints
 
 SOURCE = Path(__file__).parents[2] / ".agents" / "sdk-reference" / "comfy_execution" / "caching.py"
 SOURCE_SHA256 = "edc554b1348f4c5dae50c022b061399ab5be5e06872d73c5c1fedca9bba45ce2"
@@ -178,11 +179,19 @@ def official_cache_types_with_hidden():
         "abstractmethod": abstractmethod,
         "Mapping": Mapping,
         "Sequence": Sequence,
+        "Dict": Dict,
         "nodes": SimpleNamespace(NODE_CLASS_MAPPINGS={}),
         "is_link": lambda value: isinstance(value, list) and len(value) == 2 and isinstance(value[0], str),
     }
     exec(compile(ast.Module(body=body, type_ignores=[]), str(SOURCE), "exec"), namespace)  # noqa: S102
     return namespace
+
+
+def test_sdk_cache_module_annotations_resolve():
+    # 主动求值，确保延迟解析注解的 Python 版本也能发现提取代码时遗漏的导入。
+    module = ModuleType("sdk_cache")
+    vars(module).update(official_cache_types_with_hidden())
+    assert get_type_hints(module)["NODE_CLASS_CONTAINS_UNIQUE_ID"] == Dict[str, bool]
 
 
 class _NodeGraph:
