@@ -1304,6 +1304,18 @@
     "sha256": "42b0f16e2f0f89f7b55c669abb76e749b09f7807df25d46b9e32e0cc06c02ed0"
   },
   {
+    "path": "openspec/changes/relax-api-image-checks/proposal.md",
+    "sha256": "2431db6b0c07cc0157686854f3cf39bdb88374a42ab916df0d0ac9de8b47a258"
+  },
+  {
+    "path": "openspec/changes/relax-api-image-checks/specs/api-image-generation/spec.md",
+    "sha256": "38e6fb62f547ca0dfe3046fb15518eb127f4277f8868b8c96e67ad12057c6faa"
+  },
+  {
+    "path": "openspec/changes/relax-api-image-checks/tasks.md",
+    "sha256": "14bc02ca0c2918d8dbcf36a77f90ef836d522c3ea2fab1ce15fcfac9e2ccaddd"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "f83405b01aeb90ddbf41340162362edbbfb8fdf1e78088817adad655db184990"
   },

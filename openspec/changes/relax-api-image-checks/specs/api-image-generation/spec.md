@@ -1,0 +1,265 @@
+## MODIFIED Requirements
+
+### Requirement: IMG-01 Single V3 node and inputs
+
+系统 SHALL 注册一个普通 V3 处理节点 `MediaToolkit_GenerateImageByAPI`，显示名「API 图像生成」，分类 `MediaToolkit/图像`。节点 SHALL 使用设计 §2 的输入输出契约，独立于 Relay 设置和 Comfy 账号鉴权，中文帮助由 Schema 生成。
+
+#### Scenario: Direct configuration
+
+- **WHEN** 新建节点，只填测试密钥和提示词，使用默认配置并接入预览输出
+- **THEN** 默认 Gemini 原生、`https://api.apiyi.com`、`gemini-nano-banana-2.1`、1 张、1:1、2K、auto（不发送思考配置）、IMAGE、搜索关闭、360 秒，执行一次纯文本生成
+- **AND** 可以直接更改地址、模型和密钥，最大并发数 max_concurrency 作为末尾可选整数控件，范围 1～16，默认 2，旧输入缺省同样取 2。无 info、seed、轮次、额外运行按钮或隐藏的第三方节点依赖
+
+#### Scenario: Reject invalid configuration before transmission
+
+- **WHEN** 密钥缺失、提示词全空白、模型为空、地址非法、参数类型或枚举不合法，或生成张数、最大并发数任一为 0、17、非整数或布尔值
+- **THEN** 在网络调用前给出指向控件的中文错误，上传和生成调用数均为零
+
+### Requirement: IMG-02 Complete ordered references
+
+节点 SHALL 将本次所有参考图组成同一组，按端口数字、列表次序和张量批内次序稳定展开，保留重复图和各图比例。提供 16 个参考图端口。Gemini 的 gemini-nano-banana-2.1 合计最多 14 张，GPT Image 2 分支最多 16 张。其他模型的列表和批次由服务商确定上限。输出尺寸设置 SHALL NOT 用于裁切、拼接或强制统一输入尺寸。
+
+#### Scenario: Model and two products
+
+- **WHEN** 图 1 是人模，图 2 是上衣，图 3 是裤子，原比例分别为 2:3、1:1、3:4，选择 4 张 4:5 成图
+- **THEN** 每个协议均只创建 4 个生成任务，每个任务都含人模、上衣、裤子及相同提示词和配置
+- **AND** 解码请求或回查上传映射能验证三图内容、次序和各自比例。只把张数改为 1 时仍完整传入三图
+
+#### Scenario: Batches and host lists
+
+- **WHEN** 端口 1 输入一个张量，端口 2 输入两帧 IMAGE 批次或包含两张图的宿主列表，选择 4 张
+- **THEN** 一次宿主调度只执行一个生成批次，四个请求各含三图。不得丢弃后帧、按列表逐项收费或做笛卡尔积
+- **AND** 按数字排列 image_2 与 image_10，空闲插口跳过。已连接的坏图、超过上限和多值标量均在本地报错；混合组跳过空项。显式传入参考图却全部为空时零上传零生成，未连接参考图仍允许文生图
+
+### Requirement: IMG-03 Explicit protocol selection
+
+系统 SHALL 根据唯一的协议选项构建生成与编辑请求。切换协议时只显示和提交适用字段，保留可编辑的连接配置，不因模型名自动探测或在失败后回退。请求字段、样例和来源见设计 §2.5 与 §3。
+
+#### Scenario: V3 dynamic selections and prompt
+
+- **WHEN** V3 宿主按 is_input_list 分组，将多行 STRING 和 DynamicCombo 传给节点
+- **THEN** 从字典中的同名字段读取协议和 Images 请求格式，从选中分支读取单值子控件。提示词仅判空，原文含首尾空白和换行。四种协议及 GPT Image 2 嵌套选项均能进入对应请求
+- **AND** 提示词与各选项收到空列表、多值或错误类型时按控件报错，生成及上传次数均为零
+
+#### Scenario: Gemini integration
+
+- **WHEN** 使用默认路径或已带 /v1beta 的自定义地址，选择 4:5、4K、high 和搜索
+- **THEN** 只拼接一次版本段，使用所填模型，单个 contents 元素内先发文本再按序发独立图片段，尺寸、比例、思考强度和工具映射正确
+- **AND** auto 省略比例，关闭搜索省略 tools。思考强度 auto 省略 thinkingConfig，显式档位继续发送。IMAGE+TEXT 分离正常正文，忽略思考段并取最后一个非思考图片段，终稿损坏不得取草稿冒充
+
+#### Scenario: Images and chat integrations
+
+- **WHEN** 分别模拟 OpenAI Images 通用与 GPT Image 2 格式，以及支持图片返回的 Chat Completions
+- **THEN** Images 无图走 generations，有图走 edits，验证文件字段、字节、数量与次序。Chat 在一条用户消息内携带完整图文，固定比例另用独立文本段，原始提示词保持完整。RunningHub 的 auto 省略 aspectRatio。每个请求只取一张终稿
+- **AND** 解码有效 Base64 或下载允许的图片 URL，纯文本响应不能冒充成功。并发请求间不得耗尽彼此的文件流
+
+#### Scenario: RunningHub asynchronous integration
+
+- **WHEN** 选择 RunningHub，接三张图生成四张，模拟上传乱序和多次查询
+- **THEN** 三张图各上传一次，恢复引用顺序后按并发上限创建四个带完整 imageUrls 的任务。每个 taskId 只查询其自身状态，查询不增加生成数
+- **AND** 无图跳过上传并选择文生图。任一上传失败时创建数为零。已提交但响应未知、查询超时或终态失败均不得重建任务。查询遇到瞬时传输失败或无法解析的响应时在剩余预算内继续轮询，不立即判定失败
+
+### Requirement: IMG-05 Stable results and failures
+
+系统 SHALL 返回槽 0 `images` IMAGE 列表（`is_output_list=True`）、槽 1 `response` STRING、槽 2 `status` STRING。成功图按原请求编号升序逐张组成 CPU float32 RGB 张量列表，每项形状 [1,H,W,3]，值域 0–1，项数等于成功数。每项 SHALL 保留各自解码所得的分辨率与 RGB 像素，禁止缩放、裁切、补边、二次插值、自动写图或使用占位图。
+
+#### Scenario: Out-of-order partial success
+
+- **WHEN** 并发上限为 4，4、2、3、1 依次完成，3 超时，其他图中有尺寸差异
+- **THEN** 输出列表顺序 1、2、4，每项为单项张量 [1,H,W,3]。各图尺寸可不同。状态列明目标 4、已发 4、成功 3、失败 1、失败编号与原因和费用风险
+- **AND** 有正文时与成功图片编号对应。纯图或无正文返回空串。进度按完成数更新，失败也计入完成数
+
+#### Scenario: Downstream list selection
+
+- **WHEN** 成功 3 张后把 `images` 接入按索引取项的列表节点，或接入普通非列表节点
+- **THEN** 列表第 N 项只含第 N 张成功图（每项 [1,H,W,3]）；按索引 0 取项只得到第一张成功图，而非全部成图。普通非列表节点按项逐次执行
+
+#### Scenario: No usable result
+
+- **WHEN** 所有请求均失败，包括 HTTP 200 但无图、限流、损坏图片和超时
+- **THEN** 抛出中文汇总错误，不返回空图或伪成功，错误与日志中不得含原始响应、密钥、提示词、参考图、带签名的下载链接
+
+#### Scenario: Billing uncertainty
+
+- **WHEN** 创建明确拒绝或已发请求结果未知
+- **THEN** 区分拒绝和未知结果，仅对后者或已提交后失败汇总一次可能计费提示。
+
+#### Scenario: Preserve in-flight results
+
+- **WHEN** 目标 5、并发 2，先收到创建 HTTP 413，另一项随后成功
+- **THEN** 仅两次创建，交付在途成功项，状态含目标 5、已发 2、成功 1、失败 1、未提交 3 和对应编号。无成功时抛出含同口径统计与受控原因的中文错误
+
+### Requirement: IMG-08 Protocol-specific controls
+
+节点 SHALL 由同一组协议能力定义驱动 Schema、画布选项、服务端校验与请求映射。所选协议和 Images 请求格式共同决定可用选项。每个呈现给用户的合法选项都能通过对应分支预检并产生规定的请求语义。前端联动 SHALL 读取固定 SDK 实际导出的节点定义结构（`nodeData.input.required.<控件 id>[1]`）并按官方 ComboWidget 的 `options.values` 结构写入比例选项。
+
+#### Scenario: Switch protocol and restore workflow
+
+- **WHEN** 切换协议、切换 Images 请求格式或重新加载已有工作流
+- **THEN** 保留原字段 ID、类型、控件位置、连线、提示词、模型、地址及仍适用的值。联动仅影响当前节点，不写用户工作流文件，不发送生成、上传、查询或下载请求
+- **AND** 新分支不能使用的比例保留用户原值并提示重新选择，禁止静默改成 auto 或其他比例后提交。外部 API 输入与画布走相同的有效值校验，非法值在上传前被拒绝
+
+#### Scenario: Frontend binding against the real node definition
+
+- **WHEN** 以固定 SDK `GET_NODE_INFO_V1` 的实际输出触发节点创建事件，比例控件按官方 ComboWidget 结构持有 `options.values`
+- **THEN** 协议控件绑定回调，比例选项被子集化为当前分支的比例集合且当前合法值保持不变。协议子控件在主控件之后创建、或工作流重载时，联动重新应用；多实例互不影响
+
+#### Scenario: Ratios for all five request variants
+
+- **WHEN** 在任一分支选择 4:5，或在 GPT Image 2 选择 1:3、3:1
+- **THEN** 节点通过本地预检。Gemini 写入 imageConfig，Images 通用写入 aspect_ratio，GPT Image 2 产生对应的明确像素尺寸，Chat 另发比例约束段，RunningHub 写入 aspectRatio
+- **AND** 保留各分支有效比例，RunningHub 的 auto 不指定比例。Gemini 专有极端比例不得显示在其他分支。GPT Image 2 的固定比例不能退化为 size=auto
+
+#### Scenario: Inactive values from an existing workflow
+
+- **WHEN** 切出 Gemini 后旧工作流仍带 google_search=true，或 Chat 仍带先前的分辨率
+- **THEN** 非 Gemini 分支不显示搜索控件，不发送搜索字段，不报告搜索费用。Chat 不显示或使用分辨率。忽略非活动分支的残留值，不让这些值覆盖当前选项
+- **AND** Gemini 仅在显式开启时提交搜索。Images 通用不发送 GPT 质量或审核字段。RunningHub 只读本分支画质
+
+#### Scenario: Dynamic child replacement
+
+- **WHEN** 切到 Images 后宿主同步替换请求格式控件，或重载后子控件对象变化
+- **THEN** 无需依赖宿主提供 onWidgetAdded。当前控件能切换通用和 GPT 比例，非法旧比例在画布有可见提示，重选合法值时提示立即消失。非活动顶层控件的残留值不参与业务校验
+- **AND** 比例待重选时保留原值和宿主序列化方式。重选有效比例或重载有效值后，恢复控件原有标签
+
+### Requirement: IMG-09 Endpoint and reference preflight
+
+节点 SHALL 在上传或生成之前完成连接配置、当前分支输入和整组图片的校验。地址标准化不得扩大凭据适用范围。参考图校验 SHALL 保留既有量化与数值行为，不新增规格未登记的限制。
+
+#### Scenario: Version suffix and path prefix
+
+- **WHEN** 基址为合法 HTTPS 根地址或带代理前缀，末尾可有斜杠，Gemini 可带 /v1beta，Images 和 Chat 可带 /v1
+- **THEN** 保留代理前缀，按完整末尾路径段拼接一次版本与端点。Images 的 generations 与 edits 均适用。RunningHub 沿用根地址拼接 /openapi/v2 的规则
+- **AND** 版本路径重复、已知错配版本、完整请求端点、查询串、片段或内嵌凭据在本地拒绝。允许 /openapi/team 等代理前缀，只匹配完整端点后缀。不得把路径中间的 v1 字样当成版本删除
+
+#### Scenario: Public destination enforcement
+
+- **WHEN** Base URL 或结果图地址使用回环、私网、链路本地、CGNAT、保留地址、本地域或尾点/短写/十进制/十六进制/八进制 IPv4 形式
+- **THEN** 地址预检在本地按字面形式拒绝该目标，不进行 DNS 解析。拒绝信息不回显敏感值
+
+#### Scenario: No pre-connection DNS resolution
+
+- **WHEN** Base URL 或结果图地址使用公网域名字面形式，无论本机 DNS 或 TUN/代理将其解析为何种地址
+- **THEN** 节点与默认传输不在连接前解析或校验域名地址，直接把连接交给系统网络栈与本机代理；域名解析或连接失败按普通传输超时或断线处理，不推断为内网目标
+
+#### Scenario: Model IDs by transport
+
+- **WHEN** 模型名含 `/`、`\` 或 `..`，分别用于 URL 路径段协议（Gemini、RunningHub）与 JSON 请求体协议（Images、Chat）
+- **THEN** URL 路径段协议在本地拒绝路径分隔符与目录跳转；JSON 请求体协议允许带厂商前缀的 `/`，仍拒绝完整 URL、查询参数、控制字符与首尾空白外的空白
+
+#### Scenario: Mixed tensors and invalid references
+
+- **WHEN** 宿主列表或批次中包含 CPU 可读的有限浮点图像，包括 BF16、FP16 和 FP32
+- **THEN** 保留端口、列表及批内顺序。单通道复制为 RGB，RGB 保持三通道，RGBA 保留透明度写入 PNG，只有 Alpha 含非有限值时忽略该通道并使用 RGB。仅为编码转换到可用的浮点类型，不修改原张量
+- **AND** 非 1、3、4 通道，非法维度、颜色非有限、非浮点或总数超过对应分支上限 时，整批零上传零生成。坏图错误按端口及有效帧序号指出。空端口值、空列表或 0 帧批次张量视为空项跳过；同一端口内有效帧与空批次混合时保留有效帧按序展开，不因空项拒绝
+
+#### Scenario: Unchanged quantization and limits
+
+- **WHEN** 参考图包含有限像素值 -0.0001、0.5 和 1.0001
+- **THEN** 节点接受超出 [0,1] 的有限值。编码时将像素限制在 [0,1]，乘 255 后截断为 uint8，分别得到 0、127 和 255。不按单张像素数或编码字节数拒绝合法输入
+
+#### Scenario: Nested empty list
+
+- **WHEN** 同一参考图端口的有效帧与嵌套空列表混合
+- **THEN** 空列表项跳过，有效帧按原顺序保留并用于上传与生成；超过数量上限时在编码前拒绝
+
+### Requirement: IMG-13 Gemini final image selection
+
+解析器 SHALL 在首个候选中先排除思考段，按原顺序确定最后一个非思考图片段，然后仅解码该终稿。支持 inlineData 与 inline_data。
+
+#### Scenario: Damaged draft or final image
+
+- **WHEN** 损坏草稿后有有效终稿，或有效草稿后有明确声明为图像但 data 缺失、为空、Base64 非法或内容不可解码的终稿
+- **THEN** 前者返回有效终稿，后者该项失败。不得回退到草稿。保留非思考正文顺序，不让尾随文本或思考图覆盖终稿
+- **AND** 无有效图片时 HTTP 200 也不能算成功。只返回文本时不给占位图
+
+#### Scenario: Empty final object
+
+- **WHEN** 有效图片段后出现 null、空对象或无图片声明且无数据的 inlineData 或 inline_data
+- **THEN** 跳过空字段，保留上一有效图片和同段正文。明确声明的损坏终稿仍失败
+
+### Requirement: IMG-14 Chat and Images response separation
+
+Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdown 图片和单独成行的 HTTPS 图片 URL。Images SHALL 保持 data 首项优先读取有效非空 b64_json、无该数据时读取允许的结果图片地址的契约。资源上限 SHALL 在读取图像头部尺寸后、像素格式转换与完整像素分配之前检查。
+
+#### Scenario: Chat content variants
+
+- **WHEN** message.content 为字符串或数组，包含 text 文本项、image_url 字符串或含 url 的对象，或文本内有明确图片标记
+- **THEN** 按原顺序提取第一张明确图片，文本项与字符串用相同规则。只将正常正文交给回复口，移除图片标记、图片数据和签名图片地址，无正文时返回空串
+- **AND** 同一段文本内多种标记按文本偏移合并排序，先出现者优先。裸链接只接受整行独立且 URL 路径以已支持图片扩展名结尾的地址，查询串不参与扩展名判断。不得抓取说明句或普通网页链接。没有明确图片时失败且不发下载请求
+
+#### Scenario: Resource checks and fallback
+
+- **WHEN** 图片来自内联数据或结果地址
+- **THEN** Gemini、内联图片和下载成图统一按实际解码能力识别格式，取消手写文件头白名单。下载前应用既有地址与重定向限制，下载不带服务鉴权。下载字节上限与解码像素上限分别验收：像素上限在头部尺寸读取后立即判定，超限时不得执行格式转换或分配像素。损坏的首选图片报错，不因解码失败而补发生成或抓取其他普通链接
+
+#### Scenario: Inline image and same-line text
+
+- **WHEN** Chat 文本包含 Markdown 包裹的图片 data URI 或其后以空格分隔的英文正文
+- **THEN** 移除完整图片标记并保留正文。损坏载荷不回退，首选图片按原始顺序处理
+
+### Requirement: IMG-15 Safe diagnostics and credential continuity
+
+节点 SHALL 仅用本地定义的阶段、编号、受控状态及安全提示构造运行诊断。只有协议层与传输层明确构造的受控错误文本可进入状态；通用异常（包括 `ValueError`、`RuntimeError` 子类、URL 解析器与第三方库异常）的原文一律不拼接。既有 IMG-06 凭据保护不得因参数联动、地址标准化或并发改动而降级。
+
+#### Scenario: Untrusted error fields
+
+- **WHEN** 上传、创建、轮询、下载、解析或传输异常含敏感标记，包括服务端 errorMessage、非数值 code、异常字符串、URL 解析器原文、签名链接，或上传响应顶层为 JSON 数组等非对象形态
+- **THEN** 节点产生的异常及其可见异常链、日志与状态不得包含上述原文、密钥、提示词、参考图或响应正文。保留可行动的阶段、原编号和费用不确定性；非对象 JSON 给出"形态不符合预期"的受控原因
+
+#### Scenario: Provider rejection details
+
+- **WHEN** 服务商以 HTTP 错误返回结构化错误信息或 Retry-After
+- **THEN** 限量解析，优先按已知服务错误码、状态及消息模式输出安全摘要。例如 403 insufficient_quota 明示配额不足。无法分类时保留 HTTP 状态，不推断具体账户原因。有效等待时间只作提示，不重发。禁止透传任意服务端正文或标识。
+
+#### Scenario: Bound browser token and direct API key
+
+- **WHEN** 重复排队、切换服务地址、清空密钥、重载仅有遮罩的工作流或使用外部 API 客户端
+- **THEN** 沿用 IMG-06 的本机密钥记录、按节点 ID 恢复与环境变量优先级。不得将无节点记录的遮罩或旧版密文占位自动改作明文或环境密钥。相同密钥配置重复排队保持相同的输入值，不额外制造缓存失效
+
+#### Scenario: Invalid server and local values
+
+- **WHEN** 无效地址、非对象响应、构造、图片编码或第三方解析产生异常
+- **THEN** 按阶段返回可操作的本地提示。不得回显通用异常内容、未校验的响应头或原始地址。准备失败明确已发 0，不宣称计费
+
+### Requirement: IMG-16 Correlated generation logs
+
+节点 SHALL 用标准 logging 在本地关联一次执行及其原始编号，按实际完成事件及时报告单项结果。计时使用单调时钟，仅记录可验证的传输事实。日志 SHALL NOT 改变 IMG-04、05、11、12、15 的调用、输出、取消及脱敏规则。
+
+#### Scenario: Concurrent completion and repeated batches
+
+- **WHEN** 同一节点连续生成，前一批的 3 先失败，1、2 随后成功
+- **THEN** 各批使用独立短编号。开头给出节点、时间、服务主机、协议、模型、有效画面设置、参考图数、目标张数、并发上限及超时。每项完成后立即打印原编号和耗时，成功含原图尺寸，失败按 WARNING 给出受控原因。正常 INFO 不逐张重复打印开始
+- **AND** 汇总含耗时、目标、已发、成功、失败和失败编号。因创建拒绝停止补位时单列未提交数量和编号。按原编号交付成图。准备失败明确已发 0，中断不把迟到结果报为完成
+
+#### Scenario: Response truncated or absent
+
+- **WHEN** 生成 POST 在响应头前失败、收到 HTTP 200 后读取中断、完整返回却无法解析，或后续查询与下载失败
+- **THEN** 区分上述阶段，报告可观察的 HTTP 状态、等到响应头和读取响应体的耗时。IncompleteRead 仅按异常可证明的字节数报告已读与缺口，分块未知时不推算总长。不把传输失败定性为供应商故障或已扣费
+- **AND** 不重复生成，不将下载、查询的响应归到创建请求。日志不保留响应体、签名地址、密钥、提示词、任意异常原文或原始响应头。仅允许从指定响应头提取受控的 Retry-After 等待时间和通过格式与敏感值检查的请求 ID，缺失或无效时省略，不影响成图
+
+#### Scenario: TLS diagnostics and timing
+
+- **WHEN** 生成、上传、查询或下载遇到直接或由 URLError 包装的 SSL 异常，或正文读取期间发生 TLS 错误
+- **THEN** 区分未取到响应头和读取中断，区分证书验证、提前 EOF、协议错误及无法细分的 SSL 异常。仅输出允许的 library、reason 及数值 errno、证书验证码等，不拼接异常原文、证书内容或未验证字段，不猜测责任方或重发
+- **AND** 生成日志记录相对本批起点的实际传输开始时间及请求体字节数。等待并发名额与响应等待分开，普通超时和连接重置可区分
+
+### Requirement: IMG-20 Effective settings and cancellation evidence
+
+节点 SHALL 让用户能够辨别当前协议实际使用的画面参数与超时范围。宿主取消 SHALL 按 IMG-11 独立于普通传输异常处理。
+
+#### Scenario: Auto and generation resolution
+
+- **WHEN** 切换协议、重载工作流或更改 auto 下的分辨率
+- **THEN** 控件说明或提示与实际请求一致。RunningHub 的 auto 省略比例字段，GPT Image 2 的 auto 不宣称 1K 与 4K 会发送不同尺寸，Chat 不显示或宣称使用无效分辨率。日志不将未生效的设置报告为已应用
+- **AND** 保持原始控件值、请求映射、顺序和旧工作流序列化契约
+
+#### Scenario: Request timeout scope
+
+- **WHEN** 用户设置生成请求超时，任务还涉及排队、上传、轮询或下载
+- **THEN** 生成调用使用所选超时，其余阶段遵循各自已有的预算，界面与诊断不将单次网络超时描述为整批或端到端硬截止时间
+
+#### Scenario: Host cancels a partially dispatched batch
+
+- **WHEN** 仍有待启动编号且部分创建请求已进入传输，宿主发出一次中断
+- **THEN** 传播该宿主中断，无需等待远端响应即可停止本地等待。取消后不得再提交、更新进度或交付迟到结果。普通传输错误不能作为宿主取消成功的证据
