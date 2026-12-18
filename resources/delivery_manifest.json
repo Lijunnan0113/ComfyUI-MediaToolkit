@@ -1309,11 +1309,11 @@
   },
   {
     "path": "openspec/changes/relax-api-image-checks/specs/api-image-generation/spec.md",
-    "sha256": "38e6fb62f547ca0dfe3046fb15518eb127f4277f8868b8c96e67ad12057c6faa"
+    "sha256": "7d5b75139556542e33096e7868ae68c411cd5082af90795cbff61e9c456adef8"
   },
   {
     "path": "openspec/changes/relax-api-image-checks/tasks.md",
-    "sha256": "14bc02ca0c2918d8dbcf36a77f90ef836d522c3ea2fab1ce15fcfac9e2ccaddd"
+    "sha256": "6f03d3b0c0dd2a4a3efbae9e5de05a683c0f6141f10fbfba7be0f8cdd234048f"
   },
   {
     "path": "openspec/project.md",

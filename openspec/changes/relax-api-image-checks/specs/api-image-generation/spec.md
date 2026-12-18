@@ -165,7 +165,7 @@
 
 ### Requirement: IMG-13 Gemini final image selection
 
-解析器 SHALL 在首个候选中先排除思考段，按原顺序确定最后一个非思考图片段，然后仅解码该终稿。支持 inlineData 与 inline_data。
+解析器 SHALL 按候选顺序查找可用成图，每个候选只取最后一个非思考图片段。支持 inlineData、inline_data 及声明的成图地址。终稿损坏可继续查看独立候选，不把同一候选的草稿冒充终稿。
 
 #### Scenario: Damaged draft or final image
 
@@ -180,23 +180,28 @@
 
 ### Requirement: IMG-14 Chat and Images response separation
 
-Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdown 图片和单独成行的 HTTPS 图片 URL。Images SHALL 保持 data 首项优先读取有效非空 b64_json、无该数据时读取允许的结果图片地址的契约。资源上限 SHALL 在读取图像头部尺寸后、像素格式转换与完整像素分配之前检查。
+Chat 解析器 SHALL 支持首条回复中的结构化图片、data URI、Markdown 图片和单独成行的 HTTPS 图片 URL。Images SHALL 依次解析 data 各项，每项优先读取 b64_json，失败后可以使用同次响应内明确的成图地址。资源上限 SHALL 在读取图像头部尺寸后、像素格式转换与完整像素分配之前检查。
 
 #### Scenario: Chat content variants
 
 - **WHEN** message.content 为字符串或数组，包含 text 文本项、image_url 字符串或含 url 的对象，或文本内有明确图片标记
-- **THEN** 按原顺序提取第一张明确图片，文本项与字符串用相同规则。只将正常正文交给回复口，移除图片标记、图片数据和签名图片地址，无正文时返回空串
+- **THEN** 按原顺序提取第一张可用的明确图片，文本项与字符串用相同规则。只将正常正文交给回复口，移除图片标记、图片数据和签名图片地址，无正文时返回空串
 - **AND** 同一段文本内多种标记按文本偏移合并排序，先出现者优先。裸链接只接受整行独立且 URL 路径以已支持图片扩展名结尾的地址，查询串不参与扩展名判断。不得抓取说明句或普通网页链接。没有明确图片时失败且不发下载请求
 
 #### Scenario: Resource checks and fallback
 
 - **WHEN** 图片来自内联数据或结果地址
-- **THEN** Gemini、内联图片和下载成图统一按实际解码能力识别格式，取消手写文件头白名单。下载前应用既有地址与重定向限制，下载不带服务鉴权。下载字节上限与解码像素上限分别验收：像素上限在头部尺寸读取后立即判定，超限时不得执行格式转换或分配像素。损坏的首选图片报错，不因解码失败而补发生成或抓取其他普通链接
+- **THEN** Gemini、内联图片和下载成图统一按实际解码能力识别格式，取消手写文件头白名单。下载前应用既有地址与重定向限制，下载不带服务鉴权。下载字节上限与解码像素上限分别验收：像素上限在头部尺寸读取后立即判定，超限时不得执行格式转换或分配像素。首选图片损坏时继续检查同一响应中明确的独立成图来源，取得第一张可用图后停止。不得补发生成、重复访问同一地址或抓取普通正文链接
+
+#### Scenario: Recover explicit image alternatives
+
+- **WHEN** 同一响应中首项损坏、无法下载或无图，另一个 Images 数据项、Gemini 候选、Chat 图片或 RunningHub 成图地址有效
+- **THEN** 使用已有结果，不重新生成。保留对应正文与下载限制。普通说明性链接不触发下载，取消后停止检查后续来源。
 
 #### Scenario: Inline image and same-line text
 
 - **WHEN** Chat 文本包含 Markdown 包裹的图片 data URI 或其后以空格分隔的英文正文
-- **THEN** 移除完整图片标记并保留正文。损坏载荷不回退，首选图片按原始顺序处理
+- **THEN** 移除完整图片标记并保留正文。按原始顺序选取第一张可解码成图
 
 ### Requirement: IMG-15 Safe diagnostics and credential continuity
 
