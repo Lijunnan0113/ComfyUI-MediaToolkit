@@ -25,9 +25,9 @@ class ReferenceImage:
 def frame_uint8_rgb(tensor, label):
     """单帧张量 → uint8 RGB；批次与列表由调用方展开，本函数只收 3 维。
 
-    先判形状、通道与值域，再按需转 CPU float32 编码（IMG-09）：
+    先判形状、通道与有限性，再按需转 CPU float32 编码（IMG-09）：
     BF16/FP16/FP32 同色块得到相同 RGB；1 通道复制、3 通道保留、4 通道取前三；
-    其他通道数、非浮点、非有限或越界在进入 Pillow 前拒绝，不修改原张量。
+    其他通道数、非浮点、非有限值在进入 Pillow 前拒绝，不修改原张量。
     """
     if isinstance(tensor, torch.Tensor) and tensor.dim() == 4:
         # 宿主批次可能以 [B,H,W,C] 整体到达（未逐帧展开的 IMAGE 批次）：
@@ -50,8 +50,6 @@ def frame_uint8_rgb(tensor, label):
         raise ValueError(f"{label}必须是非空 3 维张量。")
     if not bool(torch.isfinite(tensor).all()):
         raise ValueError(f"{label}只能包含有限数值，不能含 NaN 或 Inf。")
-    if bool((tensor < 0).any()) or bool((tensor > 1).any()):
-        raise ValueError(f"{label}数值必须在 [0,1] 范围内。")
     array = tensor.detach().to(device="cpu", dtype=torch.float32).numpy()
     if channels == 4:
         array = array[..., :3]

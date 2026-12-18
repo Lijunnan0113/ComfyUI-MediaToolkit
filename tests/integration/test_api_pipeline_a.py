@@ -370,13 +370,30 @@ def test_a06_non_floating_tensor_rejected_before_pillow():
 @pytest.mark.parametrize("bad, match", [
     (torch.zeros(1, 0, 4, 3), "非空"),
     (torch.full((1, 2, 2, 3), float("nan")), "有限"),
-    (torch.full((1, 2, 2, 3), 1.5), "范围"),
+    (torch.full((1, 2, 2, 3), float("inf")), "有限"),
 ])
 def test_a07_mixed_group_with_bad_item_rejects_whole_batch(bad, match):
     transport = RecordingTransport()
     with pytest.raises(ValueError, match=match):
         run_node(transport, images={"image_1": [tensor_from_color(RED)], "image_2": [bad]})
     assert transport.calls == []
+
+
+@pytest.mark.parametrize("as_list", [True, False], ids=["list", "batch"])
+def test_a07_clip_finite_pixels_only_when_encoding(as_list):
+    frames = torch.tensor([[[[-0.0001, 0.5, 1.0001]]], [[[1.5, -0.2, 0.25]]]])
+    before = frames.clone()
+    images = list(frames.split(1)) if as_list else [frames]
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    run_node(transport, images={"image_1": images})
+    assert torch.equal(frames, before)
+    [(_, body, _)] = transport.calls
+    parts = json.loads(body)["contents"][0]["parts"]
+    pixels = []
+    for part in parts[1:]:
+        with Image.open(io.BytesIO(base64.b64decode(part["inlineData"]["data"]))) as image:
+            pixels.append(image.getpixel((0, 0)))
+    assert pixels == [(0, 127, 255), (255, 0, 63)]
 
 
 def test_a07_empty_batch_port_is_treated_as_no_reference():

@@ -33,7 +33,7 @@
   },
   {
     "path": "core/api_media.py",
-    "sha256": "f25ef141b250a2a02a5463d9240131760392f25cfa4a35caf275fd89bb2de495"
+    "sha256": "546310f7ce6a53d7cbdaf7bb17d29aa47b6ed49303bd51db31bbc1a920189514"
   },
   {
     "path": "core/api_protocols.py",
@@ -385,7 +385,11 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "bd39b121438c398a3fa2e19a05b474688b5662fbebf5d4bf967c52dcb8d92b5a"
+    "sha256": "05d8a38401ae07f295a370d1ab1514b8d03a399c38b27c820156cd9cb5c7f478"
+  },
+  {
+    "path": "docs/验证记录/API参考图像素范围.md",
+    "sha256": "caca8db41ca7437978f0fcbdb925f9dcf277f463795a575a1a54dfd33765a454"
   },
   {
     "path": "docs/验证记录/API图像生成复核与重构.md",
@@ -1216,6 +1220,18 @@
     "sha256": "b3daab08fe08f10471879f8113cbd4c098258564623da0d136a668da2144a613"
   },
   {
+    "path": "openspec/changes/archive/2026-12-17-fix-api-reference-range/proposal.md",
+    "sha256": "c009778d3fdbd4bd2e7b854fc2541b93597a8b64fbe0654ae57a02669388b319"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-17-fix-api-reference-range/specs/api-image-generation/spec.md",
+    "sha256": "8297534bbcae4ad19255cb254686280bbf8ef739976fa24c9142031ac98cad0b"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-17-fix-api-reference-range/tasks.md",
+    "sha256": "961aeab1656556672a69c30fea362fc2b18b444ddb86e70f3d73bfb55501556b"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-17-fix-load-psd-cache/proposal.md",
     "sha256": "b704f32fa5a95497267cbd0da2c3c981400d44fabe4613052b762d669584e8ad"
   },
@@ -1288,24 +1304,12 @@
     "sha256": "42b0f16e2f0f89f7b55c669abb76e749b09f7807df25d46b9e32e0cc06c02ed0"
   },
   {
-    "path": "openspec/changes/fix-api-reference-range/proposal.md",
-    "sha256": "c009778d3fdbd4bd2e7b854fc2541b93597a8b64fbe0654ae57a02669388b319"
-  },
-  {
-    "path": "openspec/changes/fix-api-reference-range/specs/api-image-generation/spec.md",
-    "sha256": "8297534bbcae4ad19255cb254686280bbf8ef739976fa24c9142031ac98cad0b"
-  },
-  {
-    "path": "openspec/changes/fix-api-reference-range/tasks.md",
-    "sha256": "849c204d04a8262969287f3ab697847476db80391adc8db539c327f8c4e0047a"
-  },
-  {
     "path": "openspec/project.md",
     "sha256": "f83405b01aeb90ddbf41340162362edbbfb8fdf1e78088817adad655db184990"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "86f429dabd954416b6502116f68905cc5e7419b2ebed1ad25e4dd1d255a0ca8a"
+    "sha256": "77494c2fc86dfee8a701c6af22aa7a262e05a33446df5e0e4d620cbb0aacfc12"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
