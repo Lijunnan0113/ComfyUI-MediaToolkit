@@ -64,17 +64,40 @@
 - **THEN** 传播失败，保留原库提供的 stage、error_code、error、pending_cleanup 和诊断目录信息，禁止扫描旧文件或重试
 - **AND** 调用前的失败清理自己新建的工作区；调用开始后的异常、失败、取消或仍有待清理状态保留本次目录，不删除原库锁、其他任务或诊断文件
 
-### Requirement: PS-05 缓存与中断
+### Requirement: PS-05 默认缓存、单次执行与中断
 
-系统 SHALL 使用默认宿主缓存，无 `fingerprint_inputs` 覆写且 `not_idempotent=False`。仅在下游需要且缓存未命中时执行。检查宿主中断并保持原中断语义，不强制终止原库进程。
+系统 SHALL 沿用 ComfyUI 默认缓存与调度语义，不覆写 `fingerprint_inputs`，保持 `not_idempotent=False`，不实现节点级队列、缓存、自动重试或强制失效机制，不承诺每次点击运行都必然触发一次 Photoshop 调用。系统 SHALL 在每次通过输入校验、具备执行条件且未在调用前中断的实际执行中，完成准备后调用 `ps_select.select_by_bbox` 一次。原库返回失败时不得自动重试。系统 SHALL 检查宿主中断并保持原中断语义，不强制终止原库进程。
 
-#### Scenario: 按实际执行计数
+#### Scenario: 默认缓存声明
 
-- **WHEN** 无下游需求、首次有效执行、相同签名命中缓存、改变原图或框的上游签名再次执行
-- **THEN** 各阶段新增原库调用数依次为 0、1、0、1。首次失败无成功缓存时，明确重排队且前次结束才在测试中触发下一次调用
+- **WHEN** 检查 `MediaToolkit_PhotoshopObjectSelection` 的 Schema 与类声明
+- **THEN** 节点未自行覆写 `fingerprint_inputs`，保持 `not_idempotent=False` 与 `is_output_node=False`，不引入节点级队列、缓存、自动重试或强制失效逻辑，沿用 ComfyUI 默认缓存与调度语义
 
-#### Scenario: 中断与超时
+#### Scenario: 单次合法执行
 
-- **WHEN** 调用前已中断，或同步调用期间宿主请求中断
-- **THEN** 前者零次调用，后者在控制权返回后检查中断，不向下游交付结果，均传播宿主中断，不包装为普通运行错误
-- **AND** 原库单独返回 TIMEOUT 且 pending_cleanup 为真时，提示 Worker 可能仍在运行，保留工作区，不强行解锁、等待重试或宣称操作已撤销
+- **WHEN** 通过固定 SDK 的真实列表映射与结果合并路径向节点传入单张合法 RGB 原图和单个合法 BOX
+- **THEN** 本次实际执行仅写入一次原尺寸 `input.png`，完成准备后调用 `ps_select.select_by_bbox` 一次，返回一个原图尺寸 CPU float32 `MASK`，普通非列表下游收到完整掩码
+
+#### Scenario: 非法输入与调用前中断
+
+- **WHEN** 传入空列表、多项列表、多帧张量、嵌套多框或非法载荷，或在调用原库前宿主请求中断
+- **THEN** 原库调用次数为零，保持原有清理与异常传播语义：非法输入抛出中文 `ValueError` 且零写入、无工作区遗留；调用前中断清理本次已创建工作区并原样传播宿主中断，不包装为普通运行错误
+
+#### Scenario: 同步调用期间取消
+
+- **WHEN** 同步调用 `ps_select.select_by_bbox` 期间宿主请求中断，且原库已返回结果
+- **THEN** 在读取掩码和处理业务结果之前检查宿主中断，原样传播中断异常，不读取或交付 `MASK`，不自动重试，不强制终止原库进程，保留本次工作目录
+- **AND** 在警告日志中记录本次工作目录及原库实际提供的 `stage`、`error_code`、`run_directory` 和 `pending_cleanup` 信息
+- **AND** 仅当 `pending_cleanup` 为真时，额外提示后台 Worker 可能仍在运行，避免在确认前次任务结束前重复提交
+
+#### Scenario: 原库失败与待清理
+
+- **WHEN** 原库返回 `result.ok=False`，且未发生优先传播的宿主中断
+- **THEN** 不读取或交付 `MASK`，传播原库实际提供的失败阶段、错误码、原因和可用诊断位置，保留本次工作目录，不自动重试
+- **AND** 当错误码为 `TIMEOUT` 时保留实际超时信息；当 `pending_cleanup` 为真时，额外提示后台 Worker 可能仍在运行，不强行解锁、不等待后自动重试、不宣称操作已撤销
+
+#### Scenario: 有效掩码与清理异常
+
+- **WHEN** 原库返回 `result.ok=True`，未发生宿主中断，且本次返回的掩码可正常解码并符合原图尺寸，同时 `pending_cleanup` 为真或 `cleanup_errors` 非空
+- **THEN** 保留本次工作目录，记录原库提供的待清理状态或清理诊断及工作目录位置，仍返回有效的全尺寸 `MASK`
+- **AND** 不因清理诊断重新调用原库，不将清理异常直接判定为执行超时

@@ -407,6 +407,41 @@
     "hidden": []
   },
   {
+    "node_id": "MediaToolkit_PhotoshopObjectSelection",
+    "display_name": "Photoshop 对象选择",
+    "description": "使用 Photoshop 对象选择工具，根据单张完整 RGB 原图和单个原图像素坐标框 [x1,y1,x2,y2] 生成原图尺寸的 MASK，白色表示选中区域。右下端点 x2、y2 不包含在框内。仅支持单图单框。需要安装 ps-select 的 Windows 专机，执行时会占用前台鼠标，并在完成选区导出后请求关闭临时文档。",
+    "category": "MediaToolkit/分割",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "单张完整 RGB 原图 [1,H,W,3]，浮点 0～1；不做裁切或缩放，整图写入临时 PNG 交给 Photoshop。",
+        "id": "image",
+        "io_type": "IMAGE"
+      },
+      {
+        "display_name": "选框",
+        "optional": false,
+        "tooltip": "单个原图像素坐标框 [x1,y1,x2,y2]，四个整数（Python 或 NumPy 整数，非布尔）；左上角为框起点，右下端点为半开区间端点，要求 0 ≤ x1 < x2 ≤ 宽、0 ≤ y1 < y2 ≤ 高。",
+        "id": "crop_box",
+        "io_type": "BOX"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "掩码",
+        "tooltip": "原图尺寸 MASK [1,H,W]，CPU float32 连续值 0～1；白色（1）表示选中区域，可能超出选框范围。",
+        "is_output_list": false,
+        "id": "mask",
+        "io_type": "MASK"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
     "node_id": "MediaToolkit_DrawMaskContour",
     "display_name": "绘制掩码轮廓",
     "description": "取首张掩码，大于 0.5 作为前景，绘制外部轮廓并平滑抗锯齿；忽略面积小于 5 像素的轮廓。依次输出轮廓 MASK 与绿色轮廓预览，CPU float32。",

@@ -18,9 +18,12 @@ HAIGC_FIXTURE = ROOT / "tests/fixtures/haigc_contracts.json"
 _haigc_rows = json.loads(HAIGC_FIXTURE.read_text(encoding="utf-8")) if HAIGC_FIXTURE.is_file() else []
 HAIGC = {r["old_id"]: r for r in _haigc_rows}
 MANIFEST = json.loads((ROOT / "resources/node_manifest.json").read_text(encoding="utf-8"))
-# add-api-image-generation：原生新增 1 个节点（MediaToolkit_GenerateImageByAPI），
-# 不在迁移 MANIFEST 中；由本文件的独立契约测试覆盖。
-NATIVE_ADDITIONS = ("MediaToolkit_GenerateImageByAPI",)
+# add-api-image-generation 与 add-photoshop-object-selection：原生新增节点，
+# 不在迁移 MANIFEST 中；由本文件的独立契约测试分别覆盖。
+NATIVE_ADDITIONS = (
+    "MediaToolkit_GenerateImageByAPI",
+    "MediaToolkit_PhotoshopObjectSelection",
+)
 EXPECTED_TOTAL = 49 + len(HAIGC) + len(NATIVE_ADDITIONS)
 
 
@@ -230,3 +233,42 @@ def test_api_image_generation_not_in_migration_manifest():
     manifest_ids = {row["new_id"] for row in MANIFEST}
     assert "MediaToolkit_GenerateImageByAPI" not in manifest_ids
     assert len(MANIFEST) == 58  # 旧映射冻结：58 条不增不减
+
+
+def test_photoshop_object_selection_registration_contract():
+    """add-photoshop-object-selection：原生新增节点注册契约（PS-01 + 注册增量场景）。
+
+    必须通过实际注册集合取得该类：证明节点已由 extension.py 显式注册。
+    """
+    actual = {c.define_schema().node_id: c for c in NODE_CLASSES}
+    assert len(actual) == EXPECTED_TOTAL  # 60 个唯一注册 ID
+    assert "MediaToolkit_PhotoshopObjectSelection" in actual
+    occurrences = [c for c in NODE_CLASSES if c.__name__ == "PhotoshopObjectSelection"]
+    assert len(occurrences) == 1  # NODE_CLASSES 中只出现一次
+
+    cls = actual["MediaToolkit_PhotoshopObjectSelection"]
+    assert cls.__name__ == "PhotoshopObjectSelection"
+    assert cls.__module__ == "mediatoolkit.nodes.segmentation.photoshop_object_selection"
+    schema = cls.define_schema()
+    assert schema.node_id == "MediaToolkit_PhotoshopObjectSelection"
+    assert schema.display_name == "Photoshop 对象选择"
+    assert schema.category == "MediaToolkit/分割"
+    assert schema.is_output_node is False  # 非输出根
+    assert schema.is_input_list is True
+    assert schema.not_idempotent is False  # 默认缓存，不强制失效
+    assert schema.hidden == []  # 无隐藏值
+    assert "fingerprint_inputs" not in cls.__dict__  # 无缓存指纹钩子
+    assert [x.id for x in schema.inputs] == ["image", "crop_box"]
+    assert [x.get_io_type() for x in schema.inputs] == ["IMAGE", "BOX"]
+    assert all(not x.optional for x in schema.inputs)
+    assert [x.id for x in schema.outputs] == ["mask"]
+    assert [x.io_type for x in schema.outputs] == ["MASK"]
+    assert [x.is_output_list for x in schema.outputs] == [False]
+    assert all(x.tooltip for x in schema.inputs + schema.outputs)
+    assert schema.description and "待用户手动验收" not in schema.description
+    # 不存在旧来源映射：迁移清单 58 行不含该 ID
+    manifest_ids = {row["new_id"] for row in MANIFEST}
+    assert "MediaToolkit_PhotoshopObjectSelection" not in manifest_ids
+    assert set(actual) - manifest_ids == set(NATIVE_ADDITIONS)
+    info = cls.GET_NODE_INFO_V1()
+    assert info["name"] == schema.node_id

@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "76bd1b4e34ad573fd4b4ff68035803d8133777188bf16345ca092aadbdf41295"
+    "sha256": "83e32f2933b478684c08e3620fb095eb517ae440aeaf570403bfd29a2bb1dbff"
   },
   {
     "path": "__init__.py",
@@ -68,6 +68,10 @@
     "sha256": "870dcfffc5ab6f8dcd5c1b4c95dd01f6d8d43b06b16c0d7a8d3cb9bc7d1b5897"
   },
   {
+    "path": "core/photoshop_selection.py",
+    "sha256": "9c6501bc507e9b5c84269886c0270bc5206eb169c3f34e64c01bab6cd08830c6"
+  },
+  {
     "path": "core/psd_build.py",
     "sha256": "a28ad24b4dc9964fcfc00de949b1ea21c9adb801687d5227faa4c7e6e1c9661c"
   },
@@ -105,7 +109,7 @@
   },
   {
     "path": "core/workflow.py",
-    "sha256": "533b68e701f86b6cf5b7dae4f43828017d3a5252cf751fb877c3fae930c3c94d"
+    "sha256": "c11c492bd1dde98918d18d8945fa7ae2f8d0674f0f528f33138b8f98a682862c"
   },
   {
     "path": "docs/BiRefNet模型安装.md",
@@ -268,6 +272,10 @@
     "sha256": "39d38e8344b9bd87b406439fc9b7e4b394595c8d50025c4264af681a1821142f"
   },
   {
+    "path": "docs/nodes/MediaToolkit_PhotoshopObjectSelection.md",
+    "sha256": "15398e13102e9cc613bd283aad0a1d8c37672f6bba0d7749154613bf48976d03"
+  },
+  {
     "path": "docs/nodes/MediaToolkit_PromptBatchQueue.md",
     "sha256": "0cee8935d3d52f5b3e25860794a1cd054f74ad2dbeb7fe2a8dbfb7b6be8313b5"
   },
@@ -365,15 +373,15 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "556d22c38217a856d6aa34bd84e08ac51a8a0f2f5c320e2712cd228287750ad9"
+    "sha256": "a9f2884ce180552c5cfd445c2eaed515e5aa380cdf60d5691cc81ea8ce8bbf73"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "86557b8588be080662aa1df0c96878e164116c5ffed4b84220690e38ba6f0b04"
+    "sha256": "3acc6c7d5dad29b7b6e33bd61c430e187a4adeb5506a509e7b38a9eba175c4d7"
   },
   {
     "path": "docs/架构与开发规范.md",
-    "sha256": "ef4008c25ea564acde07591fe1485f374a30f3c7bf6c7bab5d41a0e520dd6309"
+    "sha256": "5b83c03e0d5902e810267846898e1e4074c82855160fd189088d63adc512f5aa"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -385,7 +393,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "7dca7f6653e49e6db73a076e5bc07a70ab0999d2b15daed3583d23d9219173b3"
+    "sha256": "7848c85503c7249b1b70585bdbdb554c3283ce5134f3916e570a59d7c8a1f5e1"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -428,6 +436,10 @@
     "sha256": "45185452816eaaf89999868f957e37e3e4da49b3b53951122de3db3dc57983b3"
   },
   {
+    "path": "docs/验证记录/Photoshop对象选择.md",
+    "sha256": "5c7e6a30aa76ed70eddc576f464b00774c6332c81c876659d54d6505a9a03f0a"
+  },
+  {
     "path": "docs/验证记录/提示词批量队列.md",
     "sha256": "3ba5aaeadc1d3dffdd3e4d659e9cf7025f4f94bdd0257e5cc56c63c4a2b82e89"
   },
@@ -445,7 +457,7 @@
   },
   {
     "path": "extension.py",
-    "sha256": "52bc0a896de8a84e6c1ef5c50ce3b9415a8d1dc70130c1a3ff1fcd5b0cf27da1"
+    "sha256": "5ca79affa1a96dbb2be635e8ad97105f7da8484faab1ca0bf40f478a35438915"
   },
   {
     "path": "nodes/__init__.py",
@@ -628,6 +640,10 @@
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   {
+    "path": "nodes/segmentation/photoshop_object_selection.py",
+    "sha256": "c99caa3641b4dcb45ade9771a29534a39eafbfebb219f1d2de09d3f739fff244"
+  },
+  {
     "path": "nodes/segmentation/remove_background_birefnet.py",
     "sha256": "5570fbb8197bae9b9f5cc2e131b6f5e3570da5a250ac4e5e050213e858eae1f7"
   },
@@ -721,7 +737,7 @@
   },
   {
     "path": "openspec/changes/add-photoshop-object-selection/specs/photoshop-object-selection/spec.md",
-    "sha256": "30baff7ef8d9689359197e09b47346dc2cc4c1a50ca047157a50cc94a83488cf"
+    "sha256": "e9e89ec866d37f17d89a71499b300dc1aeba38986953014f1a246a1cdcd79787"
   },
   {
     "path": "openspec/changes/add-photoshop-object-selection/steps/01-box.md",
@@ -745,7 +761,7 @@
   },
   {
     "path": "openspec/changes/add-photoshop-object-selection/steps/06-execution.md",
-    "sha256": "0617ef3e767238056ac17be839e12f5cc21d7197c3440a5b7863d7f3607f81b2"
+    "sha256": "84411fd600be4086cf05aa0a873e33b736e7e647eb9a2b743ac19676845064f8"
   },
   {
     "path": "openspec/changes/add-photoshop-object-selection/steps/07-deliver.md",
@@ -757,7 +773,7 @@
   },
   {
     "path": "openspec/changes/add-photoshop-object-selection/tasks.md",
-    "sha256": "fe08d0d1460832cca1509383b8b33ac30dd85651082ba78d75803db5ef933c93"
+    "sha256": "1723acbeafa08f38d6720e237bb7805a4907f476acc11d797d70a2c9a5939ba6"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
@@ -1321,7 +1337,7 @@
   },
   {
     "path": "openspec/project.md",
-    "sha256": "f83405b01aeb90ddbf41340162362edbbfb8fdf1e78088817adad655db184990"
+    "sha256": "962e5a4621c0b9fad34b6df46fda329780b2d5d3abb70a86859d8a87923fe352"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
@@ -1341,7 +1357,11 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "e91d5dcfa1965085f37771c06d98262fa61b292b00c63fff31944b9f556a4679"
+    "sha256": "1727e50c5b34c6b0c571f7d672fbc58ae2f62c2d870008bd6ca2a8ab00fa0209"
+  },
+  {
+    "path": "openspec/specs/photoshop-object-selection/spec.md",
+    "sha256": "392ef935b760cd14c7ec2aabd02c2a7418725b72ecffbf4f8299cf797e7223ff"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",
@@ -1373,7 +1393,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "cc6f93be908ea8e16afd148ccb2a20f905900f01c0c3b44a6c139bdae8d13b0b"
+    "sha256": "3fd9926de7d35fe5a8f90164fec5909fd99b8912bb43db321feefc71dc636254"
   },
   {
     "path": "tools/convert_workflow.py",

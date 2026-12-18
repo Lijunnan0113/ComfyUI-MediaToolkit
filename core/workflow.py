@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 POLL_SLICE_SECONDS = 0.1
 
 
-def _interrupt_check():
+def interrupt_check():
     global model_management
     if model_management is None:
         from comfy import model_management as _model_management
@@ -25,7 +25,7 @@ def _interrupt_check():
 
 
 def wait_after_memory_cleanup(delay_seconds):
-    _interrupt_check()
+    interrupt_check()
     try:
         gc.collect(2)
     except Exception as error:
@@ -39,9 +39,9 @@ def wait_after_memory_cleanup(delay_seconds):
 
     deadline = time.monotonic() + delay_seconds
     while True:
-        _interrupt_check()
+        interrupt_check()
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
         time.sleep(min(POLL_SLICE_SECONDS, remaining))
-    _interrupt_check()
+    interrupt_check()

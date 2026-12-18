@@ -41,6 +41,7 @@ from .nodes.psd.load_psd import LoadPSD
 from .nodes.psd.psd_background import PSDBackground
 from .nodes.psd.psd_image_sequence import ConnectPSDImages
 from .nodes.psd.save_psd import SavePSD
+from .nodes.segmentation.photoshop_object_selection import PhotoshopObjectSelection
 from .nodes.segmentation.remove_background_birefnet import RemoveBackgroundBiRefNet
 from .nodes.video.h3_regeneration import (
     FetchH3Regeneration,
@@ -75,6 +76,7 @@ NODE_CLASSES = (
     SharpenMaskEdges,
     GetImageMaxDimension,
     RemoveBackgroundBiRefNet,
+    PhotoshopObjectSelection,
     DrawMaskContour,
     CreateMaskFromBBoxes,
     StackImageFocus,

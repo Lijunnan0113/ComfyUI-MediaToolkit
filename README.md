@@ -31,13 +31,14 @@
 | 从多路输入中选图 | 用[按布尔值选择图像](docs/nodes/MediaToolkit_SelectImageByBoolean.md)或[按优先级选择图像](docs/nodes/MediaToolkit_SelectImageByPriority.md)决定传给下游的图像。 |
 | 抠出主体 | 使用 [BiRefNet 主体抠图](docs/nodes/MediaToolkit_RemoveBackgroundBiRefNet.md)前，先核对[模型资源](docs/BiRefNet模型安装.md)。 |
 | 通过 API 生成候选图 | [API 图像生成](docs/nodes/MediaToolkit_GenerateImageByAPI.md)按请求顺序列出成功的图像。多张候选图直接接「保存PSD文件」的图像输入时会按来源展开为多个图层，请核对生成张数与层数；需要单张时先选图。 |
+| 按框用 Photoshop 选取对象 | 将完整原图和单个原图坐标框接到[Photoshop 对象选择](docs/nodes/MediaToolkit_PhotoshopObjectSelection.md)，调用 Photoshop 对象选择工具并返回原图尺寸 MASK。需要独立安装 `ps-select`，见[Photoshop 小节](#photoshop-对象选择)。 |
 | 生成或续查 H3 视频 | 首次运行可将[提交 H3 文本视频再生成](docs/nodes/MediaToolkit_SubmitH3TextRegeneration.md)的 `task_id` 接到[查询并下载 H3 视频](docs/nodes/MediaToolkit_FetchH3Regeneration.md)。已有编号时直接填入查询节点。 |
 
 ## 使用前须知
 
 ### 可选依赖
 
-版本范围见 [pyproject.toml](pyproject.toml) 的 `project.optional-dependencies`。按需在宿主 Python 环境中安装。节点包不会自动安装依赖或下载模型。
+版本范围见 [pyproject.toml](pyproject.toml) 的 `project.optional-dependencies`。按需在宿主 Python 环境中安装。节点包不会自动安装依赖或下载模型。Photoshop 对象选择例外：它使用单独提供的 `ps-select 0.1.3` wheel（`ps_select-0.1.3-py3-none-any.whl`），只由专用 Windows 工作站维护者单独取得并安装；该文件不在仓库中，也不属于 `requirements.txt` 或 `pyproject.toml` 的可选依赖分组。其他机器无需安装，节点仍可被发现。
 
 | 功能 | 需要准备 |
 |---|---|
@@ -45,6 +46,41 @@
 | 视频处理 | `video` 组提供 PyAV，用于视频解码和下载校验。 |
 | 色卡校正 | `color` 组提供 `colour-science`。求解路径见[计算色卡校正矩阵](docs/nodes/MediaToolkit_ComputeColorCorrection.md)。 |
 | BiRefNet | `model` 组只提供 `safetensors`。配套架构和配置尚未随包提供，单独放入权重无法推理。 |
+| Photoshop 对象选择 | 仅在专用 Windows 工作站安装独立提供的 `ps-select 0.1.3` wheel，见[Photoshop 对象选择](#photoshop-对象选择)。 |
+
+### Photoshop 对象选择
+
+只在安装了 Photoshop 的 64 位 Windows 专机使用。节点接收完整原图和单个原图坐标框，调用 Photoshop 对象选择工具并返回原图尺寸 MASK，仅支持单图单框。
+
+**安装。** 原始交付包中的 `ps_select-0.1.3-py3-none-any.whl` 不在本仓库内，由工作站维护者单独取得。必须使用启动 ComfyUI 的同一个 Python 解释器安装：原库会使用 `sys.executable` 启动 `ps_select.worker` 子进程，不要为 `ps-select` 新建与 ComfyUI 隔离的虚拟环境。Windows Portable 示例（路径仅为示例，请替换为实际路径）：
+
+```powershell
+$python = "D:\ComfyUI_windows_portable\python_embeded\python.exe"
+$wheel = "D:\ps-select-0.1.3\ps_select-0.1.3-py3-none-any.whl"
+
+& $python -m pip install $wheel
+& $python -m ps_select --version
+```
+
+普通虚拟环境请使用启动 ComfyUI 的对应 `python.exe`。`--version` 应输出 `ps-select 0.1.3`。按 wheel 元数据，需要 Python >= 3.11、64 位 Windows、Pillow >= 11 且 < 13、pywin32 >= 308。原始交付包未包含全部离线依赖，缺少依赖时 pip 可能需要联网安装。安装成功后重启 ComfyUI。
+
+**执行环境。** Windows 可交互且未锁定的桌面；已安装具备对象选择工具且 COM 接口可用的 Photoshop；保持一个明确可见的 Photoshop 文档画布。实际执行期间避免抢占鼠标、键盘焦点或切换窗口，并避免弹窗遮挡操作区域；节点不会自动检测或处理弹窗，也不会恢复桌面。
+
+**连线。** `image` 必须连接与 `crop_box` 处于同一像素坐标系的完整原图，不能连接裁切后的局部图。
+
+```text
+加载原图 IMAGE
+    ├── SAM3.1 选区及上游取框 → crop_box: BOX
+    └── 完整原图 IMAGE
+
+完整原图 IMAGE + 单个 BOX → Photoshop 对象选择 → MASK → 下游蒙版预览、合成、抠图或保存
+```
+
+SAM3.1 属于用户已有的上游工作流，MediaToolkit 不提供或安装 SAM3.1。当前接口要求 BOX 单值；尚未验证任意 SAM3.1 节点均可直接连接本节点，请按[手动验收清单](docs/手动验收清单.md#photoshop-对象选择)核对实际使用的上游节点。
+
+**坐标。** 当前约定为 `[x1, y1, x2, y2]`：原图左上角为原点，使用原图像素坐标，右下端点不包含在框内，仅支持单图单框。例如原图 6570×4380、BOX `[1406, 935, 5166, 3351]` 对应原库 BBox `left=1406, top=935, width=3760, height=2416`；转换由节点自动完成，无需额外坐标转换节点。尚未核实的上游端点定义不作保证。
+
+**输出与临时文件。** 返回 ComfyUI 标准 MASK，全尺寸 `[1,H,W]`，白色为选中区域，保留灰度软边缘和框外选区；不自动保存到永久 `output` 目录，需要永久保存时连接下游，例如 `MASK → MaskToImage → SaveImage`。每次实际执行会在 `<ComfyUI temp>/mediatoolkit-ps-随机后缀/` 下写入临时工作目录，其中可能包含 `input.png`、`selection-mask.png`、`selection-status.json` 和 `.ps-bbox-runs/`。正常成功后节点读取 MASK 并清理本次临时目录；MASK 已在内存中，临时文件删除不影响下游使用。调用原库之后出现失败、取消、待清理状态或清理异常时，可能保留工作区与诊断文件；保留目录可能包含原图，应在确认相关任务结束后人工处理。更多限制见[已知问题](docs/已知问题.md#photoshop-对象选择)，专机验收步骤见[手动验收清单](docs/手动验收清单.md#photoshop-对象选择)。
 
 ### 远程请求与密钥
 
