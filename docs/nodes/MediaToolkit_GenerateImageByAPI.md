@@ -2,7 +2,7 @@
 
 `MediaToolkit_GenerateImageByAPI` · MediaToolkit/图像
 
-在一个节点中直填中转地址、密钥与模型，用一组参考图并发生成多张候选图。生成张数与最大并发数独立设置，每个请求都携带完整的参考图组与相同提示词。参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。前端扩展以遮罩显示直填密钥，排队时提交完整密钥并按节点 ID 记录在本机 api_key_store.json；重启宿主或重新打开工作流后可恢复，不要求 HTTPS 或 localhost。上游连线、外部 API 明文输入与旧文件可能保留原文。分享工作流前移除密钥并检查图片元数据。节点不跟随 HTTP 重定向，下载成图不发送鉴权头。失败的请求可能已计费；断线时远端可能已计费。线上效果与真实服务行为待用户手动验收。
+在一个节点中直填中转地址、密钥与模型，用一组参考图并发生成多张候选图。生成张数与最大并发数独立设置，每个请求都携带完整的参考图组与相同提示词。参考图按端口编号与批内次序展开，不同尺寸直接连接，不裁切不拼接。四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。前端扩展以遮罩显示直填密钥，排队时提交完整密钥并按节点 ID 记录在本机 api_key_store.json；重启宿主或重新打开工作流后可恢复，不要求 HTTPS 或 localhost。上游连线、外部 API 明文输入与旧文件可能保留原文。分享工作流前移除密钥并检查图片元数据。节点不跟随 HTTP 重定向，下载成图不发送鉴权头。创建被拒绝时不自动重发。发送后断线或解析失败可能已计费。线上效果与真实服务行为待用户手动验收。
 
 以下说明由原生 Schema 生成。
 
@@ -10,14 +10,14 @@
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| images | COMFY_AUTOGROW_V3 | — | 可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；合计上限 14 张，保留重复引用，按原始宽高编码为 RGB PNG，不自动缩小。大图会增加传输量和内存占用。留空或空批次/空列表端口视为无参考图。 |
-| prompt | STRING |  | 多行文本，可直填或连接单个 STRING。保留内部换行，去除首尾空白后不能为空。图 1、图 2 按参考图展开次序理解。 |
+| images | COMFY_AUTOGROW_V3 | — | 可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；16 个端口。gemini-nano-banana-2.1 最多 14 张，GPT Image 2 最多 16 张，其他模型的列表和批次按服务商限制。原尺寸 PNG 保留有效透明度和重复图。未接图可文生图，已接图但全部为空时停止提交。 |
+| prompt | STRING |  | 多行文本，可直填或连接单个 STRING。保留原文和首尾空白，不能全为空白。图 1、图 2 按参考图展开次序理解。 |
 | api_format | COMFY_DYNAMICCOMBO_V3 | — | 按所选协议构造请求与解析响应：Gemini 原生（默认 API易路径）、OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。切换协议只显示适用字段，不自动发送请求。 |
 | api_key | STRING |  | 默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。直填原始密钥（无需 Bearer 前缀），请先核对 Base URL。启用本包前端扩展后，界面与普通工作流只保留遮罩、待重填标记或空值，排队时提交完整密钥并按节点 ID 与 Base URL 记录在节点目录 api_key_store.json（权限 0600，勿分享）；重新打开工作流或重启宿主后可恢复；更换服务地址后需重新填写，保存重载仍会提示重填。主动清空后按空值规则处理。直接粘贴完整密钥可替换旧值（经典画布弹窗内按回车确认）。未启用扩展时明文可能随工作流或图片元数据保存。 |
 | base_url | STRING | https://api.apiyi.com | 服务根地址，仅 HTTPS，允许末尾斜杠；Gemini 另接受以 /v1beta 结尾的地址。拒绝查询串、片段、凭据与完整请求地址。默认 API易：https://api.apiyi.com |
 | model | STRING | gemini-nano-banana-2.1 | 服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。 |
 | image_count | INT | 1 | 本次生成的目标张数（1～16）。每张单独请求并携带全部参考图，失败不补发。大批量 4K 会显著增加内存与费用。 |
-| aspect_ratio | COMBO | 1:1 | 成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，RunningHub 实际发送 1:1，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。仅约束成图，不裁切或缩放参考图。 |
+| aspect_ratio | COMBO | 1:1 | 成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，RunningHub 省略比例，Chat 固定比例以独立文本段发送，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。仅约束成图，不裁切或缩放参考图。 |
 | resolution | COMBO | 2K | 成图分辨率档位（1K/2K/4K）。Chat 不使用。GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。 |
 | timeout_seconds | INT | 360 | 生成请求的网络超时（60～1200 秒），不含排队，不是整批或端到端时限。RunningHub 上传 60 秒，轮询总预算 600 秒，单次查询最多 30 秒且不超过剩余预算。成图下载 120 秒。生成超时不重试。 |
 | google_search | BOOLEAN | False | 开启后 Gemini 请求携带 googleSearch 工具；可能单独计费。 |

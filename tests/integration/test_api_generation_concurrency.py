@@ -170,7 +170,7 @@ def test_sdk_dynamic_protocol_and_multiline_prompt(monkeypatch, protocol, select
         api_format=[protocol], **{f"api_format.{k}": [v] for k, v in selection.items()},
     )
     ((config, prompt),) = requests
-    assert prompt == "第一行\n第二行"
+    assert prompt == "  第一行\n第二行  "
     assert config["api_format"] == protocol
     for name, value in selection.items():
         assert config[name.split(".")[-1]] == value
@@ -397,7 +397,7 @@ def test_rate_limit_keeps_other_results():
     output = run_node(transport, image_count=[16], max_concurrency=[1])
     assert len(output.result[0]) == 5
     assert len(transport.submitted) == 6 and "未提交 10" in output.result[2]
-    assert "已触发限流" in output.result[2]
+    assert "HTTP 429" in output.result[2]
 
 
 # ── 取消（IMG-04 场景） ───────────────────────────────────────────────

@@ -34,7 +34,7 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
         ("v1/images", "通用"): "不发送比例",
         ("v1/images", "GPT Image 2"): "size=auto，分辨率档位不生效",
         ("v1/chat/completions", ""): "不追加比例约束",
-        ("runninghub-/openapi/v2", ""): "实际发送 1:1",
+        ("runninghub-/openapi/v2", ""): "不发送比例",
     }
     assert list(by_id["aspect_ratio"].options) == list(
         dict.fromkeys(ratio for ratios in expected_ratios.values() for ratio in ratios)
@@ -102,7 +102,7 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
     }
     expected_leaf_options = {
         ("v1beta/models", "", "response_modalities"): (["IMAGE", "IMAGE+TEXT"], "IMAGE"),
-        ("v1beta/models", "", "thinking_level"): (["minimal", "medium", "high"], "medium"),
+        ("v1beta/models", "", "thinking_level"): (["minimal", "medium", "high", "auto"], "auto"),
         ("v1/images", "GPT Image 2", "quality"): (["low", "medium", "high", "auto"], "medium"),
         ("v1/images", "GPT Image 2", "moderation"): (["auto", "low"], "auto"),
         ("runninghub-/openapi/v2", "", "quality"): (["medium", "high"], "medium"),

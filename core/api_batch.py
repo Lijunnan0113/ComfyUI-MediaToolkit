@@ -3,6 +3,7 @@
 import contextlib
 import logging
 import threading
+import urllib.error
 from dataclasses import dataclass
 from queue import Empty, SimpleQueue
 
@@ -11,7 +12,7 @@ from torch import Tensor
 from . import api_media
 from . import api_protocols as protocols
 from .api_diagnostics import BatchLog, ImageTrace, PreparationError, ProtocolError
-from .api_http import PostBody, TransportError
+from .api_http import DEFAULT_MODEL, PostBody, TransportError
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ class SlotResult:
     image: Tensor | None = None
     text: str = ""
     reason: str = ""
+    billing_uncertain: bool = False
 
 
 @dataclass(frozen=True, repr=False)
@@ -81,12 +83,22 @@ class BatchControl:
 
     def opener(self, request, **kwargs):
         """与停止信号串行判定是否准入，实际网络 I/O 不持锁。"""
+        generation = getattr(self._slot_local, "generation", False)
         with self._lock:
             if self._stop.is_set():
                 raise BatchStopped("批次已停止")
-            if getattr(self._slot_local, "generation", False):
+            if generation:
                 self._sent[self._slot_local.slot] = "generation"
-        return self._transport.opener(request, **kwargs)
+        # 响应头已能判定创建被拒。不要等错误正文读完才停止补位。
+        try:
+            response = self._transport.opener(request, **kwargs)
+        except urllib.error.HTTPError as error:
+            if generation and error.code in protocols.CREATION_REJECTIONS:
+                self.close_dispatch()
+            raise
+        if generation and response.status in protocols.CREATION_REJECTIONS:
+            self.close_dispatch()
+        return response
 
     @property
     def clock(self):
@@ -181,7 +193,12 @@ def generate_batch(transport, config, images, node_id, capability, progress) -> 
     control = BatchControl(transport)
     try:
         control.cancel_check()
-        references = api_media.collect_reference_images(images, cancel_check=control.cancel_check)
+        limit = None
+        if config["api_format"] == "v1beta/models" and config["model"] == DEFAULT_MODEL:
+            limit = 14
+        elif config.get("request_format") == "GPT Image 2":
+            limit = 16
+        references = api_media.collect_reference_images(images, limit=limit, cancel_check=control.cancel_check)
         control.log.start(config, node_id, len(references), capability)
         media = protocols.prepare_batch_media(control, config, references)
         del references
@@ -224,9 +241,13 @@ def _dispatch(control, config, prepared: PostBody, progress) -> list[SlotResult]
         except BatchStopped:
             return
         except Exception as error:
-            if isinstance(error, protocols.CreationRejected):
-                control.close_dispatch()
-            result = SlotResult(slot + 1, reason=_describe_failure(error, slot in control.sent_slots()))
+            rejected = isinstance(error, protocols.CreationRejected)
+            sent = slot in control.sent_slots()
+            reason = _describe_failure(error, sent)
+            generation = control.current_trace.requests.get("generation")
+            if generation and generation.retry_after:
+                reason += f"（Retry-After {generation.retry_after}）"
+            result = SlotResult(slot + 1, reason=reason, billing_uncertain=sent and not rejected)
         except BaseException as error:
             control.record_interrupt(error)
             return
@@ -265,7 +286,7 @@ def _describe_failure(error, sent):
         reason = "响应处理失败" if sent else "构造生成请求失败"
     if not sent:
         return f"请求未发出：{reason}"
-    return f"{reason.rstrip('。；')}；远端结果未知，可能已计费"
+    return reason.rstrip("。；")
 
 
 def _assemble(control, config, results: list[SlotResult]) -> BatchResult:
@@ -279,15 +300,15 @@ def _assemble(control, config, results: list[SlotResult]) -> BatchResult:
     counts = f"目标 {target}，已发 {len(sent)}，成功 {len(succeeded)}，失败 {len(failed)}"
     if skipped:
         counts += f"，未提交 {len(skipped)}（编号：{'、'.join(map(str, skipped))}，创建被拒绝后停止补位）"
+    billing = "已发且结果未确认的请求可能已计费，节点不会自动重试。" if any(r.billing_uncertain for r in failed) else ""
     if not succeeded:
         summary = "；".join(f"第 {r.number} 张：{r.reason}" for r in failed)
-        billing = "已发的请求可能已计费；" if sent else ""
         raise RuntimeError(f"API 图像生成全部失败：{counts}。{billing}{summary}")
 
     status = [counts + "。", f"成功编号：{'、'.join(str(r.number) for r in succeeded)}。"]
     status.extend(f"第 {r.number} 张失败：{r.reason}" for r in failed)
-    if any(r.number - 1 in sent for r in failed):
-        status.append("已发的请求可能已计费；节点不会自动补发或重试。")
+    if billing:
+        status.append(billing)
     if config["api_format"] == "v1beta/models" and config["google_search"]:
         status.append("本次开启 Google 搜索工具，可能产生额外费用。")
     if len(succeeded) == 1:

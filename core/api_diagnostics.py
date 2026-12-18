@@ -1,10 +1,12 @@
 """API 图像生成的本地观测。每个编号由一个线程填写，完成事件交给协调线程打印。"""
 
+import json
 import logging
 import re
 import ssl
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from time import monotonic
 from urllib.error import URLError
 from urllib.parse import urlsplit
@@ -32,6 +34,71 @@ _SSL_REASONS = {
     "SSLV3_ALERT_BAD_CERTIFICATE": "TLS 证书告警",
     "TLSV1_ALERT_UNKNOWN_CA": "TLS 证书颁发机构未知",
 }
+
+
+# 只输出本地词表中的错误码和原因。供应商的 message 可能包含用户编号或请求原文。
+_PROVIDER_CODES = {
+    "insufficient_quota": "配额不足",
+    "quota_exceeded": "配额已用尽",
+    "insufficient_balance": "余额不足",
+    "invalid_api_key": "密钥无效",
+    "rate_limit_exceeded": "请求速率超限",
+    "rate_limit_error": "请求速率超限",
+    "resource_exhausted": "资源或配额耗尽",
+    "overloaded_error": "服务过载",
+    "server_overloaded": "服务过载",
+    "model_not_found": "未找到模型",
+    "invalid_argument": "参数无效",
+    "invalid_request_error": "请求参数无效",
+    "permission_denied": "访问被拒绝",
+    "unavailable": "服务暂不可用",
+    "request_too_large": "请求体过大",
+}
+_MESSAGE_HINTS = (
+    (("配额不足", "quota exceeded", "insufficient quota", "exceeded your current quota"), "配额不足"),
+    (("余额不足", "insufficient balance"), "余额不足"),
+    (("请求体过大", "payload too large", "request too large"), "请求体过大"),
+    (("无可用渠道", "no available channel"), "无可用渠道"),
+    (("过载", "overloaded", "high demand", "capacity"), "服务过载"),
+    (("限流", "rate limit", "too many requests"), "请求速率超限"),
+)
+
+
+def provider_reason(body):
+    """从有限长度的错误 JSON 提取可公开的诊断，不返回任何自由文本。"""
+    try:
+        payload = body if isinstance(body, dict) else json.loads(body)
+    except (ValueError, RecursionError, TypeError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    error = payload.get("error")
+    if not isinstance(error, dict):
+        error = payload
+    for key in ("code", "status", "type"):
+        value = error.get(key)
+        if isinstance(value, str) and value.lower() in _PROVIDER_CODES:
+            code = value.lower()
+            return f"{_PROVIDER_CODES[code]}（{code.upper() if value.isupper() else code}）"
+    message = error.get("message") or error.get("errorMessage") or error.get("error")
+    if isinstance(message, str):
+        message = message[:8192].lower()
+        for terms, hint in _MESSAGE_HINTS:
+            if any(term in message for term in terms):
+                return hint
+    return ""
+
+
+def _retry_after(headers):
+    try:
+        value = (headers.get("Retry-After") or headers.get("retry-after") or "").strip()
+        if re.fullmatch(r"[0-9]{1,8}", value):
+            return f"{int(value)} 秒"
+        if value and len(value) <= 64:
+            return parsedate_to_datetime(value).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    except (AttributeError, TypeError, ValueError, OverflowError, OSError):
+        pass
+    return ""
 
 
 class ProtocolError(RuntimeError):
@@ -126,6 +193,7 @@ class HttpTrace:
     missing: int | None = None
     truncated: bool = False
     request_id: str = ""
+    retry_after: str = ""
 
     def headers_missing(self):
         self.wait = monotonic() - self.started
@@ -134,6 +202,8 @@ class HttpTrace:
         self.wait = monotonic() - self.started
         self.status = status
         self.request_id = _request_id(response, private)
+        if status >= 400:
+            self.retry_after = _retry_after(getattr(response, "headers", None))
         self.read_started = monotonic()
 
     def read_finished(self):

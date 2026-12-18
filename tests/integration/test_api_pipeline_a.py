@@ -201,14 +201,13 @@ def test_a02_each_branch_accepts_its_ratios_and_rejects_others(branch):
                 x, y = map(int, ratio.split(":"))
                 assert w / h == pytest.approx(x / y, rel=0.05)
         elif branch == "chat":
-            text = payload["messages"][0]["content"][0]["text"]
-            assert text.endswith("第一行\n第二行")
-            if ratio == "auto":
-                assert text == "第一行\n第二行"
-            else:
-                assert ratio in text
+            content = payload["messages"][0]["content"]
+            assert content[0]["text"] == "第一行\n第二行"
+            assert len(content) == (1 if ratio == "auto" else 2)
+            if ratio != "auto":
+                assert ratio in content[1]["text"]
         else:
-            assert payload["aspectRatio"] == ("1:1" if ratio == "auto" else ratio)
+            assert payload.get("aspectRatio", "auto") == ratio
 
 
 def test_a02_gemini_extreme_ratios_not_exposed_to_other_branches():
@@ -256,7 +255,7 @@ def test_a04_multiline_prompt_keeps_internal_newline():
     transport = RecordingTransport(("generateContent", gemini_ok()))
     run_node(transport, prompt=["  第一行\n第二行  "])
     payload = json.loads(transport.bodies("generateContent")[0])
-    assert payload["contents"][0]["parts"][0]["text"] == "第一行\n第二行"
+    assert payload["contents"][0]["parts"][0]["text"] == "  第一行\n第二行  "
 
 
 @pytest.mark.parametrize("overrides, match", [
@@ -338,7 +337,7 @@ def test_a06_float_dtypes_produce_identical_rgb():
         assert decoded == rgb, dtype
 
 
-@pytest.mark.parametrize("channels, expected", [(1, (7, 7, 7)), (3, (7, 8, 9)), (4, (7, 8, 9))])
+@pytest.mark.parametrize("channels, expected", [(1, (7, 7, 7)), (3, (7, 8, 9)), (4, (7, 8, 9, 10))])
 def test_a06_one_three_four_channels_convert_by_design(channels, expected):
     transport = RecordingTransport(("generateContent", gemini_ok()))
     frame = torch.zeros(1, 2, 2, channels)
@@ -396,10 +395,11 @@ def test_a07_clip_finite_pixels_only_when_encoding(as_list):
     assert pixels == [(0, 127, 255), (255, 0, 63)]
 
 
-def test_a07_empty_batch_port_is_treated_as_no_reference():
-    transport = RecordingTransport(("generateContent", gemini_ok()))
-    run_node(transport, images={"image_1": [torch.zeros(0, 4, 4, 3)], "image_2": []})
-    assert transport.count("generateContent") == 1
+def test_a07_empty_group_cannot_trigger_text_to_image():
+    transport = RecordingTransport()
+    with pytest.raises(ValueError, match="全部为空"):
+        run_node(transport, images={"image_1": [torch.zeros(0, 4, 4, 3)], "image_2": []})
+    assert transport.calls == []
 
 
 def test_a07_fourteen_references_kept_fifteen_rejected_duplicates_kept():
@@ -409,7 +409,7 @@ def test_a07_fourteen_references_kept_fifteen_rejected_duplicates_kept():
     assert len(prepared) == 14
     fifteen = {**fourteen, "image_15": [red]}
     with pytest.raises(ValueError, match="上限"):
-        api_media.collect_reference_images(fifteen)
+        api_media.collect_reference_images(fifteen, limit=14)
     duplicates = api_media.collect_reference_images({"image_1": [red], "image_2": [red]})
     assert [r.index for r in duplicates] == [1, 2]
 

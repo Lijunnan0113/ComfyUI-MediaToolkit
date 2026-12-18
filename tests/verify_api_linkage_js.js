@@ -131,6 +131,6 @@ for (const [id, formats] of Object.entries(inputs.api_format[1].mediatoolkit.bra
   assert.equal(ratio.serializeValue(), 'auto');
   if (!formats[''].active_fields.includes('resolution')) assert.equal(hidden(a, 'resolution'), true);
 }
-assert.match(inputs.aspect_ratio[1].tooltip, /RunningHub.*1:1/);
+assert.match(inputs.aspect_ratio[1].tooltip, /RunningHub.*省略比例/);
 assert.match(inputs.timeout_seconds[1].tooltip, /上传 60 秒.*600 秒.*30 秒.*120 秒/);
 process.stdout.write('ok');

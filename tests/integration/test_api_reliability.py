@@ -202,12 +202,12 @@ def test_effective_auto(branch, ratio, caplog):
             if auto:
                 assert "size=auto" in caplog.text and "不生效" in caplog.text
         elif branch == "chat":
-            assert ("4:5" in body["messages"][0]["content"][0]["text"]) != auto
+            assert any("4:5" in item["text"] for item in body["messages"][0]["content"]) != auto
             assert "resolution" not in body
         else:
-            assert body["aspectRatio"] == ("1:1" if auto else ratio) and body["resolution"] == resolution.lower()
+            assert body.get("aspectRatio") == (None if auto else ratio) and body["resolution"] == resolution.lower()
             if auto:
-                assert "实际发送 1:1" in caplog.text
+                assert "不发送比例" in caplog.text
         assert (resolution in caplog.text) == (branch != "chat" and not (branch == "gpt" and auto))
     if sizes:
         assert (sizes[0] == sizes[1]) == auto

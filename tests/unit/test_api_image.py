@@ -109,14 +109,15 @@ def test_collect_references_keeps_duplicates_skips_empty_and_rejects_extra():
     red = tensor_from_color(RED)
     dup = api_media.collect_reference_images({"image_1": [red], "image_2": [red]})
     assert len(dup) == 2 and dup[0].pixels.shape == dup[1].pixels.shape
-    assert api_media.collect_reference_images({"image_1": []}) == ()
-    assert api_media.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3)]}) == ()
-    assert api_media.collect_reference_images({"image_1": None}) == ()
+    assert api_media.collect_reference_images({}) == ()
+    for empty in ([], [torch.zeros(0, 4, 4, 3)], None):
+        with pytest.raises(ValueError, match="全部为空"):
+            api_media.collect_reference_images({"image_1": empty})
     mixed = api_media.collect_reference_images({"image_1": [torch.zeros(0, 4, 4, 3), red], "image_2": [None, red]})
     assert len(mixed) == 2
     fifteen = {f"image_{i}": [red] for i in range(1, 16)}
     with pytest.raises(ValueError, match="超出本节点上限"):
-        api_media.collect_reference_images(fifteen)
+        api_media.collect_reference_images(fifteen, limit=14)
     with pytest.raises(ValueError, match="image_N"):
         api_media.collect_reference_images({"port_x": [red]})
 
@@ -243,8 +244,8 @@ def test_chat_request_single_message_text_then_images_in_order():
     assert url.endswith("/v1/chat/completions")
     content = payload["messages"][0]["content"]
     assert content[0]["type"] == "text"
-    assert content[0]["text"].startswith("请生成宽高比为 9:16 的图片")
-    assert prepared.prompt in content[0]["text"]  # 原提示词保留在比例约束后
+    assert content[0]["text"] == prepared.prompt
+    assert content[1] == {"type": "text", "text": "Aspect ratio: 9:16"}
     images = [c for c in content if c["type"] == "image_url"]
     assert len(images) == 2
     first = images[0]["image_url"]["url"]
@@ -312,7 +313,7 @@ def test_gemini_parse_corrupted_final_never_falls_back_to_draft():
             }
         ]
     }
-    with pytest.raises(protocols.ProtocolError, match="不是可识别图片"):
+    with pytest.raises(protocols.ProtocolError, match="不是可解码图片"):
         protocols.parse_generation_response("v1beta/models", 200, json.dumps(result).encode())
 
 
@@ -527,9 +528,9 @@ def test_runninghub_poll_budget_and_failed_terminal():
 
 
 def test_runninghub_extract_image_url_shapes():
-    assert protocols.runninghub_extract_image_url({"data": {"url": "https://a/x.png"}}) == "https://a/x.png"
-    assert protocols.runninghub_extract_image_url({"results": ["https://a/y.png"]}) == "https://a/y.png"
-    assert protocols.runninghub_extract_image_url({"status": "SUCCESS"}) is None
+    assert next(protocols._runninghub_urls({"data": {"url": "https://a/x.png"}})) == "https://a/x.png"
+    assert next(protocols._runninghub_urls({"results": ["https://a/y.png"]})) == "https://a/y.png"
+    assert next(protocols._runninghub_urls({"status": "SUCCESS"}), None) is None
 
 
 def test_gemini_large_reference_retains_original_rgb_pixels():

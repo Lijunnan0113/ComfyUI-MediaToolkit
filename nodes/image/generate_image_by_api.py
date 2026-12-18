@@ -19,7 +19,7 @@ from ...core.api_http import (
     validate_base_url,
     validate_model_id,
 )
-from ...core.api_media import REFERENCE_MAX
+from ...core.api_media import REFERENCE_PORTS
 from ...core.api_protocols import TIMEOUT_DEFAULT, TIMEOUT_MAX, TIMEOUT_MIN
 
 logger = logging.getLogger(__name__)
@@ -47,8 +47,7 @@ def _validate_config(
 ):
     """标量类型已在解包时校验，这里检查取值范围、分支约束和连接配置。"""
     api_format = selection["api_format"]
-    prompt = prompt.strip()
-    if not prompt:
+    if not prompt.strip():
         _reject("提示词必填：去除首尾空白后不能为空")
     if not protocols.IMAGE_COUNT_MIN <= image_count <= protocols.IMAGE_COUNT_MAX:
         _reject(f"生成张数必须在 {protocols.IMAGE_COUNT_MIN}～{protocols.IMAGE_COUNT_MAX} 之间")
@@ -88,13 +87,13 @@ class GenerateImageByAPI(io.ComfyNode):
             description=(
                 "在一个节点中直填中转地址、密钥与模型，用一组参考图并发生成多张候选图。"
                 "生成张数与最大并发数独立设置，每个请求都携带完整的参考图组与相同提示词。"
-                "参考图按端口编号与批内次序展开（上限 14 张），不同尺寸直接连接，不裁切不拼接。"
+                "参考图按端口编号与批内次序展开，不同尺寸直接连接，不裁切不拼接。"
                 "四种接口协议：Gemini 原生（默认，API易预设）、OpenAI Images（通用/GPT Image 2）、"
                 "Chat Completions、RunningHub。部分成功时保留成图，状态口报告目标、已发、成功、失败与费用风险。"
                 "前端扩展以遮罩显示直填密钥，排队时提交完整密钥并按节点 ID 记录在本机 api_key_store.json；重启宿主或重新打开工作流后可恢复，不要求 HTTPS 或 localhost。"
                 "上游连线、外部 API 明文输入与旧文件可能保留原文。分享工作流前移除密钥并检查图片元数据。"
-                "节点不跟随 HTTP 重定向，下载成图不发送鉴权头。失败的请求可能已计费；"
-                "断线时远端可能已计费。线上效果与真实服务行为待用户手动验收。"
+                "节点不跟随 HTTP 重定向，下载成图不发送鉴权头。创建被拒绝时不自动重发。"
+                "发送后断线或解析失败可能已计费。线上效果与真实服务行为待用户手动验收。"
             ),
             search_aliases=["Relay Image Generator", "APIYi"],
             is_input_list=True,
@@ -103,15 +102,15 @@ class GenerateImageByAPI(io.ComfyNode):
                     "images",
                     io.Autogrow.TemplateNames(
                         io.Image.Input("image", tooltip="参考图端口；可接单图或批次，逐帧参与每次生成。"),
-                        [f"image_{i}" for i in range(1, REFERENCE_MAX + 1)],
+                        [f"image_{i}" for i in range(1, REFERENCE_PORTS + 1)],
                         min=0,
                     ),
                     display_name="参考图",
                     optional=True,
                     tooltip=(
                         "可选参考图组：按端口编号与批内次序展开，共同用于每一次生成；"
-                        "合计上限 14 张，保留重复引用，按原始宽高编码为 RGB PNG，不自动缩小。"
-                        "大图会增加传输量和内存占用。留空或空批次/空列表端口视为无参考图。"
+                        "16 个端口。gemini-nano-banana-2.1 最多 14 张，GPT Image 2 最多 16 张，其他模型的列表和批次按服务商限制。"
+                        "原尺寸 PNG 保留有效透明度和重复图。未接图可文生图，已接图但全部为空时停止提交。"
                     ),
                 ),
                 io.String.Input(
@@ -119,7 +118,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     display_name="提示词",
                     default="",
                     multiline=True,
-                    tooltip="多行文本，可直填或连接单个 STRING。保留内部换行，去除首尾空白后不能为空。图 1、图 2 按参考图展开次序理解。",
+                    tooltip="多行文本，可直填或连接单个 STRING。保留原文和首尾空白，不能全为空白。图 1、图 2 按参考图展开次序理解。",
                 ),
                 io.DynamicCombo.Input(
                     "api_format",
@@ -137,9 +136,9 @@ class GenerateImageByAPI(io.ComfyNode):
                                 io.Combo.Input(
                                     "thinking_level",
                                     options=list(protocols.THINKING_LEVELS),
-                                    default="medium",
+                                    default="auto",
                                     display_name="思考强度",
-                                    tooltip="Gemini 2.1 思考档位：minimal/medium/high 对应低、中、高。",
+                                    tooltip="auto 跟随模型默认，不发送思考参数。minimal/medium/high 对应低、中、高。",
                                 ),
                             ],
                         ),
@@ -256,7 +255,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     display_name="画面比例",
                     tooltip=(
                         "成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，"
-                        "RunningHub 实际发送 1:1，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，"
+                        "RunningHub 省略比例，Chat 固定比例以独立文本段发送，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，"
                         "GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。"
                         "仅约束成图，不裁切或缩放参考图。"
                     ),

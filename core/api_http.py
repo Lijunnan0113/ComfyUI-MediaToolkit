@@ -10,6 +10,7 @@ import http.client
 import ipaddress
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -77,13 +78,11 @@ _VERSION_SEGMENTS = {
     "v1/chat/completions": ("/v1",),
     "runninghub-/openapi/v2": (),
 }
-_FULL_ENDPOINT_MARKERS = (
-    "/v1beta/models/",
-    "/v1/images/generations",
-    "/v1/images/edits",
-    "/v1/chat/completions",
-    "/openapi/",
+_FULL_ENDPOINT = re.compile(
+    r"/(?:v1beta/models/[^/]+:(?:streamGenerateContent|generateContent)|v1/images/(?:generations|edits)|"
+    r"v1/chat/completions|openapi/v2(?:/query|/media/upload/binary|/[^/]+/(?:text|image)-to-image)?)$"
 )
+ERROR_BODY_LIMIT = 8192
 
 
 def _split_url(raw, label):
@@ -118,7 +117,7 @@ def validate_base_url(base_url, protocol):
     if parsed.query or parsed.fragment:
         _reject("Base URL 不允许携带查询串或片段；请填写服务根地址而非完整请求地址")
     segments = [segment for segment in parsed.path.split("/") if segment]
-    if any(marker in parsed.path for marker in _FULL_ENDPOINT_MARKERS):
+    if _FULL_ENDPOINT.search(parsed.path.rstrip("/")):
         _reject("Base URL 应为服务根地址，不要填写完整请求地址")
     allowed_versions = _VERSION_SEGMENTS.get(protocol, ())
     known_versions = {version for versions in _VERSION_SEGMENTS.values() for version in versions}
@@ -291,6 +290,15 @@ _POST_STAGE_LABELS = {
 }
 
 
+def _read_error_body(stream):
+    """错误详情只作辅助，读取失败或超限仍按原 HTTP 状态处理。"""
+    try:
+        data = stream.read(ERROR_BODY_LIMIT + 1)
+        return data if len(data) <= ERROR_BODY_LIMIT else b""
+    except Exception:
+        return b""
+
+
 def _receive(transport, request, timeout, kind):
     """共享 POST 和有上限的成图读取。保留原有 read 方式与异常类型。"""
     trace = HttpTrace(kind, request_bytes=len(request.data or b""))
@@ -302,12 +310,17 @@ def _receive(transport, request, timeout, kind):
         response = transport.opener(request, timeout=timeout)
     except urllib.error.HTTPError as error:
         trace.headers_received(error.code, error, private)
-        raise
+        if kind == "download" or not 400 <= error.code < 600:
+            raise
+        with error:
+            return error.code, _read_error_body(error)
     except Exception:
         trace.headers_missing()
         raise
     with response as stream:
         trace.headers_received(stream.status, stream, private)
+        if kind != "download" and stream.status >= 400:
+            return stream.status, _read_error_body(stream)
         try:
             if kind == "download":
                 # HTTPResponse.read(size) 遇 EOF 不抛短读，且会递减 length，须在读取前保留它。
@@ -358,9 +371,6 @@ def send_post(transport, body: PostBody, api_key, timeout, kind="generation"):
         result = _receive(transport, request, timeout, kind)
     except urllib.error.HTTPError as error:
         transport.cancel_check()
-        if 400 <= error.code < 600:
-            # 保留状态码供协议分支转译；不回显服务端正文（脱敏边界）。
-            return error.code, b""
         raise TransportError(f"{label}传输失败（HTTP {error.code}）{hint}") from None
     except OSError as error:
         # 超时与断线都不推断远端已撤销；异常链不保留原始异常文本。
@@ -395,8 +405,4 @@ def download_image_bytes(transport, url, timeout=DOWNLOAD_TIMEOUT_SECONDS):
         raise TransportError(f"下载成图失败（HTTP {status}）；请稍后重试或核对服务商结果链接。")
     if len(data) > DOWNLOAD_MAX_BYTES:
         raise TransportError("下载成图超过本地大小上限，已放弃；请降低分辨率后重试。")
-    if data[:6] not in (b"\x89PNG\r\n", b"GIF89a", b"GIF87a") and not (
-        data[:2] == b"\xff\xd8" or data[:4] == b"RIFF" or data[:2] == b"BM"
-    ):
-        raise TransportError("下载内容不是可识别的图片格式；已放弃（不回显内容）。")
     return data

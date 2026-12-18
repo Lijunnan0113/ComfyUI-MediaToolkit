@@ -10,7 +10,7 @@ from PIL import Image
 
 from .api_diagnostics import PreparationError, ProtocolError
 
-REFERENCE_MAX = 14
+REFERENCE_PORTS = 16
 DECODE_MAX_PIXELS = 100_000_000
 
 
@@ -19,15 +19,15 @@ class ReferenceImage:
     """展开后的单张参考图，按输入位置编号，保留重复引用。"""
 
     index: int  # 1 起的展示编号
-    pixels: np.ndarray  # uint8 RGB [H,W,3]
+    pixels: np.ndarray  # uint8 RGB 或 RGBA
 
 
 def frame_uint8_rgb(tensor, label):
-    """单帧张量 → uint8 RGB；批次与列表由调用方展开，本函数只收 3 维。
+    """单帧张量 → uint8 RGB 或 RGBA；批次与列表由调用方展开，本函数只收 3 维。
 
     先判形状、通道与有限性，再按需转 CPU float32 编码（IMG-09）：
-    BF16/FP16/FP32 同色块得到相同 RGB；1 通道复制、3 通道保留、4 通道取前三；
-    其他通道数、非浮点、非有限值在进入 Pillow 前拒绝，不修改原张量。
+    BF16/FP16/FP32 同色块得到相同 RGB；1 通道复制、3 通道保留、4 通道保留有效透明度；
+    其他通道数、非浮点、非有限颜色值在进入 Pillow 前拒绝，不修改原张量。
     """
     if isinstance(tensor, torch.Tensor) and tensor.dim() == 4:
         # 宿主批次可能以 [B,H,W,C] 整体到达（未逐帧展开的 IMAGE 批次）：
@@ -48,10 +48,10 @@ def frame_uint8_rgb(tensor, label):
         raise ValueError(f"{label}必须包含实际像素数据。")
     if tensor.numel() == 0:
         raise ValueError(f"{label}必须是非空 3 维张量。")
-    if not bool(torch.isfinite(tensor).all()):
+    if not bool(torch.isfinite(tensor[..., :3]).all()):
         raise ValueError(f"{label}只能包含有限数值，不能含 NaN 或 Inf。")
     array = tensor.detach().to(device="cpu", dtype=torch.float32).numpy()
-    if channels == 4:
+    if channels == 4 and not np.isfinite(array[..., 3]).all():
         array = array[..., :3]
     elif channels == 1:
         array = np.repeat(array, 3, axis=-1)
@@ -59,13 +59,13 @@ def frame_uint8_rgb(tensor, label):
     return (np.clip(array, 0.0, 1.0) * 255).astype(np.uint8)
 
 
-def collect_reference_images(images_nesting, *, cancel_check=None):
+def collect_reference_images(images_nesting, *, limit=None, cancel_check=None):
     """把 Autogrow 嵌套 dict 展开为有序 ReferenceImage 组。
 
     - 端口键必须形如 image_N（N 为 1 起整数），按 N 升序排列（到达序不保证数字序）；
     - 每端口值为宿主 list 包装（单张或多帧批次张量），逐帧展开、保留重复；
     - 未连接端口缺失即跳过（宿主 build_nested_inputs 已剔除）；
-    - 空端口值、空列表或 0 帧批次张量视为该端口无参考图并跳过。
+    - 混合组跳过空项，已提供的整组为空时防止误发文生图。
     """
     if images_nesting is None:
         images_nesting = {}
@@ -77,8 +77,8 @@ def collect_reference_images(images_nesting, *, cancel_check=None):
         if not match:
             raise ValueError(f"参考图端口名 {key!r} 不符合 image_N 形态；请连接参考图端口而不是其他输入")
         port = int(match.group(1))
-        if not 1 <= port <= REFERENCE_MAX:
-            raise ValueError(f"参考图端口编号 {port} 超出本节点上限 1～{REFERENCE_MAX} 范围")
+        if not 1 <= port <= REFERENCE_PORTS:
+            raise ValueError(f"参考图端口编号 {port} 超出本节点上限 1～{REFERENCE_PORTS} 范围")
         if value is None:
             continue
         rows.append((port, value))
@@ -102,10 +102,12 @@ def collect_reference_images(images_nesting, *, cancel_check=None):
         for position, frame in enumerate(expand_frames(value), start=1):
             if cancel_check is not None:
                 cancel_check()
-            if len(references) >= REFERENCE_MAX:
-                raise ValueError(f"参考图超出本节点上限 {REFERENCE_MAX} 张，请减少输入")
+            if limit is not None and len(references) >= limit:
+                raise ValueError(f"参考图超出本节点上限 {limit} 张，请减少输入")
             pixels = frame_uint8_rgb(frame, f"参考图端口 {port} 第 {position} 张")
             references.append(ReferenceImage(len(references) + 1, pixels))
+    if images_nesting and not references:
+        raise ValueError("已连接的参考图全部为空，未提交请求。请检查上游，或断开参考图以使用文生图。")
     return tuple(references)
 
 

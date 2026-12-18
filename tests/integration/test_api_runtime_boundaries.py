@@ -75,10 +75,11 @@ def test_stopped_batch_skips_late_response_parsing(monkeypatch):
 
 
 @pytest.mark.parametrize("field", ["inlineData", "inline_data"])
-def test_empty_final_object_rejects_previous_draft(field):
-    parts = [{"inlineData": {"data": b64(RED)}}, {field: {}}]
-    with pytest.raises(protocols.ProtocolError, match="终稿"):
-        protocols.parse_generation_response("v1beta/models", *gemini(parts))
+@pytest.mark.parametrize("empty", [None, {}, {"data": ""}])
+def test_empty_metadata_preserves_valid_image(field, empty):
+    parts = [{"inlineData": {"data": b64(RED)}}, {field: empty, "text": "done"}]
+    image, text = protocols.parse_generation_response("v1beta/models", *gemini(parts))
+    assert pixel(image) == RED and text == "done"
 
 
 @pytest.mark.parametrize("template", ["![test]({}) Done", "{} Done"])
@@ -156,23 +157,23 @@ def test_partial_local_failure_does_not_report_failed_request_charges(monkeypatc
 
 
 @pytest.mark.parametrize("first", ["data:image/png;base64,%%%", "data:image/png;base64,"])
-def test_malformed_first_chat_image_cannot_select_another_source(first):
+def test_malformed_first_chat_image_keeps_next_explicit_source(first):
     content = first + "\n![other](https://cdn.example/second.png)"
     transport = RecordingTransport(
         ("chat/completions", FakeResponse(200, {"choices": [{"message": {"content": content}}]})),
         ("cdn.example", FakeResponse(200, png_bytes(RED))),
     )
-    with pytest.raises(RuntimeError, match="Chat 图片"):
-        run_branch(transport, "chat")
-    assert len(transport.calls) == 1
+    output = run_branch(transport, "chat")
+    assert pixel(output.result[0][0]) == RED
+    assert transport.count("chat/completions") == transport.count("second.png") == 1
 
 
-def test_malformed_images_payload_does_not_fall_back_to_download():
+def test_malformed_images_payload_uses_same_item_url():
     item = {"b64_json": [SENSITIVE], "url": "https://cdn.example/file.png"}
     transport = RecordingTransport(
         ("generations", FakeResponse(200, {"data": [item]})),
         ("cdn.example", FakeResponse(200, png_bytes(RED))),
     )
-    with pytest.raises(RuntimeError, match="b64_json") as exc:
-        run_branch(transport, "images")
-    assert len(transport.calls) == 1 and SENSITIVE not in str(exc.value)
+    output = run_branch(transport, "images")
+    assert pixel(output.result[0][0]) == RED and SENSITIVE not in output.result[2]
+    assert transport.count("generations") == transport.count("file.png") == 1
