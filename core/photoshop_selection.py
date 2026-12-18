@@ -2,6 +2,7 @@
 
 import logging
 import shutil
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -13,6 +14,7 @@ from PIL import Image
 from .tensors import require_normalized_tensor
 
 logger = logging.getLogger(__name__)
+TOOL_MODE_PROFILE = Path(__file__).resolve().parents[1] / "tool-mode.json"
 
 
 def _to_python_int(value: object, label: str) -> int:
@@ -62,6 +64,19 @@ def _load_ps_select():
     except ImportError as error:
         raise ValueError(f"未安装 ps-select 0.1.3，无法执行 Photoshop 对象选择：{error}") from error
     return ps_select
+
+
+def _tool_mode_options():
+    """仅文件缺失时使用原库默认模式。校准内容和安装信息由 ps-select 校验。"""
+    try:
+        info = TOOL_MODE_PROFILE.stat()
+    except FileNotFoundError:
+        return {}
+    except OSError as error:
+        raise ValueError(f"无法访问 Photoshop 校准文件 {TOOL_MODE_PROFILE}：{error}") from error
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"Photoshop 校准路径必须是普通文件：{TOOL_MODE_PROFILE}")
+    return {"tool_mode_profile": TOOL_MODE_PROFILE}
 
 
 def _read_mask_tensor(mask_path, image_width, image_height, work_dir):
@@ -123,6 +138,7 @@ def select_photoshop_mask(image, crop_box, *, temp_root, check_interrupt):
     left, top, box_width, box_height = crop_box_to_bbox(crop_box, image_width, image_height)
     check_interrupt()
     ps_select = _load_ps_select()
+    tool_options = _tool_mode_options()
     work_dir = Path(tempfile.mkdtemp(prefix="mediatoolkit-ps-", dir=str(temp_root)))
     try:
         # 以下准备步骤尚未把工作区交给原库：任一失败均回滚本次新建目录（设计 §3.6）。
@@ -144,6 +160,7 @@ def select_photoshop_mask(image, crop_box, *, temp_root, check_interrupt):
             output_dir=work_dir,
             export_mask=True,
             close_document=True,
+            **tool_options,
         )
     except BaseException as error:
         _raise_with_work_dir_note(error, work_dir)
@@ -170,12 +187,22 @@ def select_photoshop_mask(image, crop_box, *, temp_root, check_interrupt):
         # 原库通过 SelectionResult 报告业务失败：保留其真实诊断字段，不翻译错误码，
         # 不扫描旧文件，不重试（PS-04）。TIMEOUT 且 pending_cleanup 表示后台 Worker
         # 可能仍在 Photoshop COM 调用中，仅如实传播该状态。
+        stage = getattr(result, "stage", None)
+        code = getattr(result, "error_code", None)
         diagnostics = [
             "Photoshop 对象选择失败。",
-            f"阶段：{getattr(result, 'stage', None)}",
-            f"错误码：{getattr(result, 'error_code', None)}",
+            f"阶段：{stage}",
+            f"错误码：{code}",
             f"原因：{getattr(result, 'error', None)}",
         ]
+        if code in ("TOOL_MODE_UNCONFIRMED", "INVALID_MODE_PROFILE"):
+            if tool_options:
+                diagnostics.append(f"请检查本机校准文件 {TOOL_MODE_PROFILE}，更换 Photoshop 版本或安装目录后需重新校准。")
+            else:
+                diagnostics.append(f"请用 ps-select calibrate 在本机校准，将生成的文件放到 {TOOL_MODE_PROFILE}。")
+        elif tool_options and code == "OPERATION_FAILED" and stage == "preparing-desktop":
+            # 原库在准备桌面时读取 JSON，解析失败与其他准备错误共用此错误码。
+            diagnostics.append(f"若原因为文件读取或 JSON 解析失败，请检查本机校准文件 {TOOL_MODE_PROFILE}。")
         if getattr(result, "pending_cleanup", False):
             diagnostics.append("后台 Worker 可能仍在运行：不要重复提交，等确认原任务结束后再重排队。")
         run_directory = getattr(result, "run_directory", None)

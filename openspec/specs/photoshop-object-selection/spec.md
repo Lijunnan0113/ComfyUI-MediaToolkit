@@ -42,7 +42,7 @@
 
 ### Requirement: PS-03 原库调用与工作区
 
-系统 SHALL 仅在执行路径惰性使用专机安装的 ps-select 0.1.3 公开 API。每次有效执行在宿主 temp 新建独立目录，完整 RGB 按 float32 乘 255 后截断为 uint8，写单帧 PNG。调用 `select_by_bbox` 一次，`export_mask=True`、`close_document=True`，其他可选参数沿用 API 默认。桌面操作、重入保护和选区识别全部留在原库。
+系统 SHALL 仅在执行路径惰性使用专机安装的 ps-select 0.1.3 公开 API。每次有效执行在宿主 temp 新建独立目录，完整 RGB 按 float32 乘 255 后截断为 uint8，写单帧 PNG。调用 `select_by_bbox` 一次，`export_mask=True`、`close_document=True`，每次实际执行检查节点包根目录的 `tool-mode.json`，文件存在时将绝对路径作为 `tool_mode_profile` 交给原库读取和校验，缺失时省略此参数。其余可选参数沿用 API 默认。桌面操作、重入保护和选区识别全部留在原库。
 
 #### Scenario: 单次交接
 
@@ -53,6 +53,16 @@
 
 - **WHEN** 平台不支持、缺少原包或原库返回工具模式未确认
 - **THEN** 说明缺失条件或原错误，禁止自动安装、改动桌面设置、重新调用或改用 SAM 掩码
+
+#### Scenario: 本机校准与重新执行
+
+- **WHEN** 上一次未配置校准而失败，用户放入本机校准文件后再次实际执行
+- **THEN** 本次只调用一次，传递当前文件路径，不写入或清理该文件，不改变默认缓存策略
+
+#### Scenario: 工具模式未确认或配置无效
+
+- **WHEN** 原库报告工具模式未确认或校准文件无效
+- **THEN** 保留原始错误和诊断，中文提示校准文件路径和处理方法，不猜测模式值、不移除参数重试
 
 ### Requirement: PS-04 掩码与失败语义
 

@@ -10,6 +10,8 @@ dist/
 .env
 # API 图像生成节点的本机明文密钥记录（节点包根目录）
 api_key_store.json
+# Photoshop 本机校准，绑定版本和安装目录
+/tool-mode.json
 tests/fixtures/source_manifest.json
 
 # ComfyUI 本地运行产物与模型资产：用户宿主素材，不属于仓库交付

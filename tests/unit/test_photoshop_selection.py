@@ -1,5 +1,6 @@
 """PS-02～05：crop_box_to_bbox 坐标转换与 select_photoshop_mask 交接、失败清理与中断的回归。"""
 
+import json
 import logging
 import re
 import sys
@@ -522,6 +523,75 @@ def _stub_ps_select(monkeypatch, scripts):
     module = SimpleNamespace(BBox=_StubBBox, select_by_bbox=spy.select_by_bbox)
     monkeypatch.setattr(photoshop_selection, "_load_ps_select", lambda: module)
     return spy
+
+
+def test_tool_mode_profile_on_manual_requeue(tmp_path, monkeypatch):
+    profile = tmp_path / "tool-mode.json"
+    failure = _fail_result(
+        stage="selecting-object-tool", error_code="TOOL_MODE_UNCONFIRMED", error="Missing or invalid tool mode profile"
+    )
+    spy = _stub_ps_select(monkeypatch, [failure, _scripted_success, _scripted_success])
+
+    def run():
+        return select_photoshop_mask(_make_image(4, 3), [0, 0, 4, 3], temp_root=tmp_path, check_interrupt=lambda: None)
+
+    with pytest.raises(ValueError, match="TOOL_MODE_UNCONFIRMED") as error:
+        run()
+    assert len(spy.calls) == 1 and "tool_mode_profile" not in spy.calls[0]
+    calibration = json.dumps(
+        {
+            "schemaVersion": 1,
+            "photoshopVersion": "26.5.0",
+            "photoshopBuild": "26.5 (20250318.r.16 0a154be)",
+            "applicationDirectory": r"C:\Test\Photoshop",
+            "rectangleValue": 0,
+            "lassoValue": 1,
+        }
+    )
+    profile.write_text(calibration, encoding="utf-8")
+    assert run().shape == (1, 3, 4)
+    assert spy.calls[1]["tool_mode_profile"] == profile
+    assert profile.read_text(encoding="utf-8") == calibration
+    assert str(profile) in str(error.value) and "校准" in str(error.value)
+    profile.unlink()
+    run()
+    assert len(spy.calls) == 3 and "tool_mode_profile" not in spy.calls[2]
+    assert _find_work_dir(tmp_path) == spy.calls[0]["output_dir"]
+
+
+@pytest.mark.parametrize("code", ["INVALID_MODE_PROFILE", "TOOL_MODE_UNCONFIRMED", "OPERATION_FAILED"])
+def test_invalid_tool_mode_profile_never_retries(tmp_path, monkeypatch, code):
+    profile = tmp_path / "tool-mode.json"
+    profile.write_text("{}", encoding="utf-8")
+    failure = _fail_result(stage="preparing-desktop", error_code=code, error="profile error")
+    spy = _stub_ps_select(monkeypatch, [failure])
+    with pytest.raises(ValueError) as error:
+        select_photoshop_mask(_make_image(4, 3), [0, 0, 4, 3], temp_root=tmp_path, check_interrupt=lambda: None)
+    assert len(spy.calls) == 1 and spy.calls[0]["tool_mode_profile"] == profile
+    assert all(part in str(error.value) for part in (code, "profile error", str(profile), "校准"))
+    assert profile.read_text(encoding="utf-8") == "{}"
+    assert (_find_work_dir(tmp_path) / "input.png").is_file()
+
+
+@pytest.mark.parametrize("blocked", [False, True], ids=["directory", "permission-denied"])
+def test_tool_mode_profile_path_error_before_png(tmp_path, monkeypatch, count_image_saves, blocked):
+    spy = _stub_ps_select(monkeypatch, [])
+    profile = tmp_path / "tool-mode.json"
+    if blocked:
+        original_stat = Path.stat
+
+        def restricted_stat(path, **kwargs):
+            if path == profile:
+                raise PermissionError("denied")
+            return original_stat(path, **kwargs)
+
+        monkeypatch.setattr(Path, "stat", restricted_stat)
+    else:
+        profile.mkdir()
+    with pytest.raises(ValueError, match="校准.*tool-mode.json"):
+        select_photoshop_mask(_make_image(4, 3), [0, 0, 4, 3], temp_root=tmp_path, check_interrupt=lambda: None)
+    assert not spy.calls and count_image_saves["count"] == 0
+    assert not list(tmp_path.glob("mediatoolkit-ps-*"))
 
 
 def _forbid_rmtree(monkeypatch):

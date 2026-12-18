@@ -20,7 +20,8 @@ def prohibit_outgoing_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def isolate_api_key_store(tmp_path, monkeypatch):
-    from mediatoolkit.core import api_credentials
+def isolate_local_files(tmp_path, monkeypatch):
+    from mediatoolkit.core import api_credentials, photoshop_selection
 
     monkeypatch.setattr(api_credentials, "STORE_FILE", tmp_path / "api_key_store.json")
+    monkeypatch.setattr(photoshop_selection, "TOOL_MODE_PROFILE", tmp_path / "tool-mode.json")

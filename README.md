@@ -66,6 +66,16 @@ $wheel = "D:\ps-select-0.1.3\ps_select-0.1.3-py3-none-any.whl"
 
 **执行环境。** Windows 可交互且未锁定的桌面；已安装具备对象选择工具且 COM 接口可用的 Photoshop；保持一个明确可见的 Photoshop 文档画布。实际执行期间避免抢占鼠标、键盘焦点或切换窗口，并避免弹窗遮挡操作区域；节点不会自动检测或处理弹窗，也不会恢复桌面。
 
+**工具模式校准。** 如果遇到 `TOOL_MODE_UNCONFIRMED`，将当前 Photoshop 安装生成的 `tool-mode.json` 复制到节点包根目录（与 `extension.py` 同级）。已有本机校准文件可直接使用。首次校准时先保存工作，等待桌面任务结束，在原库交付目录用测试图片运行以下命令：
+
+```powershell
+& $python -m ps_select calibrate --image ".\sample.png" --output ".\tool-mode.json"
+```
+
+在 Photoshop 的**对象选择工具**顶部模式栏依次选「矩形 → 套索 → 矩形」，每次切换后回终端按 Enter。保持同一文档。将生成的文件复制到 `ComfyUI\custom_nodes\ComfyUI-MediaToolkit\tool-mode.json` 后重新执行。文件绑定本机版本、构建号与安装目录，升级或迁移后需重新校准。不要分享或手改模式值。
+
+节点每次实际执行时检查此文件。缺少文件时沿用原库默认识别，提供文件后由原库严格校验，失败不会自动重试。修改校准文件本身不会使已成功的工作流缓存失效。
+
 **连线。** `image` 必须连接与 `crop_box` 处于同一像素坐标系的完整原图，不能连接裁切后的局部图。
 
 ```text

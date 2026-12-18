@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "83e32f2933b478684c08e3620fb095eb517ae440aeaf570403bfd29a2bb1dbff"
+    "sha256": "9253af9cc1c22297f8c964d9bae43431301541c7c45d7da927957fd1367cf661"
   },
   {
     "path": "__init__.py",
@@ -69,7 +69,7 @@
   },
   {
     "path": "core/photoshop_selection.py",
-    "sha256": "9c6501bc507e9b5c84269886c0270bc5206eb169c3f34e64c01bab6cd08830c6"
+    "sha256": "c5d7ae19239f4974c910f3ff5f3ef811a044331568113f3a3844b3d4188b20a9"
   },
   {
     "path": "core/psd_build.py",
@@ -373,11 +373,11 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "a9f2884ce180552c5cfd445c2eaed515e5aa380cdf60d5691cc81ea8ce8bbf73"
+    "sha256": "9f0786b231f53beb69dcac7308b1fa7446dca14cb45d811aa2a3c8512b6b3477"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "3acc6c7d5dad29b7b6e33bd61c430e187a4adeb5506a509e7b38a9eba175c4d7"
+    "sha256": "adb4cb3d261a26a7b193a09f72a7a62c2d4bd6708b7de4113dc21d9c498c6c4b"
   },
   {
     "path": "docs/架构与开发规范.md",
@@ -393,7 +393,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "d6308680f023da5f90fab09d139c7e29bb941802e247c7edd90d7db1045adbb2"
+    "sha256": "07d534ec43a90d58775b0529662e14d46b3fa2aecacf75a508561adb3a5a060a"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -438,6 +438,10 @@
   {
     "path": "docs/验证记录/Photoshop对象选择.md",
     "sha256": "5c7e6a30aa76ed70eddc576f464b00774c6332c81c876659d54d6505a9a03f0a"
+  },
+  {
+    "path": "docs/验证记录/Photoshop工具模式校准.md",
+    "sha256": "380d70a53e432201782e486b5b4c4719a6e19000a1cf1979c3a71e43b6abc9ad"
   },
   {
     "path": "docs/验证记录/提示词批量队列.md",
@@ -1348,16 +1352,16 @@
     "sha256": "42b0f16e2f0f89f7b55c669abb76e749b09f7807df25d46b9e32e0cc06c02ed0"
   },
   {
-    "path": "openspec/changes/support-photoshop-tool-mode-profile/proposal.md",
+    "path": "openspec/changes/archive/2026-12-17-support-photoshop-tool-mode-profile/proposal.md",
     "sha256": "67cc316cc22fc4e78b012529a82ef0d9336bac69348d49e0d6bcc6e7aad66bb9"
   },
   {
-    "path": "openspec/changes/support-photoshop-tool-mode-profile/specs/photoshop-object-selection/spec.md",
+    "path": "openspec/changes/archive/2026-12-17-support-photoshop-tool-mode-profile/specs/photoshop-object-selection/spec.md",
     "sha256": "253d9b37928adbcea6293bed009a35a8d64492880a349976aa2134e16a421e47"
   },
   {
-    "path": "openspec/changes/support-photoshop-tool-mode-profile/tasks.md",
-    "sha256": "4682ab2baf7ba0b137d7858001f9032ff8a3982eaaf8be5e58585eed11c755cc"
+    "path": "openspec/changes/archive/2026-12-17-support-photoshop-tool-mode-profile/tasks.md",
+    "sha256": "e372681431d303ca90dc640505b58a18bbf503a520be6e0a236d9e82af86764a"
   },
   {
     "path": "openspec/project.md",
@@ -1385,7 +1389,7 @@
   },
   {
     "path": "openspec/specs/photoshop-object-selection/spec.md",
-    "sha256": "392ef935b760cd14c7ec2aabd02c2a7418725b72ecffbf4f8299cf797e7223ff"
+    "sha256": "d73d2117d66ee0ca21283c230276ca1120baf3bb8fad31b7d30e8aa53cb2b790"
   },
   {
     "path": "openspec/specs/workflow-conversion/spec.md",
