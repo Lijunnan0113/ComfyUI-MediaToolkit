@@ -1348,6 +1348,18 @@
     "sha256": "42b0f16e2f0f89f7b55c669abb76e749b09f7807df25d46b9e32e0cc06c02ed0"
   },
   {
+    "path": "openspec/changes/support-photoshop-tool-mode-profile/proposal.md",
+    "sha256": "67cc316cc22fc4e78b012529a82ef0d9336bac69348d49e0d6bcc6e7aad66bb9"
+  },
+  {
+    "path": "openspec/changes/support-photoshop-tool-mode-profile/specs/photoshop-object-selection/spec.md",
+    "sha256": "253d9b37928adbcea6293bed009a35a8d64492880a349976aa2134e16a421e47"
+  },
+  {
+    "path": "openspec/changes/support-photoshop-tool-mode-profile/tasks.md",
+    "sha256": "4682ab2baf7ba0b137d7858001f9032ff8a3982eaaf8be5e58585eed11c755cc"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "962e5a4621c0b9fad34b6df46fda329780b2d5d3abb70a86859d8a87923fe352"
   },
