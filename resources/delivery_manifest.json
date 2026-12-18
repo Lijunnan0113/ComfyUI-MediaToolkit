@@ -1336,6 +1336,18 @@
     "sha256": "42b0f16e2f0f89f7b55c669abb76e749b09f7807df25d46b9e32e0cc06c02ed0"
   },
   {
+    "path": "openspec/changes/fix-sdk-cache-test-imports/proposal.md",
+    "sha256": "d01a8a91f23a2d533a75748a690ac004cc7468d617286762431981e1724a6741"
+  },
+  {
+    "path": "openspec/changes/fix-sdk-cache-test-imports/specs/node-package/spec.md",
+    "sha256": "cd7c41302759ebe6ef63882839e2da924296d9ec00566f736fad686a92410ddc"
+  },
+  {
+    "path": "openspec/changes/fix-sdk-cache-test-imports/tasks.md",
+    "sha256": "7c440f7e85ee743821bc05da78cbc0944dffb4b8e627c0c9a329be5f2086ee37"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "962e5a4621c0b9fad34b6df46fda329780b2d5d3abb70a86859d8a87923fe352"
   },
