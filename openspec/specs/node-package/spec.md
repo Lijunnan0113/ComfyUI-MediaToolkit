@@ -64,12 +64,18 @@
 
 ### Requirement: Optional dependencies degrade explicitly
 
-可选库（colour-science、safetensors、torchvision、PyAV、psd-tools、pytoshop、ps_select、pywin32 等）缺失时，系统 SHALL 仍注册全部 60 个节点，仅让相关功能给出明确错误；不得导入时安装、下载或静默降级。pytoshop、psd-tools 与 ps_select SHALL 为执行时惰性导入，不进入 `requirements.txt`。
+系统 SHALL 在 `requirements.txt` 和 `pyproject.toml` 的 `project.dependencies` 中一致声明 PSD 读写依赖，不再单列 `psd` 可选组。pytoshop、psd-tools 与 ps_select 仍 SHALL 在执行时惰性导入。Photoshop 专机依赖 ps-select 和 pywin32 不进入默认依赖。缺少 PSD 读写库或可选库时，系统 SHALL 仍注册全部 60 个节点，仅让相关功能明确报错，不在导入时安装、下载或静默降级。
+
+#### Scenario: Default installation includes PSD support
+
+- **WHEN** 比较源码安装清单和标准包的默认依赖
+- **THEN** 两者均包含 `psd-tools>=1.9,<2`、`pytoshop>=1.2,<2` 和 `six>=1.16,<2`，无需选择额外分组
 
 #### Scenario: Cold start without optional libraries
 
-- **WHEN** 屏蔽可选库（含 psd_tools、pytoshop、ps_select 和 pywin32）后导入扩展
-- **THEN** 60 个 Schema 可发现；PSD 读写节点执行时明确失败而非伪造结果；BiRefNet 加载明确失败而非返回伪造模型；Photoshop 对象选择仅执行时报告缺失运行条件
+- **WHEN** 屏蔽 PSD 读写库和可选库（含 ps_select 和 pywin32）后导入扩展
+- **THEN** 60 个 Schema 可发现，PSD 读写失败时指明缺失的库，提示用 ComfyUI 的 Python 安装节点包的 `requirements.txt` 并重启
+- **AND** BiRefNet 加载明确失败，Photoshop 对象选择仅执行时报告缺失运行条件
 
 ### Requirement: PSD layer protocol stays frozen
 
@@ -216,7 +222,7 @@ PSD 图层数据协议 SHALL 与旧 HAIGC 实现逐键一致：图层 dict 固�
 - **AND** `not_idempotent` 为真的节点恰为三个 H3 提交节点、FetchH3Regeneration、SelectVideoWithConfirmation；最终化 hidden 保持：三提交节点 `[PROMPT, UNIQUE_ID, EXTRA_PNGINFO]`、FetchH3Regeneration `[PROMPT, EXTRA_PNGINFO]`、SelectVideoWithConfirmation `[UNIQUE_ID, EXTRA_PNGINFO]`、GenerateImageByAPI `[UNIQUE_ID]`、SavePSD `[PROMPT, EXTRA_PNGINFO]`（输出节点的 PROMPT/EXTRA_PNGINFO 由 SDK finalize 自动追加）；保留 UNIQUE_ID 声明不做推测性清理
 - **AND** 固定 SDK 缓存签名对 `not_idempotent=True` 节点（三提交、FetchH3Regeneration、SelectVideoWithConfirmation）把 node_id 并入签名；该 SDK 的 `include_unique_id_in_input` 对 V3 hidden 元组返回 False，`UNIQUE_ID` 声明不额外改变签名（GenerateImageByAPI 签名无 node_id）；`PROMPT` 不是签名输入
 
-#### Scenario: Register and build layers without optional PSD libraries
+#### Scenario: Register and build layers without PSD libraries
 
 - **WHEN** 屏蔽 `psd_tools` 和 `pytoshop` 后导入节点包，用有效图像构建图层并尝试写出 PSD
 - **THEN** 全部节点仍能注册，图层构建成功，缺少写入库时保存明确失败，不返回成功产物或自动安装依赖
@@ -445,7 +451,7 @@ API 图像生成的宿主适配、批次服务与协议编排 SHALL 遵循 [api-
 
 ### Requirement: PSD blend modes map by name
 
-PSD 写入器 SHALL 将支持的中英文图层混合模式按语义映射为同一枚举，不依赖可选库的枚举声明顺序。保存层只转换写入值，保留原字典、预览算法与分组语义。
+PSD 写入器 SHALL 将支持的中英文图层混合模式按语义映射为同一枚举，不依赖 pytoshop 的枚举声明顺序。保存层只转换写入值，保留原字典、预览算法与分组语义。
 
 #### Scenario: Read every mapped mode from a real file
 
@@ -507,7 +513,7 @@ PromptBatchQueue SHALL 保留原列表、数量与队列信息输出，以完整
 
 ### Requirement: LoadPSD cache follows the selected files
 
-LoadPSD SHALL 在可确定读取目标时按所选文件的路径和内容计算稳定指纹，目录使用实际读取顺序下的文件名与内容身份。指纹与读取共用选择规则，保留原有接口、输出、错误和可选库加载边界。
+LoadPSD SHALL 在可确定读取目标时按所选文件的路径和内容计算稳定指纹，目录使用实际读取顺序下的文件名与内容身份。指纹与读取共用选择规则，保留原有接口、输出、错误和惰性加载边界。
 
 #### Scenario: Replace a file without changing its size or timestamp
 
