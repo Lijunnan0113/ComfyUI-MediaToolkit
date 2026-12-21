@@ -1,29 +1,42 @@
 import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
 
-const MASK_HEAD = 6;
-const MASK_TAIL = 6;
-
-function maskKey(value) {
-    const text = String(value ?? "");
-    if (!text) return "";
-    if (text.length <= MASK_HEAD + MASK_TAIL) return "•".repeat(text.length);
-    return text.slice(0, MASK_HEAD) + "•".repeat(text.length - MASK_HEAD - MASK_TAIL) + text.slice(-MASK_TAIL);
-}
-
-// 仅排队时传递地址绑定。失效标记非空，避免触发环境密钥回退。
-const PREFIX = "⟦mtk:1⟧";
-const INVALID = PREFIX + "null";
-// 工作流仅保存非凭据标记，旧空值和用户主动清空仍使用空字符串。
+const MASK = "••••••••";
+const NODE_TYPE = "MediaToolkit_GenerateImageByAPI";
 const REFILL = "⟦请重新填写 API Key⟧";
 const installed = new WeakSet();
+const readers = new WeakMap();
+const normalize = value => typeof value === "string" ? value.trim().replace(/\/+$/, "") : null;
+const slotFor = scope => "MediaToolkit.apiKey:" + JSON.stringify(scope);
+
+// graphToPrompt 同时服务于 API 导出和排队。只给实际发送的副本补值，保留原快照。
+async function queueData(data) {
+    const root = app.rootGraph ?? app.graph;
+    if (!data?.output || !data.workflow) return data;
+    let output;
+    for (const [id, entry] of Object.entries(data.output)) {
+        if (entry?.class_type !== NODE_TYPE || entry.inputs?.api_key !== "") continue;
+        let graph = data.workflow.id === root?.id ? root : null, node;
+        for (const part of id.split(":")) {
+            node = graph?.getNodeById?.(part);
+            graph = node?.subgraph;
+        }
+        const value = await readers.get(node)?.(entry.inputs.base_url) ?? REFILL;
+        if (!value) continue;
+        output ??= { ...data.output };
+        output[id] = { ...entry, inputs: { ...entry.inputs, api_key: value } };
+    }
+    return output ? { ...data, output } : data;
+}
 
 function install(node) {
     const widget = name => node.widgets?.find(w => w.name === name);
-    const address = () => String(widget("base_url")?.value ?? "").trim().replace(/\/+$/, "");
+    const address = () => normalize(widget("base_url")?.value);
     const linked = () => node.inputs?.some(i => i.name === "base_url" && i.link != null);
     const destination = () => linked() ? null : address();
     let timer, key, base, input, dialog, detachKey, detachBase;
-    let raw = "", bound = destination(), pending = false, editing = false;
+    let bound = destination(), pending = false, editing = false, filled = false;
+    let draft = null, saving = Promise.resolve(), version = 0;
     let label;
 
     function closeDialog() {
@@ -35,17 +48,61 @@ function install(node) {
 
     function display() {
         if (!key) return;
-        const mask = raw.includes("•") ? raw : maskKey(raw);
-        const value = pending ? REFILL : mask;
+        const value = pending ? REFILL : filled ? MASK : "";
         if (key.value !== value) key.value = value;
         key.label = pending ? "API Key（请重新填写）" : label;
     }
 
+    function restore(value) {
+        draft = null;
+        filled = value === MASK;
+        pending = Boolean(value && !filled);
+        display();
+    }
+
+    function scope() {
+        const graph = node.graph?.rootGraph ?? app.rootGraph ?? app.graph;
+        return { workflow_id: graph?.id, node_id: String(node.id), base_url: bound };
+    }
+
+    // 标签页刷新只需恢复随机引用。编辑确认时提交一次，直接排队时等待尚未完成的保存。
+    function save() {
+        if (draft === null) return saving;
+        const value = draft;
+        draft = null;
+        const target = scope();
+        const slot = slotFor(target);
+        const current = ++version;
+        saving = saving.then(async () => {
+            const previous = sessionStorage.getItem(slot) ?? "";
+            if (!value && !previous) return;
+            const response = await api.fetchApi("/mediatoolkit/api-key", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ...target, api_key: value, previous }),
+            });
+            if (!response.ok) throw new Error();
+            const { reference } = await response.json();
+            if (value && !reference) throw new Error();
+            if (reference) sessionStorage.setItem(slot, reference);
+            else sessionStorage.removeItem(slot);
+        }).catch(() => {
+            if (current === version && key) restore(REFILL);
+        });
+        return saving;
+    }
+
     function commit(value) {
         const text = String(value ?? "").trim();
-        pending = text === REFILL || text === INVALID || Boolean(text && !bound);
-        raw = pending ? "" : text;
+        if (text.includes("•") || text.startsWith("⟦") || (text && !bound)) {
+            restore(REFILL);
+            return;
+        }
+        draft = text;
+        filled = Boolean(text);
+        pending = false;
         display();
+        if (!editing) save();
     }
 
     function renewBinding() {
@@ -57,7 +114,9 @@ function install(node) {
         const next = destination();
         if (bound === next) return false;
         bound = next;
-        const invalidate = Boolean(raw || dialog || editing);
+        const invalidate = Boolean(filled || dialog || editing);
+        version++;
+        draft = null;
         closeDialog();
         editing = false;
         if (input) input.value = "";
@@ -66,22 +125,27 @@ function install(node) {
         return true;
     }
 
-    function serialize() {
+    async function readForQueue(url) {
         checkDestination();
-        if (!key || pending) return INVALID;
-        return !raw || raw.includes("•") ? raw : PREFIX + JSON.stringify([bound, raw]);
+        await save();
+        if (!key || key !== widget("api_key") || pending) return REFILL;
+        if (!filled) return "";
+        if (!bound || normalize(url) !== bound || checkDestination()) return REFILL;
+        return sessionStorage.getItem(slotFor(scope())) || REFILL;
     }
 
     function focus() {
         checkDestination();
         editing = true;
-        input.value = raw;
+        input.value = pending ? "" : key.value;
+        if (filled) input.select();
     }
 
     function blur() {
         checkDestination();
         if (editing && !pending && !input.value.includes("•")) commit(input.value);
         editing = false;
+        save();
         input.value = pending ? "" : key.value;
     }
 
@@ -95,7 +159,7 @@ function install(node) {
         }
         const text = event.type === "paste" ? event.clipboardData?.getData("text/plain") : input.value;
         if (text == null || (event.type === "paste" && !text)) return;
-        if (!text.includes("•")) commit(text);
+        commit(text);
         input.value = pending ? "" : text;
     }
 
@@ -154,7 +218,11 @@ function install(node) {
             if (!String(value ?? "").includes("•")) commit(value);
             return callback?.call(this, field.value, ...args);
         };
-        field.serializeValue = () => current() ? serialize() : INVALID;
+        // ComfyUI 的 API 导出与排队共用此回调，绝不在这里交出密钥或引用。
+        field.serializeValue = () => {
+            if (current()) checkDestination();
+            return "";
+        };
         field.onClick = event => {
             if (current()) click(event);
         };
@@ -197,13 +265,12 @@ function install(node) {
             base = widget("base_url");
             detachBase = base && bindBase(base);
         }
-        if ((configured || replaced) && !pending && !raw) {
-            // 初次加载时宿主可以先设置遮罩，再设置地址。
+        if ((configured || replaced) && !pending && !filled) {
             bound = destination();
-            commit(saved);
+            restore(saved);
         } else {
             const changed = checkDestination();
-            if (configured && !changed && !pending && saved !== maskKey(raw)) commit(saved);
+            if (configured && !changed && !pending && saved !== MASK) restore(saved);
             else if (replaced || configured) display();
         }
         const el = key.inputEl ?? key.element?.querySelector?.("input")
@@ -218,6 +285,7 @@ function install(node) {
 
     function attach() {
         if (timer != null) return;
+        readers.set(node, readForQueue);
         timer = setInterval(refresh, 500);
         document.addEventListener("input", edit, true);
         document.addEventListener("paste", edit, true);
@@ -226,6 +294,7 @@ function install(node) {
 
     function remove() {
         if (timer == null) return;
+        readers.delete(node);
         clearInterval(timer);
         timer = null;
         document.removeEventListener("input", edit, true);
@@ -236,7 +305,8 @@ function install(node) {
         detachBase?.();
         if (key) key.label = label;
         key = base = detachKey = detachBase = null;
-        raw = "";
+        draft = null;
+        version++;
     }
 
     const { onAdded, onRemoved, onConfigure, onWidgetChanged } = node;
@@ -264,8 +334,14 @@ function install(node) {
 
 app.registerExtension({
     name: "MediaToolkit.ImageApiKey",
+    setup() {
+        const queuePrompt = api.queuePrompt;
+        api.queuePrompt = async function (number, data, ...args) {
+            return queuePrompt.call(this, number, await queueData(data), ...args);
+        };
+    },
     nodeCreated(node) {
-        if (node.comfyClass !== "MediaToolkit_GenerateImageByAPI" || installed.has(node)) return;
+        if (node.comfyClass !== NODE_TYPE || installed.has(node)) return;
         installed.add(node);
         install(node);
     },

@@ -2,6 +2,7 @@ import logging
 
 from comfy_api.latest import ComfyExtension
 
+from .core.api_credentials import protect_prompt_keys, store_key
 from .core.psd_upload import register_psd_upload_routes
 from .nodes.color.apply_color_correction import ApplyColorCorrection
 from .nodes.color.apply_white_balance import ApplyWhiteBalance
@@ -132,17 +133,31 @@ NODE_CLASSES = (
 )
 
 
+async def _store_api_key(request):
+    from aiohttp import web
+
+    try:
+        if request.content_type != "application/json":
+            raise ValueError
+        reference = store_key(await request.json())
+    except ValueError:
+        return web.Response(status=400, text="API Key 保存失败，请重新填写")
+    return web.json_response({"reference": reference})
+
+
 class MediaToolkitExtension(ComfyExtension):
     async def get_node_list(self):
         return list(NODE_CLASSES)
 
     async def on_load(self):
-        # 仅在宿主内注册 PSD 上传路由。
         try:
             from server import PromptServer
 
             if PromptServer.instance is not None:
-                register_psd_upload_routes(PromptServer.instance.app)
+                server = PromptServer.instance
+                register_psd_upload_routes(server.app)
+                server.add_on_prompt_handler(protect_prompt_keys)
+                server.routes.post("/mediatoolkit/api-key")(_store_api_key)
         except ImportError:
             pass  # 离线测试/无宿主环境：server 模块缺失属预期，安全跳过
         except Exception:

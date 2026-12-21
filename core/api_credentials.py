@@ -1,152 +1,104 @@
-"""直填 API Key 的遮罩解析与节点本机记录（参照 ComfyUI-relayapi 的输入与显示分离与节点设置持久化）。"""
+"""图像 API 的两种进程内凭据。画布可替换当前值，已排队的任务使用提交时的快照。"""
 
+import hashlib
 import json
-import logging
-import os
-import tempfile
-from pathlib import Path
+import secrets
+from collections import OrderedDict
 from threading import Lock
 
-BOUND_KEY_PREFIX = "⟦mtk:1⟧"
-MASK_CHARACTER = "•"
-LEGACY_CIPHER_PREFIX = "mtk-rsa1:"
-STORE_FILE = Path(__file__).resolve().parent.parent / "api_key_store.json"
-
-_store_lock = Lock()
-logger = logging.getLogger(__name__)
-
-
-def has_mask(value):
-    return isinstance(value, str) and MASK_CHARACTER in value
+REFILL = "⟦请重新填写 API Key⟧"
+_LOCAL = "⟦mtk:local⟧"
+_QUEUED = "⟦mtk:queue⟧"
+_sessions = {}
+_queued = OrderedDict()
+_lock = Lock()
+_salt = secrets.token_bytes(32)
 
 
-def mask_matches(stored_key, submitted):
-    """遮罩与已存密钥是否一致：长度须一致且非圆点字符逐位一致；全圆点旧版遮罩按兼容接受。"""
-    if not isinstance(submitted, str) or MASK_CHARACTER not in submitted:
-        return False
-    if all(character == MASK_CHARACTER for character in submitted):
-        return True
-    if len(submitted) != len(stored_key):
-        return False
-    return all(
-        character == MASK_CHARACTER or character == stored_key[index]
-        for index, character in enumerate(submitted)
-    )
+def _address(value):
+    return value.strip().rstrip("/") if isinstance(value, str) else None
 
 
-def _node_key(node_id):
-    if node_id is None:
-        return None
-    text = str(node_id).strip()
-    return text or None
+def _validate(value):
+    if "•" in value or value.startswith(("mtk-rsa1:", "⟦")):
+        raise ValueError("API Key 已失效或服务地址已变化，请重新填写完整密钥")
+    if not value or not value.isascii() or not value.isprintable():
+        raise ValueError("API Key 含无效字符，请重新填写")
 
 
-def _load_nodes():
-    try:
-        payload = json.loads(STORE_FILE.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError):
-        logger.warning("API Key 本机记录无法读取，将按未保存处理。")
-        return None
-    nodes = payload.get("nodes") if isinstance(payload, dict) else None
-    if not isinstance(nodes, dict):
-        logger.warning("API Key 本机记录形态不符合预期，将按未保存处理。")
-        return None
-    return nodes
+def store_key(data):
+    """仅由画布确认编辑时调用。浏览器保留随机引用，服务端不提供密钥读取接口。"""
+    if not isinstance(data, dict):
+        raise ValueError
+    workflow, node, value = (data.get(k) for k in ("workflow_id", "node_id", "api_key"))
+    base = _address(data.get("base_url"))
+    previous = data.get("previous", "")
+    if not all(isinstance(v, str) for v in (workflow, node, value, previous)) or not workflow or not node or not base:
+        raise ValueError
+    scope = (workflow, node, base)
+    value = value.strip()
+    if value:
+        _validate(value)
+    with _lock:
+        old = _sessions.get(previous)
+        if old and old[0] == scope:
+            if old[1] == value:
+                return previous
+            del _sessions[previous]
+        if not value:
+            return ""
+        reference = _LOCAL + secrets.token_urlsafe(24)
+        _sessions[reference] = (scope, value)
+        return reference
 
 
-def _write_nodes(nodes):
-    temp_path = None
-    try:
-        STORE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        handle, temp_name = tempfile.mkstemp(prefix=STORE_FILE.name + ".", suffix=".tmp", dir=STORE_FILE.parent)
-        temp_path = Path(temp_name)
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            json.dump({"nodes": nodes}, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
-        try:
-            temp_path.chmod(0o600)
-        except OSError:
-            pass
-        os.replace(temp_path, STORE_FILE)
-        return True
-    except OSError:
-        logger.warning("API Key 本机记录无法写入，重新打开工作流后可能需要重新填写。")
-        if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
-        return False
+def _snapshot(value, workflow, node_id, base):
+    """仅入队回调可生成任务引用。相同输入的引用稳定，避免重复排队改变宿主缓存签名。"""
+    with _lock:
+        if value.startswith(_LOCAL):
+            binding = _sessions.get(value)
+            if not binding or binding[0] != (workflow, node_id.split(":")[-1], base):
+                return REFILL
+            value = binding[1]
+        elif value.startswith(("⟦", "mtk-rsa1:")) or "•" in value:
+            return REFILL
+        signature = json.dumps([node_id, base, value]).encode()
+        token = _QUEUED + hashlib.blake2s(signature, key=_salt, digest_size=16).hexdigest()
+        _queued[token] = (node_id, base, value)
+        _queued.move_to_end(token)
+        # 按不同凭据计数，不按任务数增长。
+        if len(_queued) > 1024:
+            _queued.popitem(last=False)
+        return token
 
 
-def lookup_saved_key(node_id, base_url=None):
-    node_key = _node_key(node_id)
-    if node_key is None:
-        return None
-    with _store_lock:
-        nodes = _load_nodes()
-    if nodes is None:
-        return None
-    entry = nodes.get(node_key)
-    if not isinstance(entry, dict):
-        return None
-    stored_key = entry.get("api_key")
-    if not isinstance(stored_key, str) or not stored_key or has_mask(stored_key):
-        return None
-    if base_url is not None and entry.get("base_url") != base_url:
-        return None
-    return stored_key
-
-
-def save_key(node_id, api_key, base_url):
-    node_key = _node_key(node_id)
-    if node_key is None:
-        return False
-    with _store_lock:
-        nodes = _load_nodes()
-        if nodes is None:
-            logger.warning("API Key 本机记录无法读取，未覆盖已有文件。")
-            return False
-        if nodes.get(node_key) == {"api_key": api_key, "base_url": base_url}:
-            return True
-        nodes[node_key] = {"api_key": api_key, "base_url": base_url}
-        written = _write_nodes(nodes)
-    if written:
-        logger.info("API Key 已按节点 %s 写入本机记录。", node_key)
-    return written
-
-
-def forget_key(node_id):
-    node_key = _node_key(node_id)
-    if node_key is None:
-        return
-    with _store_lock:
-        nodes = _load_nodes()
-        if not nodes or node_key not in nodes:
-            return
-        del nodes[node_key]
-        _write_nodes(nodes)
+def protect_prompt_keys(payload):
+    """在 PromptServer 校验和存储 prompt 前替换本节点的直填值。连线仍由宿主解析。"""
+    prompt = payload.get("prompt")
+    if not isinstance(prompt, dict):
+        return payload
+    workflow = payload.get("extra_data")
+    for field in ("extra_pnginfo", "workflow", "id"):
+        workflow = workflow.get(field) if isinstance(workflow, dict) else None
+    for node_id, node in prompt.items():
+        if not isinstance(node, dict) or node.get("class_type") != "MediaToolkit_GenerateImageByAPI":
+            continue
+        inputs = node.get("inputs")
+        value = inputs.get("api_key") if isinstance(inputs, dict) else None
+        if not isinstance(value, str) or not value.strip():
+            continue
+        inputs["api_key"] = REFILL
+        inputs["api_key"] = _snapshot(value.strip(), workflow, str(node_id), _address(inputs.get("base_url")))
+    return payload
 
 
 def resolve_submitted_key(value, base_url, node_id=None):
-    """解析提交的直填值：明文直接使用并按节点 ID 与地址记录，遮罩只在记录匹配时恢复。"""
-    # 仅浏览器新填的明文携带地址。实际连线值在执行时才确定，核对通过前不能写记录。
-    if value.startswith(BOUND_KEY_PREFIX):
-        try:
-            pair = json.loads(value[len(BOUND_KEY_PREFIX):])
-        except (ValueError, RecursionError):
-            pair = None
-        if not (isinstance(pair, list) and len(pair) == 2 and pair[0] == base_url and isinstance(pair[1], str)):
-            raise ValueError("API Key 服务地址已变化或绑定无效，请重新填写完整密钥")
-        value = pair[1].strip()
-    if has_mask(value):
-        stored = lookup_saved_key(node_id, base_url)
-        if stored is None or not mask_matches(stored, value):
-            raise ValueError("API Key 仅剩遮罩且与本机记录不匹配（节点或服务地址已变化），请重新填写完整密钥")
-        logger.info("API Key 按节点 %s 从本机记录恢复。", _node_key(node_id))
-        return stored
-    if value.startswith(LEGACY_CIPHER_PREFIX):
-        raise ValueError("旧版 API Key 密文占位已失效，请重新填写完整密钥")
-    if not value or not value.isascii() or not value.isprintable():
-        raise ValueError("API Key 含无效字符，请重新填写")
-    save_key(node_id, value, base_url)
+    """外部直填值和上游连线只用于本次调用，均不改写画布绑定。"""
+    if value.startswith(_QUEUED):
+        with _lock:
+            snapshot = _queued.get(value)
+        if not snapshot or snapshot[0] != str(node_id) or snapshot[1] not in (None, base_url):
+            raise ValueError("API Key 已失效或服务地址已变化，请重新填写完整密钥")
+        value = snapshot[2]
+    _validate(value)
     return value

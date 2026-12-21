@@ -15,8 +15,32 @@ const documentStub = {
   },
   querySelector: () => null,
 };
-const app = { registerExtension: (ext) => { extension = ext; } };
-new Function('app', 'document', source)(app, documentStub);
+const storage = new Map();
+const sessionStorage = {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key),
+};
+const posts = [];
+const app = { rootGraph: {id: 'workflow'}, registerExtension: (ext) => { extension = ext; } };
+const api = {
+  async fetchApi(path, options) {
+    assert.equal(path, '/mediatoolkit/api-key');
+    assert.equal(options.method, 'POST');
+    const body = JSON.parse(options.body);
+    const index = posts.push(body);
+    const reference = body.api_key ? '⟦mtk:local⟧' + index : '';
+    return {ok: body.api_key !== 'simulate-failure', json: async () => ({reference})};
+  },
+  queuePrompt(number, prompt, ...args) {
+    assert.equal(this, api);
+    assert.equal(number, -1);
+    assert.deepEqual(args, [{partialExecutionTargets: ['180']}, 'tail']);
+    return prompt;
+  },
+};
+new Function('app', 'document', 'api', 'sessionStorage', source)(app, documentStub, api, sessionStorage);
+extension.setup?.();
 const timers = new Map();
 let seq = 0;
 globalThis.setInterval = globalThis.setTimeout = fn => { timers.set(++seq, fn); return seq; };
@@ -24,21 +48,31 @@ globalThis.clearInterval = globalThis.clearTimeout = id => timers.delete(id);
 const tick = () => [...timers.values()].forEach(fn => fn());
 const counts = () => ['input', 'paste'].map(k => documentStub.listeners[k]?.length ?? 0).concat(timers.size);
 const originalBase = 'https://api.apiyi.com';
-function submitted(key) {
-  const value = key.serializeValue();
-  if (!value || value.includes('•')) return value;
-  assert.ok(value.startsWith('⟦mtk:1⟧'));
-  const [address, raw] = JSON.parse(value.slice('⟦mtk:1⟧'.length));
-  assert.equal(address, originalBase);
-  return raw;
+const nodeType = 'MediaToolkit_GenerateImageByAPI';
+const refill = '⟦请重新填写 API Key⟧';
+function exported(node, inputs = {}) {
+  const [key, base] = node.widgets;
+  const value = key.serializeValue(node, 0);
+  assert.equal(value, '');
+  return { class_type: nodeType, inputs: {api_key: value, base_url: base.value, ...inputs} };
 }
 
-function maskKey(value) {
-  const text = String(value ?? '');
-  if (!text) return '';
-  if (text.length <= 12) return '•'.repeat(text.length);
-  return text.slice(0, 6) + '•'.repeat(text.length - 12) + text.slice(-6);
+async function queue(nodes, prompt) {
+  app.rootGraph = {id: 'workflow', getNodeById: id => nodes[id]};
+  const before = JSON.stringify(prompt);
+  const sent = await api.queuePrompt(-1, prompt, {partialExecutionTargets: ['180']}, 'tail');
+  assert.equal(JSON.stringify(prompt), before, '排队不得修改可导出的对象');
+  return sent;
 }
+
+async function submitted(key, overrides = {}) {
+  const {node} = createdWidgets.find(w => w.node.widgets.includes(key));
+  const prompt = {workflow: {id: 'workflow'}, output: {[node.id]: exported(node, overrides)}};
+  return (await queue({[node.id]: node}, prompt)).output[node.id].inputs.api_key;
+}
+
+const mask = '•'.repeat(8);
+const posted = reference => posts[Number(reference.split('⟧')[1]) - 1];
 
 function fakeElement() {
   const listeners = {};
@@ -55,7 +89,7 @@ function fakeElement() {
 
 const createdWidgets = [];
 
-async function create(initial = '') {
+async function create(initial = '', id = 136) {
   const input = fakeElement();
   const key = {
     name: 'api_key', label: 'API Key', options: {}, type: 'text',
@@ -63,7 +97,7 @@ async function create(initial = '') {
     element: { querySelector: (selector) => selector === 'input' ? input : null },
   };
   const other = { name: 'base_url', value: 'https://api.apiyi.com/' };
-  const node = { comfyClass: 'MediaToolkit_GenerateImageByAPI', id: 136, widgets: [key, other] };
+  const node = { comfyClass: 'MediaToolkit_GenerateImageByAPI', id, widgets: [key, other] };
   await extension.nodeCreated(node);
   createdWidgets.push({ node, key, input });
   return { key, input, node, base: other };
@@ -84,7 +118,7 @@ function openClassicDialog(key) {
   return { input, commit: (value) => commit(value) };
 }
 
-// 跨回调、挂载与工作流重载。将排队值交给 Python 经 SDK 执行并核对本机记录。
+// 跨回调、挂载与工作流重载。过期输入不得借用先前的缓存。
 async function credentialTransitions(secret, freshKey) {
   const source = "https://vendor-a.example";
   const change = (field, url) => {
@@ -102,7 +136,7 @@ async function credentialTransitions(secret, freshKey) {
   dialog.input.value = secret;
   change(empty, originalBase);
   dialog.commit(secret);
-  tokens.dialog = empty.key.serializeValue();
+  tokens.dialog = await submitted(empty.key);
 
   const old = await start();
   const late = old.key.callback;
@@ -112,10 +146,10 @@ async function credentialTransitions(secret, freshKey) {
   old.node.onAdded();
   change(old, originalBase);
   late(secret);
-  tokens.afterUndo = old.key.serializeValue();
+  tokens.afterUndo = await submitted(old.key);
   old.key.callback(freshKey);
   late(secret);
-  tokens.newValue = old.key.serializeValue();
+  tokens.newValue = await submitted(old.key);
   tokens.oldReader = staleSerialize();
 
   const active = await start();
@@ -126,38 +160,38 @@ async function credentialTransitions(secret, freshKey) {
   active.key.value = secret; // Vue 先回写控件值，再调用早先捕获的回调。
   staleWrite(secret);
   assert.equal(active.key.value, saved);
-  tokens.afterChange = active.key.serializeValue();
+  tokens.afterChange = await submitted(active.key);
   const reloaded = await create(saved);
   reloaded.node.onConfigure();
-  tokens.reloaded = reloaded.key.serializeValue();
+  tokens.reloaded = await submitted(reloaded.key);
   reloaded.input.fire('focus');
   reloaded.input.fire('blur');
   openClassicDialog(reloaded.key).commit(null);
   reloaded.node.onRemoved();
   reloaded.node.onAdded();
-  tokens.cancelled = reloaded.key.serializeValue();
+  tokens.cancelled = await submitted(reloaded.key);
   openClassicDialog(reloaded.key).commit('');
-  tokens.cleared = reloaded.key.serializeValue();
+  tokens.cleared = await submitted(reloaded.key);
 
   const loaded = await create();
   loaded.key.value = saved;
   loaded.node.onConfigure();
-  tokens.configured = loaded.key.serializeValue();
+  tokens.configured = await submitted(loaded.key);
   loaded.key.callback(freshKey);
   const beforeConfig = loaded.key.callback;
   loaded.node.onConfigure();
   beforeConfig(secret);
-  tokens.afterConfigure = loaded.key.serializeValue();
+  tokens.afterConfigure = await submitted(loaded.key);
   const beforeInputChange = loaded.key.callback;
   loaded.key.inputEl = fakeElement();
   tick();
   loaded.key.value = secret;
   beforeInputChange(secret);
-  assert.equal(loaded.key.value, maskKey(freshKey));
-  assert.equal(loaded.key.serializeValue(), tokens.afterConfigure);
+  assert.equal(loaded.key.value, mask);
+  assert.equal(await submitted(loaded.key), tokens.afterConfigure);
   loaded.key.value = '••••••';
   loaded.node.onConfigure();
-  assert.equal(loaded.key.serializeValue(), '••••••');
+  assert.equal(await submitted(loaded.key), refill);
 
   const lateConfig = await start();
   const popup = openClassicDialog(lateConfig.key);
@@ -165,7 +199,7 @@ async function credentialTransitions(secret, freshKey) {
   lateConfig.base.value = originalBase;
   lateConfig.node.onConfigure();
   popup.commit(secret);
-  tokens.configDuringEdit = lateConfig.key.serializeValue();
+  tokens.configDuringEdit = await submitted(lateConfig.key);
 
   const vue = await start();
   vue.input.fire('focus');
@@ -174,7 +208,7 @@ async function credentialTransitions(secret, freshKey) {
   for (const fn of documentStub.listeners.input) fn({
     type: 'input', target: vue.input, stopImmediatePropagation() {},
   });
-  tokens.edit = vue.key.serializeValue();
+  tokens.edit = await submitted(vue.key);
   return { tokens, saved };
 }
 
@@ -186,137 +220,163 @@ async function verify() {
   assert.equal(other.serializeValue, undefined);
   assert.equal(other.callback, undefined);
 
-  const { key, input } = await create();
+  const secret = 'sk-' + 'a'.repeat(30) + '-tail6';
+  const newKey = 'dummy-new-key-0987654321';
+  const { key, input, node } = await create('', 180);
   assert.equal(key.serializeValue(), '');
   assert.equal(input.type, 'password');
   assert.equal(input.autocomplete, 'off');
-
-  // Vue 画布逐字输入：明文只留在输入元素与内存态，控件值保持遮罩（工作流快照不含明文）。
-  const secret = 'sk-' + 'a'.repeat(30) + '-tail6';
   input.fire('focus');
-  let partial = '';
   for (const ch of secret) {
-    partial += ch;
-    key.value = partial;
-    key.callback(partial);
-    assert.equal(submitted(key), partial);
-    assert.ok(key.value.includes('•') || key.value === '');
-    assert.ok(!JSON.stringify({ v: key.value }).includes(partial));
+    input.value += ch;
+    key.value = input.value;
+    key.callback(input.value);
+    assert.equal(key.value, mask);
+    assert.equal(exported(node).inputs.api_key, '');
   }
-  input.value = partial;
+  assert.equal(posts.length, 0);
   input.fire('blur');
-  assert.equal(key.value, maskKey(secret));
-  assert.equal(submitted(key), secret);
-  const maskedWorkflow = key.value;
+  assert.equal(input.value, mask);
+  const local = await submitted(key);
+  assert.equal(posts.length, 1);
+  assert.equal(posted(local).api_key, secret);
+  assert.equal(await submitted(key), local);
+  assert.equal(await submitted(key, {base_url: 'https://other.example'}), refill);
+  assert.equal(await submitted(key, {base_url: ['12', 0]}), refill);
+  assert.deepEqual(await submitted(key, {api_key: ['42', 1]}), ['42', 1]);
 
-  // Vue 画布整栏粘贴：粘贴经 document 捕获阶段委托，整栏替换内存态明文并写回输入框。
-  const pasted = [];
-  for (const raw of ['vue-paste-key-1234567890', 'vue-paste-key-0987654321']) {
-    const field = await create(maskedWorkflow);
-    const el = field.input;
-    el.fire('focus');
-    let prevented = false;
-    let stopped = false;
-    const pasteEvent = {
-      type: "paste", target: el,
-      clipboardData: { getData: () => raw },
-      preventDefault() { prevented = true; },
-      stopImmediatePropagation() { stopped = true; },
-    };
-    for (const fn of documentStub.listeners.paste || []) fn(pasteEvent);
-    assert.equal(prevented, true);
-    assert.equal(stopped, true);
-    assert.equal(el.value, raw);
-    assert.ok(field.key.value.includes('•'));
-    assert.equal(submitted(field.key), raw);
-    // Vue 响应式状态随后把输入框值经 callback 写回；明文不进入控件值。
-    field.key.callback(field.key.value);
-    el.fire('blur');
-    assert.equal(field.key.value, maskKey(raw));
-    assert.equal(submitted(field.key), raw);
-    pasted.push(raw);
+  // 普通工作流只剩固定遮罩，刷新后同一标签页能取回引用。
+  const restored = await create(mask, 180);
+  restored.node.onConfigure();
+  assert.equal(await submitted(restored.key), local);
+  assert.equal(await submitted((await create(mask, 181)).key), refill);
+  restored.node.graph = {rootGraph: {id: 'different-workflow'}};
+  assert.equal(await submitted(restored.key), refill);
+  assert.equal(posts.length, 1);
+
+  const second = await create('', 23);
+  openClassicDialog(second.key).commit(newKey);
+  const prompt = {
+    workflow: {id: 'workflow', nodes: [{id: 180, widgets_values: [key.value]}]},
+    output: {
+      '180': exported(node),
+      '7:23': exported(second.node),
+      '99': {class_type: 'Other', inputs: {api_key: ''}},
+    },
+  };
+  const apiExport = JSON.parse(JSON.stringify(prompt.output));
+  const nodes = {180: node, 7: {subgraph: {getNodeById: id => id === '23' && second.node}}};
+  const sent = await queue(nodes, prompt);
+  assert.equal(sent.output[180].inputs.api_key, local);
+  assert.equal(posted(sent.output['7:23'].inputs.api_key).api_key, newKey);
+  assert.equal(sent.output[99], prompt.output[99]);
+  assert.equal(sent.workflow, prompt.workflow);
+  assert.deepEqual(await queue(nodes, prompt), sent);
+  assert.equal((await queue({}, prompt)).output[180].inputs.api_key, refill);
+  const unrelated = {workflow: prompt.workflow, output: {99: prompt.output[99]}};
+  assert.equal(await queue(nodes, unrelated), unrelated);
+  const stale = {...prompt, workflow: {id: 'another'}};
+  assert.equal((await queue(nodes, stale)).output[180].inputs.api_key, refill);
+  assert.equal(posts.length, 2);
+  const snapshot = [...storage];
+  for (const value of [secret, newKey, secret.slice(0, 6), secret.slice(-6)]) {
+    assert.ok(!JSON.stringify([snapshot, prompt, sent]).includes(value));
   }
+  node.onRemoved();
+  assert.equal((await queue(nodes, prompt)).output[180].inputs.api_key, refill);
 
-  // 工作流重载后只剩遮罩：原样提交，由宿主按节点 ID 从本机记录恢复。
-  const restored = await create(maskedWorkflow);
-  assert.equal(restored.key.value, maskedWorkflow);
-  assert.equal(restored.key.serializeValue(), maskedWorkflow);
-
-  // 经典画布弹窗：粘贴时全选旧遮罩，确认后提交粘贴的完整值。
-  for (const raw of ['canvas-paste-key-1234567890', 'canvas-paste-key-0987654321']) {
-    const field = await create(maskedWorkflow);
-    const dialog = openClassicDialog(field.key);
-    assert.equal(dialog.input.type, 'password');
-    assert.equal(dialog.input.value, maskedWorkflow);
-    dialog.input.fire('paste');
-    assert.equal(dialog.input.start, 0);
-    assert.equal(dialog.input.end, maskedWorkflow.length);
-    dialog.commit(raw);
-    assert.equal(field.key.value, maskKey(raw));
-    assert.equal(submitted(field.key), raw);
-    pasted.push(raw);
+  // Vue、经典弹窗都支持整栏粘贴替换；取消保留原值，主动清空使引用失效。
+  const field = await create(mask, 180);
+  for (const mode of ['vue', 'canvas']) {
+    const raw = 'dummy-' + mode + '-replacement-key';
+    if (mode === 'vue') {
+      const el = field.input;
+      el.fire('focus');
+      let prevented = false, stopped = false;
+      for (const fn of documentStub.listeners.paste) fn({
+        type: "paste", target: el, clipboardData: { getData: () => raw },
+        preventDefault() { prevented = true; }, stopImmediatePropagation() { stopped = true; },
+      });
+      assert.ok(prevented && stopped);
+      assert.equal(el.value, raw);
+      field.key.callback(field.key.value);
+      el.fire('blur');
+    } else {
+      const dialog = openClassicDialog(field.key);
+      assert.equal(dialog.input.type, 'password');
+      assert.equal(dialog.input.value, mask);
+      dialog.input.fire('paste');
+      assert.equal(dialog.input.start, 0);
+      assert.equal(dialog.input.end, mask.length);
+      dialog.commit(raw);
+    }
+    assert.equal(field.key.value, mask);
+    const reference = await submitted(field.key);
+    assert.equal(posted(reference).api_key, raw);
+    assert.ok(posted(reference).previous);
+    openClassicDialog(field.key).commit(null);
+    assert.equal(await submitted(field.key), reference);
   }
+  openClassicDialog(field.key).commit('');
+  assert.equal(await submitted(field.key), '');
+  assert.equal(posts.at(-1).api_key, '');
+  assert.equal(await submitted((await create(mask, 180)).key), refill);
+  field.key.callback(secret);
+  await submitted(field.key);
+  field.input.fire('focus');
+  field.input.value = '';
+  field.key.callback('');
+  field.input.fire('blur');
+  assert.equal(await submitted(field.key), '');
+  assert.equal(posts.at(-1).api_key, '');
 
-  // 取消不改变原值；清空提交空串并清掉内存态。
-  const cancelled = await create(maskedWorkflow);
-  const cancelDialog = openClassicDialog(cancelled.key);
-  cancelDialog.commit(maskedWorkflow);
-  assert.equal(cancelled.key.serializeValue(), maskedWorkflow);
-  openClassicDialog(cancelled.key).commit('');
-  assert.equal(cancelled.key.value, '');
-  assert.equal(cancelled.key.serializeValue(), '');
-
-  // Vue 画布清空。
-  const cleared = await create(maskedWorkflow);
-  cleared.input.fire('focus');
-  cleared.key.value = '';
-  cleared.key.callback('');
-  cleared.input.value = '';
-  cleared.input.fire('blur');
-  assert.equal(cleared.key.value, '');
-  assert.equal(cleared.key.serializeValue(), '');
-
-  // 短密钥全部遮罩；长密钥保留首尾。
-  assert.equal(maskKey('test-secret'), '•'.repeat('test-secret'.length));
-  assert.equal(maskKey(secret), secret.slice(0, 6) + '•'.repeat(secret.length - 12) + secret.slice(-6));
-
-  const bound = key.serializeValue();
   const switcher = await create();
   switcher.key.callback(secret);
+  const bound = await submitted(switcher.key);
   switcher.base.value = '  https://api.apiyi.com/// ';
   switcher.base.callback(switcher.base.value);
-  assert.equal(switcher.key.serializeValue(), bound);
+  assert.equal(await submitted(switcher.key), bound);
   switcher.input.fire('focus');
-  assert.equal(switcher.input.value, secret);
+  assert.equal(switcher.input.value, mask);
   switcher.base.value = 'https://api.apiyi.com:444';
   switcher.base.callback(switcher.base.value);
-  const invalid = switcher.key.serializeValue();
-  assert.ok(invalid && !invalid.includes(secret));
-  assert.match(switcher.key.value, /重新填写/);
+  assert.equal(switcher.key.value, refill);
   assert.equal(switcher.input.value, '');
   switcher.input.fire('blur');
-  assert.equal(switcher.key.serializeValue(), invalid);
-  assert.equal(key.serializeValue(), bound);
-  const newKey = 'new-test-value-098765';
+  assert.equal(await submitted(switcher.key), refill);
   openClassicDialog(switcher.key).commit(newKey);
-  const paired = switcher.key.serializeValue();
-  assert.ok(paired.includes(newKey) && !paired.includes(secret));
+  const paired = posted(await submitted(switcher.key));
+  assert.equal(paired.api_key, newKey);
+  assert.equal(paired.base_url, switcher.base.value);
   switcher.base.value += '/prefix';
-  assert.equal(switcher.key.serializeValue(), invalid);
+  assert.equal(await submitted(switcher.key), refill);
   switcher.key.callback('');
-  assert.equal(switcher.key.serializeValue(), '');
-  const linked = await create(secret);
+  assert.equal(await submitted(switcher.key), '');
+  const linked = await create(mask);
   linked.node.inputs = [{name: 'base_url', link: 0}];
-  assert.equal(linked.key.serializeValue(), invalid);
-  const loaded = await create();
-  loaded.key.value = maskedWorkflow;
-  loaded.base.value = 'https://other.example';
-  loaded.node.onConfigure();
-  assert.equal(loaded.key.serializeValue(), maskedWorkflow);
-  loaded.base.value = originalBase;
-  assert.equal(loaded.key.serializeValue(), invalid);
+  assert.equal(await submitted(linked.key), refill);
 
-  const transitions = await credentialTransitions(secret, newKey);
+  const emptyField = await create('', 182);
+  emptyField.input.fire('focus');
+  for (const fn of documentStub.listeners.paste) fn({
+    type: "paste", target: emptyField.input, clipboardData: {getData: () => mask},
+    preventDefault() {}, stopImmediatePropagation() {},
+  });
+  emptyField.input.fire('blur');
+  assert.equal(await submitted(emptyField.key), refill, '粘贴遮罩不得回退为环境密钥');
+
+  const failure = await create();
+  failure.key.callback('simulate-failure');
+  assert.equal(await submitted(failure.key), refill);
+  assert.equal(failure.key.value, refill);
+  const {tokens, saved} = await credentialTransitions(secret, newKey);
+  assert.equal(saved, refill);
+  for (const name of ['dialog', 'afterUndo', 'afterChange', 'edit', 'reloaded', 'cancelled', 'configured', 'configDuringEdit']) {
+    assert.equal(tokens[name], refill, name);
+  }
+  for (const name of ['newValue', 'afterConfigure']) assert.equal(posted(tokens[name]).api_key, newKey);
+  assert.equal(tokens.cleared, '');
+  assert.equal(tokens.oldReader, '');
   for (const {node} of createdWidgets) node.onRemoved();
   const start = counts();
   assert.deepEqual(start, [0, 0, 0]);
@@ -326,6 +386,8 @@ async function verify() {
       onRemoved(arg) { assert.equal(this, node); return arg; },
       onAdded(arg) { assert.equal(this, node); return arg; },
     };
+    node.id = 2;
+    createdWidgets.push({node});
     extension.nodeCreated(node);
     assert.equal(node.onRemoved(i), i);
     tick();
@@ -350,10 +412,10 @@ async function verify() {
     });
     assert.equal(handled, 1);
     const dialog = openClassicDialog(first);
-    node.widgets[0] = {name:'api_key', value:maskedWorkflow, inputEl: fakeElement()};
+    node.widgets[0] = {name:'api_key', value:mask, inputEl: fakeElement()};
     tick();
     assert.equal(fresh.value, '');
-    assert.equal(submitted(node.widgets[0]), secret);
+    assert.equal(posted(await submitted(node.widgets[0])).api_key, secret);
     const late = node.widgets[0].serializeValue;
     node.onRemoved(i);
     node.onRemoved(i);
@@ -363,14 +425,7 @@ async function verify() {
     assert.deepEqual(counts(), start);
   }
 
-  process.stdout.write(JSON.stringify({
-    mask: maskKey('test-secret'),
-    secret,
-    maskedWorkflow, bound, invalid, paired, newKey, transitions,
-    widgetValueStaysMasked: true,
-    pastedCount: pasted.length,
-    pastedMasks: pasted.map(maskKey),
-  }));
+  process.stdout.write(JSON.stringify({mask, secret, export: apiExport, sent, storage: snapshot, post: posted(local)}));
 }
 
 verify().catch((error) => {

@@ -12,7 +12,7 @@ SOURCE = Path(__file__).parents[2] / ".agents" / "sdk-reference" / "comfy_execut
 SOURCE_SHA256 = "edc554b1348f4c5dae50c022b061399ab5be5e06872d73c5c1fedca9bba45ce2"
 
 
-def official_cache_types():
+def official_cache_types(*, extra_nodes=None):
     source = SOURCE.read_bytes()
     assert hashlib.sha256(source).hexdigest() == SOURCE_SHA256
     names = {
@@ -30,6 +30,7 @@ def official_cache_types():
     registry = {
         name: SimpleNamespace(NOT_IDEMPOTENT=name == "Submit") for name in ("Submit", "Fetch", "Relay", "Source")
     }
+    registry.update(extra_nodes or {})
     namespace = {
         "asyncio": asyncio,
         "itertools": itertools,

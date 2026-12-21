@@ -8,7 +8,7 @@ __pycache__/
 build/
 dist/
 .env
-# API 图像生成节点的本机明文密钥记录（节点包根目录）
+# 旧版 API 图像生成节点遗留的明文密钥记录
 api_key_store.json
 # Photoshop 本机校准，绑定版本和安装目录
 /tool-mode.json

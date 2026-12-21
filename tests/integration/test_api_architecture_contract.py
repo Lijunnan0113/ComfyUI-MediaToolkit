@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from comfy_api.latest import io
 from mediatoolkit.core import api_credentials
-from mediatoolkit.core.api_http import DEFAULT_BASE_URL, resolve_api_key
+from mediatoolkit.core.api_http import DEFAULT_BASE_URL
 from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
 
 from .api_pipeline_support import RecordingTransport
@@ -124,8 +124,9 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
 
 def test_invalid_configuration_does_not_touch_credential_store(monkeypatch):
     monkeypatch.delenv("APIYI_API_KEY", raising=False)
-    assert api_credentials.save_key("139", "saved-key-123456", DEFAULT_BASE_URL)
-    before = api_credentials.STORE_FILE.read_bytes()
+    api_credentials.store_key({"node_id": "139", "workflow_id": "wf", "base_url": DEFAULT_BASE_URL,
+                               "api_key": "dummy-test-key"})
+    before = api_credentials._sessions.copy()
     cases = [
         ({"prompt": ["   "], "api_key": ["replacement-prompt-key"]}, "提示词"),
         ({"base_url": ["http://api.apiyi.com"], "api_key": ["replacement-base-key"]}, "HTTPS"),
@@ -139,8 +140,7 @@ def test_invalid_configuration_does_not_touch_credential_store(monkeypatch):
         with pytest.raises(ValueError, match=expected_message):
             run_node(transport, hidden_node_id="139", **overrides)
         assert transport.calls == []
-        assert api_credentials.STORE_FILE.read_bytes() == before
-        assert resolve_api_key("••••••••", "v1beta/models", DEFAULT_BASE_URL, node_id="139") == "saved-key-123456"
+        assert api_credentials._sessions == before
 
 
 def test_google_search_fee_hint_follows_active_branch():
@@ -156,22 +156,6 @@ def test_google_search_fee_hint_follows_active_branch():
         transport = RecordingTransport(("", response))
         status_other = run_branch(transport, branch, google_search=[True]).result[2]
         assert "Google 搜索" not in status_other and "额外费用" not in status_other
-
-
-def test_credential_store_write_failure_preserves_existing_record_and_cleans_temp(tmp_path, monkeypatch):
-    store = tmp_path / "api_key_store.json"
-    monkeypatch.setattr(api_credentials, "STORE_FILE", store)
-    assert api_credentials.save_key("139", "saved-key-123456", DEFAULT_BASE_URL)
-    before = store.read_bytes()
-
-    def fail_replace(source, target):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(api_credentials.os, "replace", fail_replace)
-    assert api_credentials.save_key("139", "replacement-key-999", DEFAULT_BASE_URL) is False
-    assert store.read_bytes() == before
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["api_key_store.json"]
-    assert api_credentials.lookup_saved_key("139", DEFAULT_BASE_URL) == "saved-key-123456"
 
 
 def test_raw_external_dynamic_option_shapes_rejected_before_network(monkeypatch):

@@ -18,7 +18,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable
 
-from .api_credentials import forget_key, resolve_submitted_key
+from .api_credentials import resolve_submitted_key
 from .api_diagnostics import HttpTrace, network_failure
 
 DEFAULT_BASE_URL = "https://api.apiyi.com"
@@ -251,7 +251,6 @@ def resolve_api_key(api_key, protocol, base_url, node_id=None):
     if filled:
         key = resolve_submitted_key(filled, normalized_base, node_id)
     else:
-        forget_key(node_id)
         if protocol == "v1beta/models" and normalized_base == DEFAULT_BASE_URL:
             key = os.environ.get(ENV_API_KEY, "").strip()
             if not key:
