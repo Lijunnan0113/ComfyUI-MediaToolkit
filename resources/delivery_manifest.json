@@ -1380,6 +1380,18 @@
     "sha256": "dcad8715ad3711a657281a1cef0e4c7bedbc97457c21e964eee5704501b4a2d2"
   },
   {
+    "path": "openspec/changes/fix-api-key-export/proposal.md",
+    "sha256": "84182af43401c0c431412834698469a7d42430eb4e84dfe7000e3ef74886e550"
+  },
+  {
+    "path": "openspec/changes/fix-api-key-export/specs/api-image-generation/spec.md",
+    "sha256": "a83175b42ce6e3d4554112bfc6fa945f5d12abbcb586fd2f1a6c0968f23d19ee"
+  },
+  {
+    "path": "openspec/changes/fix-api-key-export/tasks.md",
+    "sha256": "3373b0ebfd0ca33ce17bcce2f670155a410bf32d18a426685209362a7c0b8171"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "962e5a4621c0b9fad34b6df46fda329780b2d5d3abb70a86859d8a87923fe352"
   },
