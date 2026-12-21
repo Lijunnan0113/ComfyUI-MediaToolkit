@@ -129,11 +129,6 @@ class PreparedMedia:
     remote_urls: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True, repr=False)
-class RemoteImage:
-    url: str
-
-
 class CreationRejected(ProtocolError):
     """同配置创建被明确拒绝，协调线程停止补位，保留在途结果。"""
 
@@ -574,8 +569,7 @@ def _first_image(sources, control, missing):
     visited = set()
     failure = None
     for source in sources:
-        if control is not None:
-            control.cancel_check()
+        control.cancel_check()
         value, label = source.value, source.label
         try:
             if source.inline or value[:5].lower() == "data:":
@@ -584,16 +578,14 @@ def _first_image(sources, control, missing):
                 except (binascii.Error, ValueError):
                     raise ProtocolError(f"{label}不是有效 Base64。") from None
             else:
-                try:
-                    url = api_http.validate_download_url(value)
-                except ValueError:
-                    raise ProtocolError(f"{label}地址不合法，已拒绝下载。") from None
-                if control is None:
-                    return RemoteImage(url), source.text
+                url = value.strip()
                 if url in visited:
                     continue
                 visited.add(url)
-                data = download_image_bytes(control, url)
+                try:
+                    data = download_image_bytes(control, url)
+                except ValueError:
+                    raise ProtocolError(f"{label}地址不合法，已拒绝下载。") from None
                 label = "下载成图"
             return api_media.decode_image_bytes(data, label), source.text
         except (ProtocolError, TransportError) as error:
@@ -619,7 +611,7 @@ def _check_creation(status, body, label="生成请求"):
     raise error(f"{label}失败（HTTP {status}{detail}）。")
 
 
-def parse_generation_response(api_format, status, body, control=None):
+def parse_generation_response(api_format, status, body, control):
     """协议优先，兼容中转返回的其他明确成图结构。"""
     _check_creation(status, body)
     result = _parse_json(body, "生成")

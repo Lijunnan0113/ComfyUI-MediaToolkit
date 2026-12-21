@@ -66,9 +66,8 @@ function install(node) {
     }
 
     // 标签页刷新只需恢复随机引用。编辑确认时提交一次，直接排队时等待尚未完成的保存。
-    function save() {
-        if (draft === null) return saving;
-        const value = draft;
+    function save(value = draft) {
+        if (value === null) return saving;
         draft = null;
         const target = scope();
         const slot = slotFor(target);
@@ -76,16 +75,18 @@ function install(node) {
         saving = saving.then(async () => {
             const previous = sessionStorage.getItem(slot) ?? "";
             if (!value && !previous) return;
+            // 清空或替换失败时，刷新也不能恢复本次编辑已放弃的旧引用。
+            if (previous) sessionStorage.removeItem(slot);
             const response = await api.fetchApi("/mediatoolkit/api-key", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ ...target, api_key: value, previous }),
             });
             if (!response.ok) throw new Error();
+            if (!value) return;
             const { reference } = await response.json();
-            if (value && !reference) throw new Error();
-            if (reference) sessionStorage.setItem(slot, reference);
-            else sessionStorage.removeItem(slot);
+            if (!reference) throw new Error();
+            sessionStorage.setItem(slot, reference);
         }).catch(() => {
             if (current === version && key) restore(REFILL);
         });
@@ -113,6 +114,8 @@ function install(node) {
     function checkDestination() {
         const next = destination();
         if (bound === next) return false;
+        // 仍在原地址下排入清空操作，等待先前的保存完成后再解除该引用。
+        if (bound && (filled || draft !== null)) save("");
         bound = next;
         const invalidate = Boolean(filled || dialog || editing);
         version++;
@@ -121,7 +124,7 @@ function install(node) {
         editing = false;
         if (input) input.value = "";
         renewBinding();
-        if (invalidate) commit(REFILL);
+        if (invalidate) restore(REFILL);
         return true;
     }
 
@@ -143,7 +146,7 @@ function install(node) {
 
     function blur() {
         checkDestination();
-        if (editing && !pending && !input.value.includes("•")) commit(input.value);
+        // 输入事件已更新草稿。排队可能已提交本次编辑，失焦时不再读回明文。
         editing = false;
         save();
         input.value = pending ? "" : key.value;
@@ -219,10 +222,7 @@ function install(node) {
             return callback?.call(this, field.value, ...args);
         };
         // ComfyUI 的 API 导出与排队共用此回调，绝不在这里交出密钥或引用。
-        field.serializeValue = () => {
-            if (current()) checkDestination();
-            return "";
-        };
+        field.serializeValue = () => "";
         field.onClick = event => {
             if (current()) click(event);
         };

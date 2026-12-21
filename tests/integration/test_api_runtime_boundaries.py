@@ -78,7 +78,7 @@ def test_stopped_batch_skips_late_response_parsing(monkeypatch):
 @pytest.mark.parametrize("empty", [None, {}, {"data": ""}])
 def test_empty_metadata_preserves_valid_image(field, empty):
     parts = [{"inlineData": {"data": b64(RED)}}, {field: empty, "text": "done"}]
-    image, text = protocols.parse_generation_response("v1beta/models", *gemini(parts))
+    image, text = protocols.parse_generation_response("v1beta/models", *gemini(parts), RecordingTransport())
     assert pixel(image) == RED and text == "done"
 
 
@@ -86,7 +86,7 @@ def test_empty_metadata_preserves_valid_image(field, empty):
 def test_chat_inline_payload_and_english_body(template):
     content = template.format("data:image/png;base64," + b64(RED))
     body = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
-    image, text = protocols.parse_generation_response("v1/chat/completions", 200, body)
+    image, text = protocols.parse_generation_response("v1/chat/completions", 200, body, RecordingTransport())
     assert text == "Done" and pixel(image) == RED
 
 

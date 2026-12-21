@@ -41,8 +41,8 @@ class BatchControl:
     - 宿主中断 `comfy.model_management.InterruptProcessingException` 直接继承 BaseException，
       且宿主检查函数抛出后清除中断标志（只抛一次）。任一线程首次捕获即保存原异常并置位停止
       信号；之后所有工作单元只依据停止信号退出，不再重复调用宿主检查函数。
-    - 已发记录是结构化的：只有生成创建请求真正进入传输（opener 被调用）时登记
-      `(编号, "generation")`；上传、查询、下载不计入。汇总由记录计算，不由文本反推。
+    - 仅在生成创建请求进入传输（opener 被调用）时，将编号加入生成阶段的已发集合。
+      上传、查询、下载不计入。汇总由记录计算，不由文本反推。
     - 协议层通过本对象的同名方法访问传输（opener/clock/sleeper/cancel_check），因此
       protocols 无需感知中断类型。
     """
@@ -54,7 +54,7 @@ class BatchControl:
         self._stop = threading.Event()
         self._dispatch_closed = False
         self._interrupt = None  # (exception, slot|None)
-        self._sent = {}  # slot -> 阶段标记（目前只有 "generation"）
+        self._sent_generations = set()
         self._slot_local = threading.local()
 
     def run_stoppable(self, function, *args, poll_seconds=0.05):
@@ -88,7 +88,7 @@ class BatchControl:
             if self._stop.is_set():
                 raise BatchStopped("批次已停止")
             if generation:
-                self._sent[self._slot_local.slot] = "generation"
+                self._sent_generations.add(self._slot_local.slot)
         # 响应头已能判定创建被拒。不要等错误正文读完才停止补位。
         try:
             response = self._transport.opener(request, **kwargs)
@@ -170,7 +170,7 @@ class BatchControl:
 
     def sent_slots(self):
         with self._lock:
-            return dict(self._sent)
+            return self._sent_generations.copy()
 
     def re_raise_interrupt(self):
         """中断优先于部分成功：向宿主重新抛出原中断（一次性）。"""

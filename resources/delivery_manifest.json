@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "bb39954b0c1155c7727f4dd921f28453a7b6b667a1cdaf72d6d214788948b087"
+    "sha256": "7aa6549a634927e927e5969e325fc3384a308de122f80c8902e40b8e5e0e8dc1"
   },
   {
     "path": "__init__.py",
@@ -17,11 +17,11 @@
   },
   {
     "path": "core/api_batch.py",
-    "sha256": "da76f100e0acf27b8592d1f960de62dd773a87c0e871c029ed7ebbb33670e5b7"
+    "sha256": "30c1f20aa284a32641a01b25ae9954a1420f4e0bec35bafefc293ce56d654738"
   },
   {
     "path": "core/api_credentials.py",
-    "sha256": "793f19f55c33d11f7f706b0d5ee271caf167ca90b067f28e85975fbc3b51f8d7"
+    "sha256": "59ef49b1f8e4c74441f97416a86621e1feabb88d6207d07981b1bc3de9f007d2"
   },
   {
     "path": "core/api_diagnostics.py",
@@ -29,7 +29,7 @@
   },
   {
     "path": "core/api_http.py",
-    "sha256": "b60b7dd81561433ea831f4cee8c96e41051b270dd14cd35a468721f410e368b0"
+    "sha256": "d4a9fdb5263438019fc5a15eded4d85fc215bae9ac08d74b29f5555b3b3ed546"
   },
   {
     "path": "core/api_media.py",
@@ -37,7 +37,7 @@
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "5c4094bce56feb963422183b577af110aa48ca09f3a65c4718899bf077656772"
+    "sha256": "92f9796df4980c27d621eb5d3bb9815f04e8d64e2fbbccafdb6423a70ab9d45b"
   },
   {
     "path": "core/color.py",
@@ -373,11 +373,11 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "26b7771cd6740c5a654f76bdbab57fe687c713add8d4c18c026d145a0d3755e9"
+    "sha256": "91f596dd9a525246ec791ed886e9f06626b7afe8fe275e33280291eba415aa93"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "a6d3837f2a0b8a59025a93849a1ce3d9e4fd6c0c934661319bb7dc8af49cd29b"
+    "sha256": "22b683cbb969d2558b28366b91bc1ca896463e68ff758ad22475f743c08550a8"
   },
   {
     "path": "docs/架构与开发规范.md",
@@ -393,7 +393,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "2b7a7d655b6ae985ed0a9b4f9559cb2f6b5cff3ffeb54612f2cb23b7d396d455"
+    "sha256": "3f501f39aa1be10d4e92a05d47664adb873204b40fe910b6e1b658d7ff7435c8"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -410,6 +410,10 @@
   {
     "path": "docs/验证记录/API密钥导出.md",
     "sha256": "57e0eadbddf597dfa2ea07ecb5e28ac8b374cb532f00a84e6df2f92d692263f1"
+  },
+  {
+    "path": "docs/验证记录/API密钥清理.md",
+    "sha256": "521f6a0d46504243f2816c282c14eae90e0b88cc0c9b2a677889e937caed7630"
   },
   {
     "path": "docs/验证记录/API生图兼容性.md",
@@ -1396,12 +1400,24 @@
     "sha256": "e815f2bcbd6b8cf02bd49a1ca826366bcf9c26037b05c1fe043ae7c3b1f80836"
   },
   {
+    "path": "openspec/changes/archive/2026-12-21-trim-api-image-credentials/proposal.md",
+    "sha256": "8038a1545cbff2d099b751c8d1d75a4fcf91aedafe6bfe2df13fa86f194f3e0f"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-21-trim-api-image-credentials/specs/api-image-generation/spec.md",
+    "sha256": "629899a8271498a86aae00330091163c66cb7a99b18a9c73a74c1cae722aa29d"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-21-trim-api-image-credentials/tasks.md",
+    "sha256": "04f26d7a0cd3dc42b1a00070513d435a8a229bf5f516ed56df546075093d2d71"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "962e5a4621c0b9fad34b6df46fda329780b2d5d3abb70a86859d8a87923fe352"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "5d78ea1a38008413ddeee179220198a0e087845b2f89d99cd84c125273a301bc"
+    "sha256": "d27106c465b60f8979dad8fb649d57629ae083f8a4c68747f575cb24b1ef4427"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -1473,7 +1489,7 @@
   },
   {
     "path": "web/api_key.js",
-    "sha256": "e7c29357b87a3b75eaedc8e5201e0fa26ac9bb557f1681d717c96d62f4701521"
+    "sha256": "451834ad5cb5aa1ae9a2c54ccfc1fd7819927bd44140c7d34504ad06ba9f0217"
   },
   {
     "path": "web/api_linkage.js",

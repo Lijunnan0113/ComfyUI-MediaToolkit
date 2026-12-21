@@ -1,6 +1,7 @@
 """用浏览器 stub、宿主回调、固定 SDK 和模拟 HTTP 核对 IMG-06。"""
 
 import asyncio
+import importlib.util
 import json
 import os
 import shutil
@@ -56,8 +57,7 @@ def resolve(value, url=BASE, node="180"):
     return resolve_api_key(value, "v1beta/models", url, node)
 
 
-def test_export_and_reuse_after_refresh(browser, monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
+def test_export_and_reuse_after_refresh(browser):
     assert browser["export"]["180"]["inputs"] == {"api_key": "", "base_url": BASE + "/"}
     assert browser["mask"] == "•" * 8
     assert browser["secret"] not in json.dumps(browser["export"])
@@ -67,8 +67,44 @@ def test_export_and_reuse_after_refresh(browser, monkeypatch, tmp_path):
     stored = credentials.store_key(browser["post"])
     assert resolve(queued(stored)) == browser["secret"]
     assert os.environ.get("APIYI_API_KEY") == before
-    assert not (tmp_path / "api_key_store.json").exists()
-    assert not hasattr(credentials, "STORE_FILE")
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_legacy_store_never_opened_or_replaced(tmp_path, monkeypatch, existing):
+    # 旧实现从模块路径定位节点根目录。用独立副本覆盖导入、保存、入队和清空。
+    root = tmp_path / "MediaToolkit"
+    module = root / "core" / "api_credentials.py"
+    module.parent.mkdir(parents=True)
+    shutil.copyfile(credentials.__file__, module)
+    old = root / "api_key_store.json"
+    content = b'{"nodes":{"180":{"api_key":"old-key","base_url":"https://api.apiyi.com"}}}'
+    if existing:
+        old.write_bytes(content)
+    monkeypatch.chdir(tmp_path)
+    original_open = open
+
+    def check_open(file, *args, **kwargs):
+        if isinstance(file, (str, os.PathLike)):
+            assert Path(file).name != old.name, "凭据模块访问了旧文件"
+        return original_open(file, *args, **kwargs)
+
+    with monkeypatch.context() as guard:
+        guard.setattr("builtins.open", check_open)
+        guard.setattr("io.open", check_open)
+        spec = importlib.util.spec_from_file_location("isolated_credentials", module)
+        local = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(local)
+        data = dict(workflow_id="wf", node_id="180", base_url=BASE, api_key=KEY)
+        ref = local.store_key(data)
+        inputs = dict(base_url=BASE, api_key=ref)
+        local.protect_prompt_keys({
+            "prompt": {"180": {"class_type": NODE, "inputs": inputs}},
+            "extra_data": {"extra_pnginfo": {"workflow": {"id": "wf"}}},
+        })
+        assert local.resolve_submitted_key(inputs["api_key"], BASE, "180") == KEY
+        local.store_key(dict(data, previous=ref, api_key=""))
+    assert (old.read_bytes() if old.exists() else None) == (content if existing else None)
+    assert not (tmp_path / old.name).exists()
 
 
 def test_real_extension_registration_and_local_queue(browser, monkeypatch, caplog):
@@ -170,15 +206,42 @@ def test_multiple_workflows_and_subgraphs():
     assert resolve(queued(refs[1], workflow="other")) == "other"
     assert resolve(queued(refs[2], node="7:23"), node="7:23") == "nested"
     assert queued(refs[0], workflow="other") == REFILL
+    assert queued(refs[0], workflow=[]) == REFILL
     assert queued(refs[0], node="181") == REFILL
 
 
-def test_restarted_host_requires_refill(tmp_path, monkeypatch):
+def test_refill_from_new_tab_supersedes_only_same_scope():
+    first = save()
+    snapshot = queued(first)
+    other = save("other", base=BASE + "/other")
+    second = save("replacement")
+    assert queued(first) == REFILL
+    assert save("", previous=first) == ""
+    assert save("replacement", previous=second) == second
+    assert resolve(queued(second)) == "replacement"
+    assert resolve(queued(other, BASE + "/other"), BASE + "/other") == "other"
+    assert resolve(snapshot) == KEY
+    assert len(credentials._sessions) == 2
+
+
+def test_canvas_eviction_keeps_recent_bindings_and_queued_tasks(monkeypatch):
     monkeypatch.setenv("APIYI_API_KEY", "env-fallback")
-    monkeypatch.chdir(tmp_path)
-    old = tmp_path / "api_key_store.json"
-    old.write_text('{"nodes":{"180":{"api_key":"old-key","base_url":"https://api.apiyi.com"}}}')
-    before = old.read_bytes()
+    recent = save(node="1")
+    oldest = save(node="2")
+    snapshot = queued(oldest, node="2")
+    for index in range(3, 1025):
+        save(node=str(index))
+    queued(recent, node="1")
+    newest = save(node="1025")
+    assert len(credentials._sessions) == 1024
+    assert queued(oldest, node="2") == REFILL
+    assert resolve(snapshot, node="2") == KEY
+    for ref, node in [(recent, "1"), (newest, "1025")]:
+        assert resolve(queued(ref, node=node), node=node) == KEY
+
+
+def test_restarted_host_requires_refill(monkeypatch):
+    monkeypatch.setenv("APIYI_API_KEY", "env-fallback")
     ref = save()
     token = queued(ref)
     credentials._sessions.clear()
@@ -186,7 +249,6 @@ def test_restarted_host_requires_refill(tmp_path, monkeypatch):
     for value in [queued(ref), token, "••••••••", "prefix••••suffix", "mtk-rsa1:bad"]:
         with pytest.raises(ValueError, match="重新填写"):
             resolve(value)
-    assert old.read_bytes() == before
 
 
 def test_expired_input_or_changed_address_prevents_upload_and_env(monkeypatch):

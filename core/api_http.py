@@ -149,9 +149,7 @@ def validate_model_id(model, protocol=None):
     if "?" in value or "&" in value or "=" in value:
         _reject("模型名不允许包含查询参数")
     path_segment = protocol is None or protocol in _PATH_MODEL_PROTOCOLS
-    if path_segment and ("/" in value or "\\" in value or ".." in value):
-        _reject("模型名不允许包含路径分隔符或目录跳转")
-    if "\\" in value or ".." in value:
+    if (path_segment and "/" in value) or "\\" in value or ".." in value:
         _reject("模型名不允许包含路径分隔符或目录跳转")
     if any(character.isspace() or not character.isprintable() for character in value):
         _reject("模型名不允许包含空白或控制字符")
@@ -249,15 +247,13 @@ def resolve_api_key(api_key, protocol, base_url, node_id=None):
     filled = api_key.strip() if isinstance(api_key, str) else ""
     normalized_base = base_url.strip().rstrip("/")
     if filled:
-        key = resolve_submitted_key(filled, normalized_base, node_id)
-    else:
-        if protocol == "v1beta/models" and normalized_base == DEFAULT_BASE_URL:
-            key = os.environ.get(ENV_API_KEY, "").strip()
-            if not key:
-                _reject(f"API Key 未提供：请直填 API Key，或设置环境变量 {ENV_API_KEY}（仅默认 API易地址可用）")
-        else:
-            _reject("API Key 未提供：请直填 API Key（自定义服务地址不继承环境密钥）")
-    if not key or not key.isascii() or not key.isprintable():
+        return resolve_submitted_key(filled, normalized_base, node_id)
+    if protocol != "v1beta/models" or normalized_base != DEFAULT_BASE_URL:
+        _reject("API Key 未提供：请直填 API Key（自定义服务地址不继承环境密钥）")
+    key = os.environ.get(ENV_API_KEY, "").strip()
+    if not key:
+        _reject(f"API Key 未提供：请直填 API Key，或设置环境变量 {ENV_API_KEY}（仅默认 API易地址可用）")
+    if not key.isascii() or not key.isprintable():
         _reject("API Key 含无效字符，请重新填写")
     return key
 

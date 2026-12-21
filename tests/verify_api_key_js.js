@@ -330,6 +330,36 @@ async function verify() {
   assert.equal(await submitted(field.key), '');
   assert.equal(posts.at(-1).api_key, '');
 
+  // 有焦点时排队会提交当前编辑。重复排队、未继续输入就失焦都不得重发。
+  const editing = await create('', 183);
+  const enter = value => {
+    editing.input.value = value;
+    for (const fn of documentStub.listeners.input) fn({
+      type: 'input', target: editing.input, stopImmediatePropagation() {},
+    });
+  };
+  const before = posts.length;
+  editing.input.fire('focus');
+  enter(secret);
+  const firstEdit = await submitted(editing.key);
+  assert.equal(await submitted(editing.key), firstEdit);
+  editing.input.fire('blur');
+  assert.equal(await submitted(editing.key), firstEdit);
+  assert.equal(posts.length, before + 1);
+  editing.input.fire('focus');
+  enter(newKey);
+  const duringQueue = submitted(editing.key);
+  editing.input.fire('blur');
+  assert.equal(posted(await duringQueue).api_key, newKey);
+  assert.equal(posts.length, before + 2);
+  editing.input.fire('focus');
+  enter(secret);
+  await submitted(editing.key);
+  enter(newKey);
+  editing.input.fire('blur');
+  assert.equal(posted(await submitted(editing.key)).api_key, newKey);
+  assert.equal(posts.length, before + 4);
+
   const switcher = await create();
   switcher.key.callback(secret);
   const bound = await submitted(switcher.key);
@@ -344,14 +374,47 @@ async function verify() {
   assert.equal(switcher.input.value, '');
   switcher.input.fire('blur');
   assert.equal(await submitted(switcher.key), refill);
+  assert.equal(posts.at(-1).previous, bound);
+  assert.equal(posts.at(-1).api_key, '');
+  assert.equal(posts.at(-1).base_url, originalBase);
+  assert.ok(![...storage.values()].includes(bound));
   openClassicDialog(switcher.key).commit(newKey);
   const paired = posted(await submitted(switcher.key));
   assert.equal(paired.api_key, newKey);
   assert.equal(paired.base_url, switcher.base.value);
   switcher.base.value += '/prefix';
+  const beforeExport = posts.length;
+  exported(switcher.node);
+  await Promise.resolve();
+  assert.equal(posts.length, beforeExport);
   assert.equal(await submitted(switcher.key), refill);
   switcher.key.callback('');
   assert.equal(await submitted(switcher.key), '');
+  const fastSwitch = await create('', 184);
+  const firstPost = posts.length;
+  fastSwitch.key.callback(secret);
+  fastSwitch.base.value = 'https://another.example';
+  fastSwitch.base.callback(fastSwitch.base.value);
+  fastSwitch.key.callback(newKey);
+  const latest = await submitted(fastSwitch.key);
+  assert.deepEqual(posts.slice(firstPost).map(p => [p.base_url, p.api_key]), [
+    [originalBase, secret], [originalBase, ''], [fastSwitch.base.value, newKey],
+  ]);
+  assert.equal(posted(posts[firstPost + 1].previous), posts[firstPost]);
+  assert.equal(posted(latest).api_key, newKey);
+  assert.equal(await submitted((await create(mask, 184)).key), refill);
+
+  // 清空请求未送达时，本标签页也不能在刷新后再用已清空的引用。
+  const disconnected = await create('', 185);
+  disconnected.key.callback(secret);
+  await submitted(disconnected.key);
+  const fetch = api.fetchApi;
+  api.fetchApi = async () => { throw new Error('offline'); };
+  disconnected.key.callback('');
+  assert.equal(await submitted(disconnected.key), refill);
+  api.fetchApi = fetch;
+  assert.equal(await submitted((await create(mask, 185)).key), refill);
+
   const linked = await create(mask);
   linked.node.inputs = [{name: 'base_url', link: 0}];
   assert.equal(await submitted(linked.key), refill);

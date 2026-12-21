@@ -65,7 +65,7 @@ def test_c01_damaged_draft_does_not_block_valid_final(monkeypatch):
         {"text": "终稿"},
         {"inlineData": {"mimeType": "image/png", "data": b64(FINAL)}},
         {"text": "还有什么可以帮您？"},
-    ]))
+    ]), RecordingTransport())
     assert pixel(image) == FINAL
     assert text == "草稿完成\n终稿\n还有什么可以帮您？"
     assert calls == [len(png_bytes(FINAL))]  # 只解码一次
@@ -84,7 +84,7 @@ def test_c02_invalid_final_never_falls_back_to_draft(field, final_part):
         {field: final_part},
     ])
     with pytest.raises(protocols.ProtocolError):
-        protocols.parse_generation_response("v1beta/models", status, body)
+        protocols.parse_generation_response("v1beta/models", status, body, RecordingTransport())
 
 
 def test_c02_declared_non_image_media_never_replaces_image():
@@ -92,19 +92,21 @@ def test_c02_declared_non_image_media_never_replaces_image():
         {"inlineData": {"mimeType": "image/png", "data": b64(DRAFT)}},
         {"inlineData": {"mimeType": "text/plain", "data": b64(FINAL)}},  # 声明为非图像，不占据终稿位置
     ])
-    image, text = protocols.parse_generation_response("v1beta/models", status, body)
+    image, text = protocols.parse_generation_response("v1beta/models", status, body, RecordingTransport())
     assert image is not None and tuple(image.shape[1:3]) == (3, 4)  # 仍是前一个图片段（草稿尺寸 4×3）
 
 
 def test_c02_thought_only_or_text_only_fails():
+    thought = {"inlineData": {"mimeType": "image/png", "data": b64(THOUGHT)}, "thought": True}
     with pytest.raises(protocols.ProtocolError, match="没有任何成图"):
-        protocols.parse_generation_response("v1beta/models", *gemini([{"inlineData": {"mimeType": "image/png", "data": b64(THOUGHT)}, "thought": True}]))
+        protocols.parse_generation_response("v1beta/models", *gemini([thought]), RecordingTransport())
     with pytest.raises(protocols.ProtocolError, match="没有任何成图"):
-        protocols.parse_generation_response("v1beta/models", *gemini([{"text": "只有文字"}]))
+        protocols.parse_generation_response("v1beta/models", *gemini([{"text": "只有文字"}]), RecordingTransport())
 
 
 def test_c02_legacy_response_without_mime_still_validates_content():
-    image, _ = protocols.parse_generation_response("v1beta/models", *gemini([{"inlineData": {"data": b64(FINAL)}}]))
+    response = gemini([{"inlineData": {"data": b64(FINAL)}}])
+    image, _ = protocols.parse_generation_response("v1beta/models", *response, RecordingTransport())
     assert pixel(image) == FINAL
 
 

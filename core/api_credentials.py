@@ -9,7 +9,7 @@ from threading import Lock
 REFILL = "⟦请重新填写 API Key⟧"
 _LOCAL = "⟦mtk:local⟧"
 _QUEUED = "⟦mtk:queue⟧"
-_sessions = {}
+_sessions = OrderedDict()
 _queued = OrderedDict()
 _lock = Lock()
 _salt = secrets.token_bytes(32)
@@ -26,8 +26,16 @@ def _validate(value):
         raise ValueError("API Key 含无效字符，请重新填写")
 
 
+def _remember(cache, key, value):
+    # 画布绑定与已排队快照分别限量，清理画布不影响已提交任务。
+    cache[key] = value
+    cache.move_to_end(key)
+    if len(cache) > 1024:
+        cache.popitem(last=False)
+
+
 def store_key(data):
-    """仅由画布确认编辑时调用。浏览器保留随机引用，服务端不提供密钥读取接口。"""
+    """同一工作流、节点和地址只保留当前绑定。清空时核对引用，避免旧标签页删除新值。"""
     if not isinstance(data, dict):
         raise ValueError
     workflow, node, value = (data.get(k) for k in ("workflow_id", "node_id", "api_key"))
@@ -40,15 +48,13 @@ def store_key(data):
     if value:
         _validate(value)
     with _lock:
-        old = _sessions.get(previous)
-        if old and old[0] == scope:
-            if old[1] == value:
-                return previous
-            del _sessions[previous]
+        old = _sessions.get(scope)
         if not value:
+            if old and old[0] == previous:
+                del _sessions[scope]
             return ""
-        reference = _LOCAL + secrets.token_urlsafe(24)
-        _sessions[reference] = (scope, value)
+        reference = previous if old == (previous, value) else _LOCAL + secrets.token_urlsafe(24)
+        _remember(_sessions, scope, (reference, value))
         return reference
 
 
@@ -56,19 +62,17 @@ def _snapshot(value, workflow, node_id, base):
     """仅入队回调可生成任务引用。相同输入的引用稳定，避免重复排队改变宿主缓存签名。"""
     with _lock:
         if value.startswith(_LOCAL):
-            binding = _sessions.get(value)
-            if not binding or binding[0] != (workflow, node_id.split(":")[-1], base):
+            scope = (workflow, node_id.split(":")[-1], base)
+            binding = _sessions.get(scope) if isinstance(workflow, str) else None
+            if not binding or binding[0] != value:
                 return REFILL
+            _sessions.move_to_end(scope)
             value = binding[1]
         elif value.startswith(("⟦", "mtk-rsa1:")) or "•" in value:
             return REFILL
         signature = json.dumps([node_id, base, value]).encode()
         token = _QUEUED + hashlib.blake2s(signature, key=_salt, digest_size=16).hexdigest()
-        _queued[token] = (node_id, base, value)
-        _queued.move_to_end(token)
-        # 按不同凭据计数，不按任务数增长。
-        if len(_queued) > 1024:
-            _queued.popitem(last=False)
+        _remember(_queued, token, (node_id, base, value))
         return token
 
 

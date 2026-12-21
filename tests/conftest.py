@@ -23,6 +23,6 @@ def prohibit_outgoing_network(monkeypatch):
 def isolate_local_files(tmp_path, monkeypatch):
     from mediatoolkit.core import api_credentials, photoshop_selection
 
-    monkeypatch.setattr(api_credentials, "_sessions", {})
+    monkeypatch.setattr(api_credentials, "_sessions", api_credentials._sessions.copy())
     monkeypatch.setattr(api_credentials, "_queued", api_credentials._queued.copy())
     monkeypatch.setattr(photoshop_selection, "TOOL_MODE_PROFILE", tmp_path / "tool-mode.json")

@@ -14,7 +14,7 @@ from email.parser import BytesParser
 import numpy as np
 import pytest
 import torch
-from mediatoolkit.core import api_media
+from mediatoolkit.core import api_http, api_media
 from mediatoolkit.core import api_protocols as protocols
 from mediatoolkit.core.api_http import (
     DEFAULT_BASE_URL,
@@ -275,6 +275,10 @@ def test_runninghub_submit_requires_uploaded_urls_in_order():
 # ── IMG-03：响应解析（终稿、中间稿、损坏） ─────────────────────────────
 
 
+def parse_inline(api_format, payload):
+    return protocols.parse_generation_response(api_format, 200, json.dumps(payload).encode(), _NoNetworkControl())
+
+
 def test_gemini_parse_takes_last_draft_and_skips_thought():
     draft = png_bytes(GREEN)
     final = png_bytes(RED)
@@ -293,7 +297,7 @@ def test_gemini_parse_takes_last_draft_and_skips_thought():
             }
         ]
     }
-    image, text = protocols.parse_generation_response("v1beta/models", 200, json.dumps(result).encode())
+    image, text = parse_inline("v1beta/models", result)
     pixels = (image.squeeze(0).numpy() * 255).astype("uint8")
     assert (pixels[0, 0] == np.array(RED)).all()  # 终稿，不是草稿
     assert text == "好的，这是终稿\n还有什么可以帮您？"  # 思考段不入正文
@@ -314,25 +318,35 @@ def test_gemini_parse_corrupted_final_never_falls_back_to_draft():
         ]
     }
     with pytest.raises(protocols.ProtocolError, match="不是可解码图片"):
-        protocols.parse_generation_response("v1beta/models", 200, json.dumps(result).encode())
+        parse_inline("v1beta/models", result)
 
 
 def test_gemini_parse_http_200_without_image_fails():
     result = {"candidates": [{"content": {"parts": [{"text": "只有文字"}]}}]}
     with pytest.raises(protocols.ProtocolError, match="没有任何成图"):
-        protocols.parse_generation_response("v1beta/models", 200, json.dumps(result).encode())
+        parse_inline("v1beta/models", result)
 
 
-def test_images_parse_prefers_b64_then_url():
+def test_images_parse_prefers_b64_then_url(monkeypatch):
     png = png_bytes(RED)
     b64_result = {"data": [{"b64_json": base64.b64encode(png).decode()}]}
-    image, _ = protocols.parse_generation_response("v1/images", 200, json.dumps(b64_result).encode())
+    image, _ = parse_inline("v1/images", b64_result)
     assert image.shape[0] == 1
     url_result = {"data": [{"url": "https://cdn.example/out.png"}]}
-    kind, _ = protocols.parse_generation_response("v1/images", 200, json.dumps(url_result).encode())
-    assert kind == protocols.RemoteImage("https://cdn.example/out.png")
+    checks = []
+
+    def validate(url):
+        checks.append(url)
+        return validate_download_url(url)
+
+    monkeypatch.setattr(api_http, "validate_download_url", validate)
+    transport = FakeTransport([FakeResponse(200, png)])
+    downloaded, _ = protocols.parse_generation_response("v1/images", 200, json.dumps(url_result).encode(), transport)
+    assert torch.equal(downloaded, tensor_from_color(RED))
+    assert transport.calls == [("https://cdn.example/out.png", None)]
+    assert checks == ["https://cdn.example/out.png"]
     with pytest.raises(protocols.ProtocolError, match="没有 data 项"):
-        protocols.parse_generation_response("v1/images", 200, json.dumps({"data": []}).encode())
+        parse_inline("v1/images", {"data": []})
 
 
 def test_chat_parse_data_uri_markdown_and_pure_text():
@@ -341,21 +355,25 @@ def test_chat_parse_data_uri_markdown_and_pure_text():
     list_result = {"choices": [{"message": {"content": [
         {"type": "text", "text": "画好了"}, {"type": "image_url", "image_url": {"url": data_uri}}
     ]}}]}
-    image, text = protocols.parse_generation_response("v1/chat/completions", 200, json.dumps(list_result).encode())
+    image, text = parse_inline("v1/chat/completions", list_result)
     pixels = (image.squeeze(0).numpy() * 255).astype("uint8")
     assert (pixels[0, 0] == np.array(BLUE)).all()
     assert text == "画好了"
     markdown_result = {"choices": [{"message": {"content": "![图](https://cdn.example/x.png) 完成"}}]}
-    kind, _ = protocols.parse_generation_response("v1/chat/completions", 200, json.dumps(markdown_result).encode())
-    assert kind == protocols.RemoteImage("https://cdn.example/x.png")
+    transport = FakeTransport([FakeResponse(200, png)])
+    downloaded, text = protocols.parse_generation_response(
+        "v1/chat/completions", 200, json.dumps(markdown_result).encode(), transport
+    )
+    assert torch.equal(downloaded, tensor_from_color(BLUE)) and text == "完成"
+    assert transport.calls == [("https://cdn.example/x.png", None)]
     pure_text = {"choices": [{"message": {"content": "抱歉我无法生成图片"}}]}
     with pytest.raises(protocols.ProtocolError, match="没有任何成图"):
-        protocols.parse_generation_response("v1/chat/completions", 200, json.dumps(pure_text).encode())
+        parse_inline("v1/chat/completions", pure_text)
 
 
 def test_non_200_translated_without_server_body():
     with pytest.raises(protocols.ProtocolError, match="限流") as exc_info:
-        protocols.parse_generation_response("v1beta/models", 429, b'{"error": "secret-internal"}')
+        protocols.parse_generation_response("v1beta/models", 429, b'{"error": "secret-internal"}', _NoNetworkControl())
     assert "secret-internal" not in str(exc_info.value)
 
 
@@ -425,8 +443,6 @@ def test_literal_private_and_reserved_hosts_rejected_without_dns(monkeypatch):
 
 
 def test_transport_does_not_resolve_dns_before_connect(monkeypatch):
-    from mediatoolkit.core import api_http
-
     def fail_resolve(*args, **kwargs):
         raise AssertionError("连接前不应解析 DNS")
 
