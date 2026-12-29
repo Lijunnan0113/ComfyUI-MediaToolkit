@@ -1448,6 +1448,18 @@
     "sha256": "c8e4ae18c9e7a61532995492adfa448a4e1022f80a8d0e12755dd0c687342627"
   },
   {
+    "path": "openspec/changes/fix-gemini-resize-pixel-alignment/proposal.md",
+    "sha256": "17db4875adc45b0fabb54f9e3bfdaac1c2f5f19d59f82f1329bfde707639ab9a"
+  },
+  {
+    "path": "openspec/changes/fix-gemini-resize-pixel-alignment/specs/gemini-image-resize/spec.md",
+    "sha256": "091903c546673723313f1dd3d1cbb1f71c161ba8db94b5299a98692f4ea9ce81"
+  },
+  {
+    "path": "openspec/changes/fix-gemini-resize-pixel-alignment/tasks.md",
+    "sha256": "ffd9ae920f16eb541e3ec4350ecec6ffa28a851298d15ab0475487fb4eb439bd"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "9234bedf60aabb0e2e1990d9a2f84ef52dcc32ec35639eaaaf73da3bc574d7dd"
   },
