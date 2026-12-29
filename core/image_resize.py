@@ -13,8 +13,8 @@ ComfyUI-1hewNodes@cf7e3d5465365f93d05afd82553aedefddf7db2f (Apache-2.0 License)
    未沿用上游 16 倍数对齐值（624x416、592x448、448x592、416x624）。
 3. 面积距离利用 ``abs(ln(A) - ln(B)) = ln(max(A, B) / min(A, B))`` 的单调等价关系，
    以精确有理数比值比较替代浮点对数差，避免几何中点因浮点误差破坏并列顺序。
-4. 统一计算单套主画布整数几何参数 ``ResizeGeometry`` 并同时应用于图像与掩码；修正上游
-   仅图像裁切时主掩码保持源尺寸及仅掩码输入时配套图像批量写死为 1 的两项缺陷。
+4. 图像与掩码共用按精确比例取整的 ``ResizeGeometry``。掩码在像素中心采样，避免往返缩放错位。
+   仅图像裁切时主掩码覆盖目标画布，仅掩码输入时配套图像保留完整批量。
 5. 改写 ``utils/_image_ops.py`` 的颜色解析与补边：去掉单字母别名、短模式缩写、括号包装与
    静默回退白色，仅在实际消费颜色时解析并校验范围；用周期三角形反射索引替代 ``while`` 循环，
    解决单像素反射轴步长为 0 的死循环问题；双三次插值后立即截断到 ``[0,1]`` 再计算均值和补边。
@@ -305,14 +305,14 @@ def _compute_resize_geometry(
     fit: str,
 ) -> ResizeGeometry:
     if fit == "crop":
-        target_aspect = target_width / target_height
-        source_aspect = source_width / source_height
+        target_aspect = Fraction(target_width, target_height)
+        source_aspect = Fraction(source_width, source_height)
         if source_aspect > target_aspect:
-            crop_width = min(source_width, max(1, round(source_height * target_aspect)))
+            crop_width = max(1, round(source_height * target_aspect))
             crop_height = source_height
         else:
             crop_width = source_width
-            crop_height = min(source_height, max(1, round(source_width / target_aspect)))
+            crop_height = max(1, round(source_width / target_aspect))
         return ResizeGeometry(
             fit=fit,
             target_width=target_width,
@@ -327,9 +327,9 @@ def _compute_resize_geometry(
             pad_top=0,
         )
     if fit == "pad":
-        scale = min(target_width / source_width, target_height / source_height)
-        content_width = min(target_width, max(1, round(source_width * scale)))
-        content_height = min(target_height, max(1, round(source_height * scale)))
+        scale = min(Fraction(target_width, source_width), Fraction(target_height, source_height))
+        content_width = max(1, round(source_width * scale))
+        content_height = max(1, round(source_height * scale))
         return ResizeGeometry(
             fit=fit,
             target_width=target_width,
@@ -436,11 +436,14 @@ def _resize_image_bicubic(image: torch.Tensor, target_height: int, target_width:
 
 
 def _resize_mask_nearest(mask: torch.Tensor, target_height: int, target_width: int) -> torch.Tensor:
-    return F.interpolate(
-        mask.to(dtype=torch.float32).unsqueeze(1),
-        size=(target_height, target_width),
-        mode="nearest",
-    ).squeeze(1)
+    def center_indices(source: int, target: int) -> torch.Tensor:
+        # 直接求像素中心所在的源区间，避免浮点比例在边界选错相邻像素。
+        i = torch.arange(target, device=mask.device)
+        return ((2 * i + 1) * source) // (2 * target)
+
+    rows = center_indices(mask.shape[1], target_height)
+    cols = center_indices(mask.shape[2], target_width)
+    return mask.float()[:, rows[:, None], cols]
 
 
 def _mirror_indices(length: int, pad_before: int, pad_after: int, device: torch.device) -> torch.Tensor:

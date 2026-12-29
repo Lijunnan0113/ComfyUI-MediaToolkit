@@ -400,8 +400,14 @@ def _ref_bicubic(image: torch.Tensor, target_height: int, target_width: int) -> 
 
 
 def _ref_nearest(mask: torch.Tensor, target_height: int, target_width: int) -> torch.Tensor:
-    resized = F.interpolate(mask.to(dtype=torch.float32).unsqueeze(1), size=(target_height, target_width), mode="nearest")
-    return resized.squeeze(1)
+    # 独立映射目标像素中心，在源图的半开像素区间内取样。
+    def indices(source, target):
+        centers = torch.arange(target, dtype=torch.float64, device=mask.device) + 0.5
+        return (centers * source / target).floor().long()
+
+    rows = indices(mask.shape[1], target_height)
+    cols = indices(mask.shape[2], target_width)
+    return mask.float().index_select(1, rows).index_select(2, cols)
 
 
 def _gradient_640x480() -> torch.Tensor:
@@ -686,6 +692,30 @@ def test_geometry_odd_remainders_rounding_and_min_side_one():
     assert compute_resize_geometry(2, 1000, 100, 100, "pad").pad_left == 49
 
 
+def test_half_pixel_crop_rounds_to_even_in_both_orientations():
+    landscape = compute_resize_geometry(1920, 1372, 600, 448, "crop")
+    portrait = compute_resize_geometry(1372, 1920, 448, 600, "crop")
+    # 1372 × 600 / 448 = 1837.5
+    assert landscape.crop_width == portrait.crop_height == 1838
+    assert landscape.crop_left == portrait.crop_top == 41
+
+
+def test_half_pixel_pad_rounds_up_to_even():
+    # 967.5 向上取偶数。默认选档得到 4128×1024。
+    geometry = compute_resize_geometry(3584, 840, 4128, 1024, "pad")
+    assert (geometry.content_height, geometry.pad_top) == (968, 28)
+
+
+def test_half_pixel_pad_rounds_down_on_output_canvas():
+    # 238.5 向下取偶数，内容占 [197, 435)。
+    image = torch.ones(1, 432, 768, 3)
+    output, mask, _, _ = resize_image_for_gemini("[0.5k] 424x632 (2:3)", "pad", "0", image=image)
+    expected = torch.zeros(1, 632, 424)
+    expected[:, 197:435] = 1
+    assert torch.equal(mask, expected)
+    torch.testing.assert_close(output[..., 0], expected, atol=1e-6, rtol=0)
+
+
 def test_odd_crop_and_pad_remainders_on_tensors():
     # 横向奇数裁切余量 3：1459x176 -> [0.5k] 1456x176 (8:1)，crop_left = 1，左侧丢 1 列、右侧丢 2 列
     img_h = torch.full((1, 176, 1459, 3), 0.5, dtype=torch.float32)
@@ -771,6 +801,29 @@ def test_black_white_two_frame_soft_mask_pairing(fit):
         assert torch.equal(out_mask[:, 448:, :], torch.zeros((2, 64, 512), dtype=torch.float32))
         assert torch.equal(nat_mask[:, :8, :], torch.zeros((2, 8, 64), dtype=torch.float32))
         assert torch.equal(nat_mask[:, 56:, :], torch.zeros((2, 8, 64), dtype=torch.float32))
+
+
+@pytest.mark.parametrize("fit", FIT_OPTIONS)
+def test_pixel_center_downsampling_keeps_single_column_and_soft_value(fit):
+    image = torch.zeros(1, 1536, 1536, 3)
+    image[:, :, 301] = 1
+    mask = image[..., 0] * 0.75
+    output, out_mask, _, _ = resize_image_for_gemini(FIXED_512, fit, image=image, mask=mask)
+
+    expected = torch.zeros(1, 512, 512)
+    expected[:, :, 100] = 1
+    assert torch.equal(output[..., 0], expected)
+    assert torch.equal(out_mask, expected * 0.75)
+
+
+def test_mask_center_on_pixel_boundary_selects_right_neighbor():
+    # (26 + 0.5) × 480 / 424 = 30，浮点缩放因子可能把采样点推回第 29 列。
+    mask = torch.zeros(1, 720, 480)
+    mask[:, :, 30] = 1
+    _, out_mask, _, _ = resize_image_for_gemini("[0.5k] 424x632 (2:3)", "stretch", mask=mask)
+    expected = torch.zeros(1, 632, 424)
+    expected[:, :, 26] = 1
+    assert torch.equal(out_mask, expected)
 
 
 def test_asymmetric_markers_and_soft_mask_spatial_alignment():

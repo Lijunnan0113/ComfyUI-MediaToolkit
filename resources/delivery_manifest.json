@@ -61,7 +61,7 @@
   },
   {
     "path": "core/image_resize.py",
-    "sha256": "1cc1ce5c21ea1c3eb628b12ac57b8cd49d9bf370c780aaa8dce1d67e81925183"
+    "sha256": "25edeedf1d28ab451f545ddcbb9f5eb8262058dcda3020db285caf7f7aca206d"
   },
   {
     "path": "core/matrix_protocol.py",
@@ -293,7 +293,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_ResizeImageForGemini.md",
-    "sha256": "f1c7f27d6693d4dacc4d5d680430f9b1646e42592db6342e0bf7e876e5ca6f16"
+    "sha256": "79d583f76bb4a9d071ad43e901bfd4db2f0489fa528d65f6789c4952b5d25a77"
   },
   {
     "path": "docs/nodes/MediaToolkit_ReturnImageWhenEnabled.md",
@@ -385,7 +385,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "efc357ecb933220afde3facf518d3515c9ccffea0d214d8a704d786e5cb8eb35"
+    "sha256": "1f1c176a0213626669c2bc72b1415a2eba0ade6f5b89e5c5870140a5d9ed05ca"
   },
   {
     "path": "docs/架构与开发规范.md",
@@ -401,7 +401,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "1aec94c007542fb43d4aa157a3eefbf71b9c193e69db56a03b0d7cac38bb46d5"
+    "sha256": "5a0f16420dd00389ad08e86ceabe13ea076f5fc3c2db3efb4b6824e3a4bb4fd9"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -429,7 +429,7 @@
   },
   {
     "path": "docs/验证记录/Gemini图像尺寸适配.md",
-    "sha256": "05d23f349c3074576c212a0f3308f037c580bcce99bc0c98381b776a44f7bc8d"
+    "sha256": "746def9a50854981403b8c69456b4a8568d3fe8577d22256ce4e4363bc3a1e43"
   },
   {
     "path": "docs/验证记录/LoadPSD文件缓存.md",
@@ -577,7 +577,7 @@
   },
   {
     "path": "nodes/image/resize_image_for_gemini.py",
-    "sha256": "1f27e3ac238e368df36e117691c766d4945895c6830ac124803f88d073ddf7d4"
+    "sha256": "72e72cc105eca0c50e16cfa52ff93dd10ae8ea9071dcb85da531182d54a9c673"
   },
   {
     "path": "nodes/image/smart_crop.py",
@@ -1457,7 +1457,7 @@
   },
   {
     "path": "openspec/changes/fix-gemini-resize-pixel-alignment/tasks.md",
-    "sha256": "ffd9ae920f16eb541e3ec4350ecec6ffa28a851298d15ab0475487fb4eb439bd"
+    "sha256": "12a708cc3ef766093c27fec52a27692050b569052c85144107e067d6b179ba13"
   },
   {
     "path": "openspec/project.md",
@@ -1477,7 +1477,7 @@
   },
   {
     "path": "openspec/specs/gemini-image-resize/spec.md",
-    "sha256": "118068e46c75fc96c5cef6a629bb2cc0dc0865c5cc9cf4dcea5ab6016ef70b62"
+    "sha256": "755dbdc01f46fe995e5d62d5862b0bee7f2451a874d29c290342f9b3b58bb7df"
   },
   {
     "path": "openspec/specs/h3-video/spec.md",
@@ -1529,7 +1529,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "4c64b2d1d08cdf958ed30303fdbfcb475f50adb7e401cfc14699303270282c86"
+    "sha256": "aa4e0174a0f55cc9ee56d3397fcdb18e4c9451d1f04e39441c9472d93a77c260"
   },
   {
     "path": "tools/convert_workflow.py",

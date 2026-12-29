@@ -299,6 +299,24 @@ def test_two_single_runs_match_two_frame_tensor_batch(fit, pad_color):
 # ---------------------------------------------------------------------------
 
 
+def test_default_round_trip_retains_thin_line_for_centroid_crop():
+    mask = torch.zeros(1, 768, 768)
+    mask[:, :, 122] = 1
+    image = mask[..., None].expand(-1, -1, -1, 3)
+    main, main_mask, native, native_mask = ResizeImageForGemini.execute(image=image, mask=mask).result
+
+    cropped, cropped_mask = CropImageByMaskCentroid.execute(native, native_mask, "1:1", 1, 1, 0.25).result
+    assert torch.all(cropped[0, :, 96, 0] > 0.5)
+    assert torch.all(cropped_mask[0, :, 96] == 1)
+    assert torch.equal(native_mask, mask)
+    assert torch.equal(native[..., 0] > 0.5, mask.bool())
+
+    expected = torch.zeros(1, 2048, 2048)
+    expected[:, :, 325:328] = 1
+    assert torch.equal(main_mask, expected)
+    assert torch.equal(main[..., 0] > 0.5, expected.bool())
+
+
 def test_downstream_crop_by_mask_centroid_case_a_image_only_crop():
     """场景 A：640x480 RGB 仅图像 -> 512x512 crop，两对输出分别接入遮罩质心裁剪并与显式全 1 掩码对照。"""
     image = _asymmetric_640x480()
