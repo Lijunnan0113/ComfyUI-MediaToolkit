@@ -83,9 +83,19 @@
 - **全量离线验证（05C 归档后实测）**：`.venv/bin/python -m pytest tests -q -rs` 执行 **1511 passed, 179 skipped, 507 warnings**；跳过项为缺少 `node` 的前端测试 7 项、缺少 `MEDIATOOLKIT_LEGACY_SOURCE` 的旧源码对照测试 136 项、缺少可选色彩库 `colour` 的测试 36 项；507 条警告来自固定 SDK `comfy_api/internal/__init__.py:143` 的 `asyncio.iscoroutinefunction` 弃用提示。
 - **静态、规格与交付检查（05C 归档后实测）**：`.venv/bin/python -m ruff check .` 通过；`openspec validate --all --strict` 全部通过（**8 passed, 0 failed**，不再包含 `change/add-gemini-image-resize`）；`git diff --check` 无输出；`.venv/bin/python tools/verify_delivery.py` **388** 项通过。
 
-### 独立审核环境历史实测（05B 阶段，单独标注）
+### 独立审核与各阶段的 OpenSpec 校验
 
-- 05B 阶段独立审核在具备 Node.js 的 CPU 环境中额外实测：全量 `pytest` **1518 passed, 172 skipped, 508 warnings**（与本工作区 `1511 passed, 179 skipped` 的 7 项差异来自审核环境提供 Node.js、可执行 7 项前端 JS 验证测试）；Ruff 通过；OpenSpec 严格校验 8 passed（合并正式规格前）；使用固定 SDK `execution.py` 列表调度与双帧张量批次执行逐像素一致；两对输出均可接入「遮罩质心裁剪」；使用旧导出器复现 5 列问题，修复后为 4 列；全部 63 份导出产物重复生成字节一致。
+在含 Node.js 的 CPU 环境中，05B 实现提交和 05C 归档提交的全量 `pytest` 均为 **1518 passed, 172 skipped, 508 warnings**，Ruff 均通过。该环境额外运行了开发环境跳过的 7 项前端测试。
+
+独立审核分别从三个提交导出源码，在临时目录运行 `openspec validate --all --strict`。校验范围包括正式规格和活动变更，已归档的变更不再计入。
+
+| 提交 | 正式规格 | 活动变更 | 严格校验 |
+|---|---:|---:|---|
+| `4482aa3` 规格提交，增量尚未合并 | 7 | 1 | 8 passed, 0 failed |
+| `2c35205` 阶段 05B，正式规格已合并 | 8 | 1 | 9 passed, 0 failed |
+| `3c254d3` 阶段 05C，变更已归档 | 8 | 0 | 8 passed, 0 failed |
+
+固定 SDK `execution.py` 的列表调度与双帧张量批次执行结果逐像素一致，两对输出均可接入「遮罩质心裁剪」。旧导出器将含竖线的默认值拆开，导致表格出现 5 列。阶段 04 修复转义后表格恢复为 4 列，全部 63 份导出产物重复生成后逐字节一致。
 
 ### 未验证范围（待用户手动验收）
 

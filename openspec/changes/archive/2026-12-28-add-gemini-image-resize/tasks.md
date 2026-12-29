@@ -35,4 +35,4 @@
 
 - [x] 5.1 将两个增量合入正式规格，同步节点包 Purpose、`openspec/project.md`、架构索引和 AC-01。README 补一条连线示例。在手动验收清单、分项记录与验证报告中区分上游复现、离线结果、未实测尺寸和真实宿主待验项。
 - [x] 5.2 运行全量 pytest、Ruff、OpenSpec 严格校验和 `git diff --check`，复核差异后重建并验证交付清单。确认没有改动生成请求、引入外部节点包依赖或修改旧 ID，再在规格提交之后单独提交实现。
-- [x] 5.3 归档 `add-gemini-image-resize`，核对正式规格、相对链接和清单覆盖。重跑校验后提交归档。全程使用离线素材，不启动用户宿主或调用付费 API。（阶段 05C 已使用 `openspec archive add-gemini-image-resize --skip-specs -y` 归档至本目录，全部 8 份正式规格与归档前逐字节一致；归档后 `openspec validate --all --strict` 为 8 passed / 0 failed，`pytest`、`ruff check .`、`git diff --check`、冻结范围差异与交付清单 388 项均验证通过，准备创建归档提交。）
+- [x] 5.3 阶段 05C 使用 `openspec archive add-gemini-image-resize --skip-specs -y` 将变更归档至本目录，归档提交为 `3c254d3`。全部 8 份正式规格与归档前逐字节一致，`openspec validate --all --strict` 结果为 8 passed, 0 failed。相对链接、冻结范围差异、交付清单 388 项以及 `pytest`、`ruff check .`、`git diff --check` 均通过检查。全程使用离线素材，未启动用户宿主或调用付费 API。

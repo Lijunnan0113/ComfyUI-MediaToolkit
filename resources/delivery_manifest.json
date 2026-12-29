@@ -401,7 +401,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "f131d8555d92e1d4460042bbf71528d52f46e2211d94904e59e4519148a30445"
+    "sha256": "1aec94c007542fb43d4aa157a3eefbf71b9c193e69db56a03b0d7cac38bb46d5"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -429,7 +429,7 @@
   },
   {
     "path": "docs/验证记录/Gemini图像尺寸适配.md",
-    "sha256": "e14fb8e6e97720d1841942141bbc316c8777a6890489e7640b7db923f6cbf0ac"
+    "sha256": "05d23f349c3074576c212a0f3308f037c580bcce99bc0c98381b776a44f7bc8d"
   },
   {
     "path": "docs/验证记录/LoadPSD文件缓存.md",
@@ -1445,7 +1445,7 @@
   },
   {
     "path": "openspec/changes/archive/2026-12-28-add-gemini-image-resize/tasks.md",
-    "sha256": "681ad0ea83f63441fed234411fe1f3485dc23b0a547c3afb4b4e3aadcaae231f"
+    "sha256": "c8e4ae18c9e7a61532995492adfa448a4e1022f80a8d0e12755dd0c687342627"
   },
   {
     "path": "openspec/project.md",
