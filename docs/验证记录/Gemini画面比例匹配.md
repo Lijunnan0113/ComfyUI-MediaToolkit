@@ -1,6 +1,6 @@
 # Gemini 画面比例匹配验证记录
 
-2026-12-28 · 基线 `0b54f89` · 规格提交 `c5085a8` · [正式规格](../../openspec/specs/gemini-aspect-ratio/spec.md) · [节点帮助](../nodes/MediaToolkit_MatchGeminiAspectRatio.md)
+2026-12-28 · 基线 `0b54f89` · 规格提交 `c5085a8` · 实现提交 `b48ed09` · [正式规格](../../openspec/specs/gemini-aspect-ratio/spec.md) · [节点帮助](../nodes/MediaToolkit_MatchGeminiAspectRatio.md)
 
 [节点](../../nodes/image/match_gemini_aspect_ratio.py)读取图像形状，按[协议表](../../core/api_protocols.py)匹配一个固定比例。[API 图像生成](../../nodes/image/generate_image_by_api.py)的现有输入与请求行为保持不变。
 
@@ -26,5 +26,7 @@
 ## 验收边界
 
 全量 `python -m pytest tests -q -rs` 通过 1562 项、跳过 172 项，0 项失败。跳过项为旧源码缺失 136 项、缺少 colour-science 36 项。557 条警告均来自固定 SDK 的 asyncio 弃用提示。Ruff、OpenSpec 严格检查与差异空白检查通过。临时副本离线构建的 wheel 有 172 项，节点、协议、扩展入口、节点帮助、Schema 和交付清单与源文件一致。
+
+[变更](../../openspec/changes/archive/2026-12-28-add-gemini-aspect-ratio/)的 7 项任务均完成。归档前核对了新增的 3 条匹配要求和调整的 4 条节点包要求，归档后 9 份正式规格内容不变，严格校验通过。更新归档路径后，[交付清单](../../resources/delivery_manifest.json)覆盖 399 个文件。
 
 未启动或操作用户宿主，未使用 GPU、下载模型或调用付费 API。真实画布连线、工作流重载及 GPU 待[手动验收](../手动验收清单.md#gemini-画面比例匹配)。模拟请求验证本包传参和调用次数，具体模型和中转服务能否接受某个比例仍取决于服务端。

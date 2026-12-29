@@ -405,7 +405,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "b05b62a134e7bc6e5eaffaec7970325bfd00745c43a656b7801182117a0967d1"
+    "sha256": "eaa10948d065abf0f73536f215bf6a6480c4beb08290eb605eae2f617d6a3d6b"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -437,7 +437,7 @@
   },
   {
     "path": "docs/验证记录/Gemini画面比例匹配.md",
-    "sha256": "3ffefc628493af5cb6e518be9e681719e547afcae4cd90aa1c14c18d36109c28"
+    "sha256": "7024458c22de2774ae0b11bc1a8176f007500bd3a0040fb98d2184978cd2e4f8"
   },
   {
     "path": "docs/验证记录/LoadPSD文件缓存.md",
@@ -766,22 +766,6 @@
   {
     "path": "nodes/workflow/text_switch.py",
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
-  },
-  {
-    "path": "openspec/changes/add-gemini-aspect-ratio/proposal.md",
-    "sha256": "78dd27d27ee818a6c17169771c5ece39796132a52a28ed898fcea1886c07e664"
-  },
-  {
-    "path": "openspec/changes/add-gemini-aspect-ratio/specs/gemini-aspect-ratio/spec.md",
-    "sha256": "bda8ed4d83c7430fd7b96828bd4ddfd894b21144416626acc3e6a58eb0312788"
-  },
-  {
-    "path": "openspec/changes/add-gemini-aspect-ratio/specs/node-package/spec.md",
-    "sha256": "6e961a1dda20cdec70eccc004ebae7f342cd8200881af62c5db251ea0689fff3"
-  },
-  {
-    "path": "openspec/changes/add-gemini-aspect-ratio/tasks.md",
-    "sha256": "b05638529eae804abb50e7dd0e43d27008d94d4d12a50cb3b87589b96f69c29c"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
@@ -1454,6 +1438,22 @@
   {
     "path": "openspec/changes/archive/2026-12-21-trim-api-image-credentials/tasks.md",
     "sha256": "04f26d7a0cd3dc42b1a00070513d435a8a229bf5f516ed56df546075093d2d71"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-aspect-ratio/proposal.md",
+    "sha256": "78dd27d27ee818a6c17169771c5ece39796132a52a28ed898fcea1886c07e664"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-aspect-ratio/specs/gemini-aspect-ratio/spec.md",
+    "sha256": "bda8ed4d83c7430fd7b96828bd4ddfd894b21144416626acc3e6a58eb0312788"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-aspect-ratio/specs/node-package/spec.md",
+    "sha256": "6e961a1dda20cdec70eccc004ebae7f342cd8200881af62c5db251ea0689fff3"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-aspect-ratio/tasks.md",
+    "sha256": "1aa706c4368d00c426838a4e73f3c959c549ae5204f431a27e3b2c79c7df2a42"
   },
   {
     "path": "openspec/changes/archive/2026-12-28-add-gemini-image-resize/design.md",
