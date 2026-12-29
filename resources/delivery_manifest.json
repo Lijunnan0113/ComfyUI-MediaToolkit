@@ -1520,6 +1520,18 @@
     "sha256": "74f023f3de2146bf28b3e87057e0b53447c5f86a2c0a08d8eb3998c823f84db1"
   },
   {
+    "path": "openspec/changes/extend-gemini-aspect-ratio/proposal.md",
+    "sha256": "90385a07297ac942cdbd4926aa3e2a0afff7fdc5395a816207b98d7e91ac16fe"
+  },
+  {
+    "path": "openspec/changes/extend-gemini-aspect-ratio/specs/gemini-aspect-ratio/spec.md",
+    "sha256": "39b074a62f0c2a4ae63df666fc204dcff72baed9a588b1e70fb7cd0deace2a50"
+  },
+  {
+    "path": "openspec/changes/extend-gemini-aspect-ratio/tasks.md",
+    "sha256": "4690080828b69efdcc6c788ecc6272ccbad313ad72a4d7c8f842aa771f251091"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "31bc78295b853d1b6c2f75221a56264672a1882b5abca6943ba7e83af46361bf"
   },
