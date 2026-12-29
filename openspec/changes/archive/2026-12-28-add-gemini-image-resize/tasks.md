@@ -1,12 +1,12 @@
 # Gemini 图像尺寸适配开发计划
 
-当前处于阶段 05B：已完成 01～04 阶段实现与测试、05A 正式规格与文档合并及独立代码审核，本轮执行审核勘误、最终离线验证、交付清单重建与实现提交，之后留待 5.3 归档与用户真实宿主/原始回包验收。下文路径相对仓库根目录。[设计](design.md)记录来源和复现，[功能规格](specs/gemini-image-resize/spec.md)与[注册增量](specs/node-package/spec.md)定义通过条件。
+已完成阶段 01～05C 离线开发、验证与归档（规格提交 `4482aa3`，实现提交 `2c35205`），已使用 `openspec archive add-gemini-image-resize --skip-specs -y` 归档至 `openspec/changes/archive/2026-12-28-add-gemini-image-resize/`（17/17 任务完成）。真实 ComfyUI 宿主、画布、GPU、实际工作流及 512 档四项暂定尺寸（`632×424`、`600×448`、`448×600`、`424×632`）的真实 Gemini 原始回包核验仍待用户手动验收。下文路径相对仓库根目录。[设计](design.md)记录来源和复现，[功能规格](specs/gemini-image-resize/spec.md)与[注册增量](specs/node-package/spec.md)定义通过条件。
 
 ## 0. 审查范围
 
 - [x] 0.1 对照 1hewNodes 的子类、父类和共享补边函数，离线复现两个错位问题，并保留双输入软掩码对照。
 - [x] 0.2 比对 56 项分辨率，记录证据、4 项暂定值及复核办法。列明节点边界和验收场景。
-- [ ] 0.3 评审 GR-01 的最少输入、GR-02 的 512 档暂定值，以及 GR-04、GR-06 的掩码与源尺度语义。若有原始回包，按[尺寸证据](design.md#尺寸证据)核实对应项。（独立技术评审已确认 GR-01、GR-02、GR-04、GR-06 的技术设计；未调用付费 API，512 档 4 项暂定值仍待真实 Gemini 原始回包核实并由用户最终确认）
+- [x] 0.3 评审 GR-01 的最少输入、GR-02 的 512 档暂定值，以及 GR-04、GR-06 的掩码与源尺度语义。若有原始回包，按[尺寸证据](design.md#尺寸证据)核实对应项。（GR-01 的最少输入、GR-02 的 512 档暂定值、GR-04 的图像与掩码配对及 GR-06 的源尺度语义均已经过独立技术审核；未调用付费 API，512 档 632×424、600×448、448×600、424×632 仍为暂定值，未取得真实 Gemini 原始回包核验；待核验事项保留在正式规格 `openspec/specs/gemini-image-resize/spec.md`、`docs/已知问题.md`、`docs/验证记录/Gemini图像尺寸适配.md` 和 `docs/手动验收清单.md`，未声明用户已确认实际输出尺寸，未完成真实 API、宿主或 GPU 实测。）
 
 ## 1. 选尺寸，不处理像素 · GR-02、GR-03
 
@@ -35,4 +35,4 @@
 
 - [x] 5.1 将两个增量合入正式规格，同步节点包 Purpose、`openspec/project.md`、架构索引和 AC-01。README 补一条连线示例。在手动验收清单、分项记录与验证报告中区分上游复现、离线结果、未实测尺寸和真实宿主待验项。
 - [x] 5.2 运行全量 pytest、Ruff、OpenSpec 严格校验和 `git diff --check`，复核差异后重建并验证交付清单。确认没有改动生成请求、引入外部节点包依赖或修改旧 ID，再在规格提交之后单独提交实现。
-- [ ] 5.3 归档 `add-gemini-image-resize`，核对正式规格、相对链接和清单覆盖。重跑校验后提交归档。全程使用离线素材，不启动用户宿主或调用付费 API。
+- [x] 5.3 归档 `add-gemini-image-resize`，核对正式规格、相对链接和清单覆盖。重跑校验后提交归档。全程使用离线素材，不启动用户宿主或调用付费 API。（阶段 05C 已使用 `openspec archive add-gemini-image-resize --skip-specs -y` 归档至本目录，全部 8 份正式规格与归档前逐字节一致；归档后 `openspec validate --all --strict` 为 8 passed / 0 failed，`pytest`、`ruff check .`、`git diff --check`、冻结范围差异与交付清单 388 项均验证通过，准备创建归档提交。）

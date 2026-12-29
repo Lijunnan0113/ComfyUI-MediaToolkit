@@ -1,8 +1,8 @@
 # 2026-12-28 Gemini 图像尺寸适配离线验证
 
-[返回验证报告](../验证报告.md) · [正式规格 GR-01～GR-06](../../openspec/specs/gemini-image-resize/spec.md) · [节点帮助](../nodes/MediaToolkit_ResizeImageForGemini.md)
+[返回验证报告](../验证报告.md) · [正式规格 GR-01～GR-06](../../openspec/specs/gemini-image-resize/spec.md) · [归档任务](../../openspec/changes/archive/2026-12-28-add-gemini-image-resize/tasks.md) · [节点帮助](../nodes/MediaToolkit_ResizeImageForGemini.md)
 
-范围：`add-gemini-image-resize` 阶段 01～04 离线实现与回归、阶段 05A 正式规格与文档合并及阶段 05B 审核勘误、wheel 声明与交付清单校验（规格提交 `4482aa3`；`tasks.md` 5.3 归档待执行）。实现见[核心计算](../../core/image_resize.py)与[节点入口](../../nodes/image/resize_image_for_gemini.py)，测试见[核心单元测试](../../tests/unit/test_image_resize.py)、[节点集成测试](../../tests/integration/test_resize_image_for_gemini.py)与[帮助导出回归](../../tests/unit/test_export_node_help.py)。
+范围：`add-gemini-image-resize` 阶段 01～04 离线实现与回归、阶段 05A 正式规格与文档合并、阶段 05B 审核勘误与 wheel 声明校验，以及阶段 05C OpenSpec 归档与最终交付收尾（规格提交 `4482aa3`，实现提交 `2c35205`，归档至 [2026-12-28-add-gemini-image-resize](../../openspec/changes/archive/2026-12-28-add-gemini-image-resize/)，归档任务 17/17 完成）。实现见[核心计算](../../core/image_resize.py)与[节点入口](../../nodes/image/resize_image_for_gemini.py)，测试见[核心单元测试](../../tests/unit/test_image_resize.py)、[节点集成测试](../../tests/integration/test_resize_image_for_gemini.py)与[帮助导出回归](../../tests/unit/test_export_node_help.py)。
 
 ## 1. 上游来源、参考文件与改写范围
 
@@ -71,22 +71,23 @@
 - `extension.NODE_CLASSES` 与 `get_node_list()` 均包含 **61** 个唯一注册 ID，差集相对于 58 项 [node_manifest.json](../../resources/node_manifest.json) 恰为 `MediaToolkit_GenerateImageByAPI`、`MediaToolkit_PhotoshopObjectSelection`、`MediaToolkit_ResizeImageForGemini`。
 - 运行 `.venv/bin/python tools/export_node_help.py` 两次，全部导出文件逐字节一致；[schema_manifest.json](../../resources/schema_manifest.json) 原有 60 条记录与基准逐条相等，原有 60 份 `docs/nodes/*.md` 与[节点迁移映射](../节点迁移映射.md)保持不变。
 - `test_optional_resources.py` 子进程冷启动屏蔽全部可选库后仍完整注册 61 个节点且导入期零次可选依赖尝试。
-- **离线 wheel 与交付清单（05B）**：在 `pyproject.toml` 的 `[tool.setuptools.package-data]` 中补充 `"resources/licenses/*.txt"` 后，在临时目录副本执行 `.venv/bin/python -m build --wheel --no-isolation` 构建 `comfyui_mediatoolkit-0.1.0-py3-none-any.whl`（共 170 个条目，未包含 `tests/` 或 `.agents/`，且未在仓库写入构建产物）；经 `zipfile` 核对，`mediatoolkit/resources/licenses/ComfyUI-1hewNodes.LICENSE.txt`（11357 字节）与 `mediatoolkit/resources/licenses/ComfyUI-1hewNodes.ATTRIBUTION.txt`（2164 字节）连同 `core/image_resize.py`、`nodes/image/resize_image_for_gemini.py`、`docs/nodes/MediaToolkit_ResizeImageForGemini.md`、`resources/schema_manifest.json` 均存在且与源码逐字节一致。[交付清单](../../resources/delivery_manifest.json)由 381 项更新为 **388** 项（新增 `core/image_resize.py`、`nodes/image/resize_image_for_gemini.py`、`openspec/specs/gemini-image-resize/spec.md`、`docs/nodes/MediaToolkit_ResizeImageForGemini.md`、`docs/验证记录/Gemini图像尺寸适配.md` 及两份上游许可/归属声明共 7 项，0 项删除），`.venv/bin/python tools/verify_delivery.py` 校验通过；`5.3` 归档及归档提交尚未执行。
+- **离线 wheel 与交付清单（05B 阶段，实现提交 `2c35205`）**：在 `pyproject.toml` 的 `[tool.setuptools.package-data]` 中补充 `"resources/licenses/*.txt"` 后，在临时目录副本执行 `.venv/bin/python -m build --wheel --no-isolation` 构建 `comfyui_mediatoolkit-0.1.0-py3-none-any.whl`（共 170 个条目，未包含 `tests/` 或 `.agents/`，且未在仓库写入构建产物）；经 `zipfile` 核对，`mediatoolkit/resources/licenses/ComfyUI-1hewNodes.LICENSE.txt`（11357 字节）与 `mediatoolkit/resources/licenses/ComfyUI-1hewNodes.ATTRIBUTION.txt`（2164 字节）连同 `core/image_resize.py`、`nodes/image/resize_image_for_gemini.py`、`docs/nodes/MediaToolkit_ResizeImageForGemini.md`、`resources/schema_manifest.json` 均存在且与源码逐字节一致。[交付清单](../../resources/delivery_manifest.json)由 381 项更新为 **388** 项（新增 `core/image_resize.py`、`nodes/image/resize_image_for_gemini.py`、`openspec/specs/gemini-image-resize/spec.md`、`docs/nodes/MediaToolkit_ResizeImageForGemini.md`、`docs/验证记录/Gemini图像尺寸适配.md` 及两份上游许可/归属声明共 7 项，0 项删除），`.venv/bin/python tools/verify_delivery.py` 校验通过。
+- **OpenSpec 归档与最终清单收尾（05C 阶段）**：使用 `openspec archive add-gemini-image-resize --skip-specs -y` 归档至 [2026-12-28-add-gemini-image-resize](../../openspec/changes/archive/2026-12-28-add-gemini-image-resize/)，原活动变更目录 `openspec/changes/add-gemini-image-resize/` 已移除，归档目录完整包含 `proposal.md`、`design.md`、`tasks.md`（17/17 完成）、`specs/gemini-image-resize/spec.md` 与 `specs/node-package/spec.md`，历史增量与 `proposal.md`、`design.md` 未作修改；`openspec/specs/` 下全部 8 份正式规格与归档前逐字节一致。归档后重建并校验 [交付清单](../../resources/delivery_manifest.json)，最终覆盖保持 **388** 项（移除 5 条旧活动变更路径并纳入 5 条对应归档路径，核心、节点、帮助、Schema 与上游声明等冻结摘要均保持不变）。
 
 ## 10. 执行环境、测试结果、跳过项与未验证范围
 
-### 本工作区实际执行结果
+### 本工作区实际执行结果（05C 归档后）
 
 - **运行环境**：Linux x86_64，Python 3.15.3，torch 2.15.0+cu132，NumPy 2.5.3，Pillow 12.3.0，OpenCV 5.0.0，固定 SDK `08ff3c11`（无 Node.js、无 `MEDIATOOLKIT_LEGACY_SOURCE`、无可选库 `colour`）。
-- **定向验证**：`test_image_resize.py` **313 passed**、`test_resize_image_for_gemini.py` **12 passed**、`test_export_node_help.py` **2 passed**、`test_native_schemas.py` **7 passed**、`test_optional_resources.py` **1 passed**、`test_workflow_surface_baseline.py` **6 passed**、`test_psd_upload.py` **10 passed**。
-- **全量离线验证**：`.venv/bin/python -m pytest tests -q -rs` 执行 **1511 passed, 179 skipped, 507 warnings**；跳过项为缺少 `node` 的前端测试 7 项、缺少 `MEDIATOOLKIT_LEGACY_SOURCE` 的旧源码对照测试 136 项、缺少可选色彩库 `colour` 的测试 36 项；507 条警告来自固定 SDK `comfy_api/internal/__init__.py:143` 的 `asyncio.iscoroutinefunction` 弃用提示。
-- **静态与规格检查**：`.venv/bin/python -m ruff check .` 通过；`openspec validate --all --strict` 全部通过（合并正式规格后为 9 items：1 个活动变更 + 8 项正式规格）；`git diff --check` 无输出。
+- **定向验证（05B 阶段实测；05C 未修改实现与测试源码，并在归档后重跑全量 `pytest`）**：`test_image_resize.py` **313 passed**、`test_resize_image_for_gemini.py` **12 passed**、`test_export_node_help.py` **2 passed**、`test_native_schemas.py` **7 passed**、`test_optional_resources.py` **1 passed**、`test_workflow_surface_baseline.py` **6 passed**、`test_psd_upload.py` **10 passed**。
+- **全量离线验证（05C 归档后实测）**：`.venv/bin/python -m pytest tests -q -rs` 执行 **1511 passed, 179 skipped, 507 warnings**；跳过项为缺少 `node` 的前端测试 7 项、缺少 `MEDIATOOLKIT_LEGACY_SOURCE` 的旧源码对照测试 136 项、缺少可选色彩库 `colour` 的测试 36 项；507 条警告来自固定 SDK `comfy_api/internal/__init__.py:143` 的 `asyncio.iscoroutinefunction` 弃用提示。
+- **静态、规格与交付检查（05C 归档后实测）**：`.venv/bin/python -m ruff check .` 通过；`openspec validate --all --strict` 全部通过（**8 passed, 0 failed**，不再包含 `change/add-gemini-image-resize`）；`git diff --check` 无输出；`.venv/bin/python tools/verify_delivery.py` **388** 项通过。
 
-### 独立审核环境本轮额外实测（单独标注）
+### 独立审核环境历史实测（05B 阶段，单独标注）
 
-- 独立审核在具备 Node.js 的 CPU 环境中额外实测：全量 `pytest` **1518 passed, 172 skipped, 508 warnings**（与本工作区 `1511 passed, 179 skipped` 的 7 项差异来自审核环境提供 Node.js、可执行 7 项前端 JS 验证测试）；Ruff 通过；OpenSpec 严格校验 8 passed（合并正式规格前）；使用固定 SDK `execution.py` 列表调度与双帧张量批次执行逐像素一致；两对输出均可接入「遮罩质心裁剪」；使用旧导出器复现 5 列问题，修复后为 4 列；全部 63 份导出产物重复生成字节一致。
+- 05B 阶段独立审核在具备 Node.js 的 CPU 环境中额外实测：全量 `pytest` **1518 passed, 172 skipped, 508 warnings**（与本工作区 `1511 passed, 179 skipped` 的 7 项差异来自审核环境提供 Node.js、可执行 7 项前端 JS 验证测试）；Ruff 通过；OpenSpec 严格校验 8 passed（合并正式规格前）；使用固定 SDK `execution.py` 列表调度与双帧张量批次执行逐像素一致；两对输出均可接入「遮罩质心裁剪」；使用旧导出器复现 5 列问题，修复后为 4 列；全部 63 份导出产物重复生成字节一致。
 
 ### 未验证范围（待用户手动验收）
 
-- 真实 ComfyUI 宿主加载、画布检索、E-08 分类配色、保存/重载往返及真实 GPU（CUDA）执行。
+- 真实 ComfyUI 宿主加载、画布检索、E-08 分类配色、保存/重载往返及真实 GPU（CUDA）执行与实际工作流往返。
 - 512（`0.5k`）档四项暂定尺寸（`3:2` `632×424`、`4:3` `600×448`、`3:4` `448×600`、`2:3` `424×632`）及全部 56 项预设在真实 Gemini 3.1 Flash Image 原始回包中的校验（未调用付费 API）。见[已知问题](../已知问题.md#流程与图像)与[手动验收清单](../手动验收清单.md#gemini-图像尺寸适配)。

@@ -401,7 +401,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "1032a3a5997cd1027698e52d192d73e10b10b6995be33e80072b1bc43a4a5ccc"
+    "sha256": "f131d8555d92e1d4460042bbf71528d52f46e2211d94904e59e4519148a30445"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -429,7 +429,7 @@
   },
   {
     "path": "docs/验证记录/Gemini图像尺寸适配.md",
-    "sha256": "ce4c70cb887db3d82e89e39e7a72b2151ebe49f81486d61b0edabb2eaba7cdda"
+    "sha256": "e14fb8e6e97720d1841942141bbc316c8777a6890489e7640b7db923f6cbf0ac"
   },
   {
     "path": "docs/验证记录/LoadPSD文件缓存.md",
@@ -754,26 +754,6 @@
   {
     "path": "nodes/workflow/text_switch.py",
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
-  },
-  {
-    "path": "openspec/changes/add-gemini-image-resize/design.md",
-    "sha256": "626d1c8fda7c193aebfc332fbd2ecddde310b3e8fddd4cc168b61f3b0972ea7b"
-  },
-  {
-    "path": "openspec/changes/add-gemini-image-resize/proposal.md",
-    "sha256": "1ddbc66eaf29a4c2b6707a3a1ec78fa2fe24b38de7d2ccaf053ac512cddf854b"
-  },
-  {
-    "path": "openspec/changes/add-gemini-image-resize/specs/gemini-image-resize/spec.md",
-    "sha256": "a3299fcfae51871be65319537a2904e4208a6cdf2164bc305142e6d008380373"
-  },
-  {
-    "path": "openspec/changes/add-gemini-image-resize/specs/node-package/spec.md",
-    "sha256": "f5195b8d891b429d0b1d6f6fa0809c6f3c684ee02b53f2268e3e216dbc2544d4"
-  },
-  {
-    "path": "openspec/changes/add-gemini-image-resize/tasks.md",
-    "sha256": "b01428f7f0d041fcdbc28bf41a489f7b7e414334b57a43086335412293bca4dc"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
@@ -1446,6 +1426,26 @@
   {
     "path": "openspec/changes/archive/2026-12-21-trim-api-image-credentials/tasks.md",
     "sha256": "04f26d7a0cd3dc42b1a00070513d435a8a229bf5f516ed56df546075093d2d71"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-image-resize/design.md",
+    "sha256": "626d1c8fda7c193aebfc332fbd2ecddde310b3e8fddd4cc168b61f3b0972ea7b"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-image-resize/proposal.md",
+    "sha256": "1ddbc66eaf29a4c2b6707a3a1ec78fa2fe24b38de7d2ccaf053ac512cddf854b"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-image-resize/specs/gemini-image-resize/spec.md",
+    "sha256": "a3299fcfae51871be65319537a2904e4208a6cdf2164bc305142e6d008380373"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-image-resize/specs/node-package/spec.md",
+    "sha256": "f5195b8d891b429d0b1d6f6fa0809c6f3c684ee02b53f2268e3e216dbc2544d4"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-add-gemini-image-resize/tasks.md",
+    "sha256": "681ad0ea83f63441fed234411fe1f3485dc23b0a547c3afb4b4e3aadcaae231f"
   },
   {
     "path": "openspec/project.md",
