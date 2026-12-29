@@ -37,7 +37,7 @@
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "72bd444831945470972ddaa18bca8664e28e4427cb9cfe259fcba10c764e4c5e"
+    "sha256": "627adbf299e727aa3d3e8c88d08fb760e5eaba3e6dee810c719824cd24caba45"
   },
   {
     "path": "core/color.py",
@@ -225,7 +225,7 @@
   },
   {
     "path": "docs/nodes/MediaToolkit_GenerateImageByAPI.md",
-    "sha256": "4fcc085589936590ff3ab32057ed2e250c282a369b8a342061788e514f5c84f2"
+    "sha256": "dcd605588bfb5028300c7843aeb5d4f834c429896fd9911564e77654afb48bc9"
   },
   {
     "path": "docs/nodes/MediaToolkit_GetImageMaxDimension.md",
@@ -389,7 +389,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "d5670938033959d9b1c13bfade156fbaf54d840a68d4c516819c93a9a136885d"
+    "sha256": "875b883c0306b9606e8f274f510e2463b3e3f0b74def2db54de2a378b7cb30e2"
   },
   {
     "path": "docs/架构与开发规范.md",
@@ -405,7 +405,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "eaa10948d065abf0f73536f215bf6a6480c4beb08290eb605eae2f617d6a3d6b"
+    "sha256": "4ea16090ad4070effeb58a6dddfd1b0b4bcfaf0509f600eee775df8fbd0680f6"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -430,6 +430,10 @@
   {
     "path": "docs/验证记录/API生图兼容性.md",
     "sha256": "b40860dfff70d73d6f2cab3ade172c63637277b347dbff722b43e1353754f7be"
+  },
+  {
+    "path": "docs/验证记录/Gemini中转模型成图参数.md",
+    "sha256": "1abcc542c7f355fc90e6a58525a77793ef497bb3dd13c35372ea8796b1511332"
   },
   {
     "path": "docs/验证记录/Gemini图像尺寸适配.md",
@@ -565,7 +569,7 @@
   },
   {
     "path": "nodes/image/generate_image_by_api.py",
-    "sha256": "665021c32cdc0884996ecdd404816079ab4298f0f6ef4e83d31c5d06e341e31c"
+    "sha256": "f9e0c5dd78888f3d242e6c05ba04f90a12b4abff8b0fec8a9e86f1c1843f209e"
   },
   {
     "path": "nodes/image/image_max_dimension.py",
@@ -1476,6 +1480,18 @@
     "sha256": "c8e4ae18c9e7a61532995492adfa448a4e1022f80a8d0e12755dd0c687342627"
   },
   {
+    "path": "openspec/changes/archive/2026-12-28-fix-gemini-generation-options/proposal.md",
+    "sha256": "9c5c8e7eada3b5744181c0877eab205cfa209b8d988a62ec29eb1b7c0b7f5ff7"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-fix-gemini-generation-options/specs/api-image-generation/spec.md",
+    "sha256": "6f3b0765ef785dff54ff545c23a8356166ac3858678b9615b02bb0e7e654221d"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-fix-gemini-generation-options/tasks.md",
+    "sha256": "310e09eaba499416a10cd221c165d458f12bc58a6ba4b4220c9cf7573dc87bc6"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-28-fix-gemini-resize-pixel-alignment/proposal.md",
     "sha256": "17db4875adc45b0fabb54f9e3bfdaac1c2f5f19d59f82f1329bfde707639ab9a"
   },
@@ -1493,7 +1509,7 @@
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "d27106c465b60f8979dad8fb649d57629ae083f8a4c68747f575cb24b1ef4427"
+    "sha256": "12059201e6c8d354a268910bc0949d27343aff326d0d87082a5995b18294906d"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",
@@ -1561,7 +1577,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "346ac2af6890b8c73dcba96a01fa1fa6d6d7543edb453c2e7c5e49a82bd07c1d"
+    "sha256": "b93918444151fd3b1f7917eba06f0af4ee5ce5368bc7a930ece06a676e7867d1"
   },
   {
     "path": "tools/convert_workflow.py",
@@ -1585,7 +1601,7 @@
   },
   {
     "path": "web/api_linkage.js",
-    "sha256": "bf31a25501a6bccc8585ed791c07dba59b6c0641e19a0ab7f0c56b37e28cb9de"
+    "sha256": "03d5fdf55ae7ce8b83dd09c2872c1adceb22a7be5bd33eb078813749af4c3c56"
   },
   {
     "path": "web/media_toolkit_branding.js",

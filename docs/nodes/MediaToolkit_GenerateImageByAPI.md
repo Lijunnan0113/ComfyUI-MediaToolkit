@@ -15,10 +15,10 @@
 | api_format | COMFY_DYNAMICCOMBO_V3 | — | 按所选协议构造请求与解析响应：Gemini 原生（默认 API易路径）、OpenAI Images（generations/edits）、Chat Completions、RunningHub（先上传后异步任务）。切换协议只显示适用字段，不自动发送请求。 |
 | api_key | STRING |  | 默认 API易 Gemini 可留空使用环境变量 APIYI_API_KEY，自定义地址不继承。只填原始密钥，无需 Bearer 前缀或网址。粘贴完整密钥可替换旧值，经典弹窗按回车确认。启用扩展后，确认时将密钥提交给宿主并显示全遮罩。远程访问请使用可信 HTTPS 连接。同一标签页刷新可复用，重启 ComfyUI 或更换服务地址后需重填。主动清空按空值处理。导出 API 格式时直填栏为空串，外部调用只需填写 api_key，沿用独立的 base_url。 |
 | base_url | STRING | https://api.apiyi.com | 服务根地址，仅 HTTPS，允许末尾斜杠；Gemini 另接受以 /v1beta 结尾的地址。拒绝查询串、片段、凭据与完整请求地址。默认 API易：https://api.apiyi.com |
-| model | STRING | gemini-nano-banana-2.1 | 服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。 |
-| image_count | INT | 1 | 本次生成的目标张数（1～16）。每张单独请求并携带全部参考图，失败不补发。大批量 4K 会显著增加内存与费用。 |
-| aspect_ratio | COMBO | 1:1 | 成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，RunningHub 省略比例，Chat 固定比例以独立文本段发送，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。仅约束成图，不裁切或缩放参考图。 |
-| resolution | COMBO | 2K | 成图分辨率档位（1K/2K/4K）。Chat 不使用。GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。 |
+| model | STRING | gemini-nano-banana-2.1 | 填写服务商模型 ID，默认 gemini-nano-banana-2.1。Gemini 原生按模型调整比例和分辨率。旗舰版 gemini_3_pro 和快速版 gemini_3.1_flash 分别沿用 gemini-3-pro-image 和 gemini-3.1-flash-image 的选项，支持正式名和 -preview 版本。请求保留所填 ID，不回退默认模型。作为 URL 路径段时拒绝路径分隔符。 |
+| image_count | INT | 1 | 本次生成的目标张数（1～16）。每张单独请求并携带全部参考图，失败不补发。大批量 4K 或 8K 会显著增加内存与费用。 |
+| aspect_ratio | COMBO | 1:1 | 成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，RunningHub 省略比例，Chat 固定比例以独立文本段发送，GPT Image 2 的 auto 发送 size=auto。Gemini Pro 支持 10 种固定比例，Flash、2.1、3 和未识别的 Gemini 模型另有 1:4、4:1、1:8、8:1。GPT Image 2 含 1:3、3:1。切换模型或协议后若当前值不适用会提示重新选择。仅约束成图，不裁切或缩放参考图。 |
+| resolution | COMBO | 2K | 成图档位为 1K、2K、4K。Gemini 原生仅快速版 Flash 另有 512，仅至尊版 gemini-nano-banana-3 另有 8K。优享版 gemini-nano-banana-2.1 最高 4K。模型连线时展示全部档位，执行时按实际模型校验。Chat 不使用。GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。 |
 | timeout_seconds | INT | 360 | 生成请求的网络超时（60～1200 秒），不含排队，不是整批或端到端时限。RunningHub 上传 60 秒，轮询总预算 600 秒，单次查询最多 30 秒且不超过剩余预算。成图下载 120 秒。生成超时不重试。 |
 | google_search | BOOLEAN | False | 开启后 Gemini 请求携带 googleSearch 工具；可能单独计费。 |
 | max_concurrency | INT | 2 | 本节点单批同时处理的张数上限（1～16，默认 2）。设为 1 时逐张生成。每张成功或普通失败后立即补位，查询和下载期间仍占用名额。确认创建返回 HTTP 401、403、404、413 或 429 后立即停止补位，保留在途结果。 |

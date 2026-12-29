@@ -39,7 +39,8 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
     assert list(by_id["aspect_ratio"].options) == list(
         dict.fromkeys(ratio for ratios in expected_ratios.values() for ratio in ratios)
     )
-    assert list(by_id["resolution"].options) == ["1K", "2K", "4K"]
+    assert list(by_id["resolution"].options) == ["512", "1K", "2K", "4K", "8K"]
+    assert by_id["resolution"].default == "2K"
 
     branches = {}
     leaf_fields = {}
@@ -110,7 +111,11 @@ def test_schema_branches_and_frontend_metadata_match_protocol_capabilities():
     for branch_id, declared in branches.items():
         assert declared == expected_branch_fields[branch_id], branch_id
         metadata = linkage["branches"][branch_id[0]][branch_id[1]]
-        assert set(metadata) == {"active_fields", "ratios", "auto_hint"}
+        keys = {"active_fields", "ratios", "auto_hint", "resolutions"}
+        if branch_id == ("v1beta/models", ""):
+            keys.add("models")
+        assert set(metadata) == keys
+        assert metadata["resolutions"] == ["1K", "2K", "4K"]
         assert set(metadata["active_fields"]) == expected_metadata_active[branch_id]
         assert metadata["ratios"] == expected_ratios[branch_id]
         assert metadata["auto_hint"] == expected_auto_hint[branch_id]

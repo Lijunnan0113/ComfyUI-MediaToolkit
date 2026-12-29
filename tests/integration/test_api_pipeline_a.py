@@ -217,6 +217,55 @@ def test_a02_gemini_extreme_ratios_not_exposed_to_other_branches():
     assert "1:3" not in protocols.PROTOCOL_CAPABILITIES["gemini"]["ratios"]
 
 
+@pytest.mark.parametrize(("model", "extra_size", "extreme"), [
+    ("gemini_3_pro", None, False),
+    ("gemini-3-pro-image", None, False),
+    ("gemini-3-pro-image-preview", None, False),
+    ("gemini_3.1_flash", "512", True),
+    ("gemini-3.1-flash-image", "512", True),
+    ("gemini-3.1-flash-image-preview", "512", True),
+    ("gemini-nano-banana-2.1", None, True),
+    ("gemini-nano-banana-3", "8K", True),
+    ("gemini-nano-banana-3-custom", None, True),
+])
+def test_gemini_model_image_config(model, extra_size, extreme):
+    common = ("auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9")
+    extra = ("1:4", "4:1", "1:8", "8:1")
+    transport = RecordingTransport(("generateContent", gemini_ok()))
+    for ratio in common + extra:
+        for size in ("512", "1K", "2K", "4K", "8K"):
+            transport.calls.clear()
+            inputs = {
+                "model": [f" {model} "], "aspect_ratio": [ratio], "resolution": [size],
+                "api_format.thinking_level": ["auto"],
+            }
+            if size in ("512", "8K") and size != extra_size:
+                with pytest.raises(ValueError, match="分辨率"):
+                    run_node(transport, **inputs)
+                assert not transport.calls
+            elif ratio in extra and not extreme:
+                with pytest.raises(ValueError, match="画面比例"):
+                    run_node(transport, **inputs)
+                assert not transport.calls
+            else:
+                run_node(transport, **inputs)
+                [(url, body, _)] = transport.calls
+                assert url.endswith(f"/v1beta/models/{model}:generateContent")
+                expected = {"imageSize": size}
+                if ratio != "auto":
+                    expected["aspectRatio"] = ratio
+                assert json.loads(body)["generationConfig"]["imageConfig"] == expected
+
+
+@pytest.mark.parametrize("branch", ["images", "gpt", "runninghub"])
+@pytest.mark.parametrize("size", ["512", "8K"])
+def test_gemini_only_sizes_rejected_before_upload(branch, size):
+    transport = RecordingTransport()
+    with pytest.raises(ValueError, match="分辨率"):
+        run_branch(transport, branch, model=["gemini-nano-banana-3"], resolution=[size], images=three_references())
+    assert not transport.calls
+
+
 # ── A03：联动元数据与残留值 ───────────────────────────────────────────
 
 

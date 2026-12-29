@@ -185,7 +185,7 @@
 
 ### Requirement: IMG-08 Protocol-specific controls
 
-节点 SHALL 由同一组协议能力定义驱动 Schema、画布选项、服务端校验与请求映射。所选协议和 Images 请求格式共同决定可用选项。每个呈现给用户的合法选项都能通过对应分支预检并产生规定的请求语义。前端联动 SHALL 读取固定 SDK 实际导出的节点定义结构（`nodeData.input.required.<控件 id>[1]`）并按官方 ComboWidget 的 `options.values` 结构写入比例选项。
+节点 SHALL 由同一组协议能力定义驱动 Schema、画布选项、服务端校验与请求映射。所选协议、Images 请求格式和 Gemini 模型 ID 决定比例与分辨率选项。每个呈现给用户的合法选项都能通过对应分支预检并产生规定的请求语义。前端联动 SHALL 读取固定 SDK 实际导出的节点定义结构（`nodeData.input.required.<控件 id>[1]`）并按官方 ComboWidget 的 `options.values` 结构写入比例和分辨率选项。
 
 #### Scenario: Switch protocol and restore workflow
 
@@ -215,6 +215,19 @@
 - **WHEN** 切到 Images 后宿主同步替换请求格式控件，或重载后子控件对象变化
 - **THEN** 无需依赖宿主提供 onWidgetAdded。当前控件能切换通用和 GPT 比例，非法旧比例在画布有可见提示，重选合法值时提示立即消失。非活动顶层控件的残留值不参与业务校验
 - **AND** 比例待重选时保留原值和宿主序列化方式。重选有效比例或重载有效值后，恢复控件原有标签
+
+#### Scenario: Gemini model options
+
+- **WHEN** Gemini 原生协议收到去除首尾空白的模型 ID
+- **THEN** `gemini_3_pro`、`gemini-3-pro-image` 及后者的 `-preview` 版本支持 1:1、2:3、3:2、3:4、4:3、4:5、5:4、9:16、16:9、21:9 和 1K、2K、4K
+- **AND** `gemini_3.1_flash`、`gemini-3.1-flash-image` 及后者的 `-preview` 版本、`gemini-nano-banana-2.1`、`gemini-nano-banana-3` 和未识别的自定义模型在上述范围基础上均支持 1:4、4:1、1:8、8:1。仅上述 Flash 另支持 512，仅 `gemini-nano-banana-3` 另支持 8K
+- **AND** 保留请求模型 ID，使用 imageConfig.imageSize 字符串传档位，固定比例原样传 aspectRatio，auto 省略该字段。默认 2K 不变，其他协议不增加档位
+
+#### Scenario: Switch or wire a Gemini model
+
+- **WHEN** 编辑模型、切换协议、重载工作流或连接模型输入
+- **THEN** 两个控件按直填模型更新，模型由连线提供时展示 Gemini 并集。无效旧值保留并提示重选，重新有效时恢复原标签。联动不发请求
+- **AND** 后端按实际输入校验直填、连线与 API，比例或分辨率无效时指出对应字段，零上传、零生成，不自动替换
 
 ### Requirement: IMG-09 Endpoint and reference preflight
 

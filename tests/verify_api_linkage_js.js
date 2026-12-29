@@ -30,7 +30,8 @@ function makeNode(comfyClass = 'MediaToolkit_GenerateImageByAPI', widgets) {
     widgets: widgets ?? [
       widget('api_format', 'v1beta/models'),
       widget('aspect_ratio', '4:5', linkage.allRatios),
-      widget('resolution', '2K', ['1K', '2K', '4K']),
+      widget('resolution', '2K', inputs.resolution[1].options),
+      widget('model', inputs.model[1].default),
       widget('google_search', false),
       widget('api_key', ''),
       widget('prompt', ''),
@@ -133,4 +134,47 @@ for (const [id, formats] of Object.entries(inputs.api_format[1].mediatoolkit.bra
 }
 assert.match(inputs.aspect_ratio[1].tooltip, /RunningHub.*省略比例/);
 assert.match(inputs.timeout_seconds[1].tooltip, /上传 60 秒.*600 秒.*30 秒.*120 秒/);
+// 模型 ID、协议和模型连线共同决定可选项。无效值保留，切回时标签恢复。
+const c = makeNode();
+const model = w(c, 'model');
+const size = w(c, 'resolution');
+const shape = w(c, 'aspect_ratio');
+const standard = ['1K', '2K', '4K'];
+assert.deepEqual(size.options.values, standard);
+model.value = ' gemini-nano-banana-3 ';
+model.callback();
+assert.deepEqual(size.options.values, [...standard, '8K']);
+size.value = '8K';
+shape.value = '1:8';
+model.value = 'gemini_3_pro';
+c.onWidgetChanged('model');
+assert.deepEqual(ratioValues(c), linkage.gemini.slice(0, 11));
+assert.deepEqual(size.options.values, standard);
+assert.match(size.label, /重新选择/);
+assert.match(shape.label, /重新选择/);
+assert.equal(size.serializeValue(), '8K');
+assert.equal(shape.serializeValue(), '1:8');
+c.inputs = [{ name: 'model', link: 0 }];
+c.onConnectionsChange();
+assert.deepEqual(size.options.values, inputs.resolution[1].options);
+assert.deepEqual(ratioValues(c), linkage.gemini);
+assert.equal(size.label, 'resolution');
+assert.equal(shape.label, 'aspect_ratio');
+c.inputs[0].link = null;
+c.onConnectionsChange();
+assert.match(shape.label, /重新选择/);
+model.value = 'gemini-3.1-flash-image-preview';
+c.onConfigure();
+assert.deepEqual(size.options.values, ['512', ...standard]);
+assert.deepEqual(ratioValues(c), linkage.gemini);
+assert.match(size.label, /重新选择/);
+size.value = '512';
+size.callback();
+assert.equal(size.label, 'resolution');
+w(c, 'api_format').value = 'v1/images';
+c.onConfigure();
+assert.deepEqual(size.options.values, standard);
+assert.match(size.label, /重新选择/);
+assert.equal(size.serializeValue(), '512');
+assert.equal(services, 0);
 process.stdout.write('ok');

@@ -20,15 +20,31 @@ from . import api_http, api_media
 from .api_diagnostics import PreparationError, ProtocolError, provider_reason, query_warning
 from .api_http import PostBody, TransportError, download_image_bytes, send_post
 
-GEMINI_RATIOS = (
+GEMINI_PRO_RATIOS = (
     "auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4",
-    "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1",
+    "9:16", "16:9", "21:9",
 )
+GEMINI_RATIOS = GEMINI_PRO_RATIOS + ("1:4", "4:1", "1:8", "8:1")
 GEMINI_FIXED_RATIOS = tuple(label for label in GEMINI_RATIOS if label != "auto")
 # 通用 Images 分支：原仓库基础比例表加 4:5（IMG-02 三图换装用例要求）。
 IMAGES_GENERIC_RATIOS = ("auto", "1:1", "2:3", "3:2", "4:3", "3:4", "4:5", "9:16", "16:9", "9:21", "21:9")
 GPT_IMAGE2_RATIOS = IMAGES_GENERIC_RATIOS + ("1:3", "3:1")
 RESOLUTIONS = ("1K", "2K", "4K")
+# 默认 2.1 与未识别的中转 ID 沿用 Gemini 通用选项。别名只匹配能力，不改写请求路径。
+FLASH_RESOLUTIONS = ("512", *RESOLUTIONS)
+BANANA_3_RESOLUTIONS = (*RESOLUTIONS, "8K")
+ALL_RESOLUTIONS = tuple(dict.fromkeys(FLASH_RESOLUTIONS + BANANA_3_RESOLUTIONS))
+_PRO_OPTIONS = {"ratios": GEMINI_PRO_RATIOS}
+_FLASH_OPTIONS = {"resolutions": FLASH_RESOLUTIONS}
+GEMINI_MODEL_OPTIONS = {
+    "gemini_3_pro": _PRO_OPTIONS,
+    "gemini-3-pro-image": _PRO_OPTIONS,
+    "gemini-3-pro-image-preview": _PRO_OPTIONS,
+    "gemini_3.1_flash": _FLASH_OPTIONS,
+    "gemini-3.1-flash-image": _FLASH_OPTIONS,
+    "gemini-3.1-flash-image-preview": _FLASH_OPTIONS,
+    "gemini-nano-banana-3": {"resolutions": BANANA_3_RESOLUTIONS},
+}
 THINKING_LEVELS = ("minimal", "medium", "high", "auto")
 RESPONSE_MODALITIES = ("IMAGE", "IMAGE+TEXT")
 GPT_IMAGE2_QUALITIES = ("low", "medium", "high", "auto")
@@ -68,6 +84,7 @@ PROTOCOL_CAPABILITIES = {
         "auto_hint": "不发送比例",
         "protocol": "v1beta/models",
         "ratios": GEMINI_RATIOS,
+        "models": GEMINI_MODEL_OPTIONS,
         "active_fields": ("aspect_ratio", "resolution", "google_search", "response_modalities", "thinking_level"),
     },
     "images": {
@@ -121,7 +138,7 @@ def branch_key(api_format, request_format="通用"):
 
 
 def frontend_branches():
-    """前端联动元数据（IMG-08）：{协议值: {request_format 值: {ratios, active_fields}}}。
+    """前端联动元数据（IMG-08），含协议选项与 Gemini 模型选项。
 
     Images 协议按 request_format 区分通用 / GPT Image 2；其余协议的分支键为空串。
     """
@@ -130,6 +147,12 @@ def frontend_branches():
         request_format = {"gpt": "GPT Image 2", "images": "通用"}.get(key, "")
         entry = {name: list(capability[name]) for name in ("ratios", "active_fields")}
         entry["auto_hint"] = capability["auto_hint"]
+        entry["resolutions"] = list(RESOLUTIONS)
+        if "models" in capability:
+            entry["models"] = {
+                model: {name: list(values) for name, values in options.items()}
+                for model, options in capability["models"].items()
+            }
         branches.setdefault(capability["protocol"], {})[request_format] = entry
     return branches
 

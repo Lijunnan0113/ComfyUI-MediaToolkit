@@ -54,24 +54,36 @@ def test_nearest_ratio_and_exact_geometric_tie(width, height, expected):
 
 
 @pytest.mark.parametrize("batch", [False, True], ids=["list", "batch"])
-def test_single_request_keeps_both_references(batch):
+@pytest.mark.parametrize(("model", "resolution"), [
+    ("gemini-nano-banana-2.1", "2K"), ("gemini-nano-banana-3", "8K"), ("gemini_3.1_flash", "512"),
+])
+def test_single_request_keeps_both_references(batch, model, resolution):
     sizes = [(12, 16), (12, 16) if batch else (18, 24)]
     pair = [tensor_from_color(color, size) for color, size in zip((RED, GREEN), sizes)]
     images = [torch.cat(pair)] if batch else pair
     slot = _match_slot(images)
     assert slot == ["3:4"]
     transport = RecordingTransport(("generateContent", gemini_ok()))
-    run_node(transport, aspect_ratio=slot, images={"image_1": images})
+    run_node(transport, model=[model], resolution=[resolution], aspect_ratio=slot, images={"image_1": images})
     assert len(transport.calls) == 1
     body, = transport.bodies("generateContent")
     request = json.loads(body)
-    assert request["generationConfig"]["imageConfig"] == {"aspectRatio": "3:4", "imageSize": "2K"}
+    assert request["generationConfig"]["imageConfig"] == {"aspectRatio": "3:4", "imageSize": resolution}
     refs = request["contents"][0]["parts"][1:]
     assert len(refs) == 2
     for part, size, color in zip(refs, sizes, (RED, GREEN)):
         with Image.open(BytesIO(base64.b64decode(part["inlineData"]["data"]))) as image:
             assert image.size == size
             assert image.tobytes() == bytes(color) * (size[0] * size[1])
+
+
+def test_pro_rejects_linked_extreme_ratio_before_generation():
+    transport = RecordingTransport()
+    slot = _match_slot([tensor_from_color(RED, (8, 1))])
+    assert slot == ["8:1"]
+    with pytest.raises(ValueError, match="画面比例"):
+        run_node(transport, model=["gemini_3_pro"], aspect_ratio=slot)
+    assert not transport.calls
 
 
 def test_different_shapes_can_agree_but_conflicting_ratios_stop_before_generation():

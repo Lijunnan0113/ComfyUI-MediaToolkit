@@ -55,12 +55,15 @@ def _validate_config(
         _reject(f"最大并发数必须在 {protocols.IMAGE_COUNT_MIN}～{protocols.IMAGE_COUNT_MAX} 之间")
     if not TIMEOUT_MIN <= timeout_seconds <= TIMEOUT_MAX:
         _reject(f"单次超时必须在 {TIMEOUT_MIN}～{TIMEOUT_MAX} 秒之间")
-    if resolution not in protocols.RESOLUTIONS:
-        _reject("分辨率必须从已声明选项中选择")
-    if aspect_ratio not in capability["ratios"]:
-        _reject("画面比例必须从当前协议支持的选项中选择；请重新选择画面比例")
     clean_base_url = validate_base_url(base_url, api_format)
     clean_model = validate_model_id(model, api_format)
+    options = capability.get("models", {}).get(clean_model, {})
+    ratios = options.get("ratios", capability["ratios"])
+    sizes = options.get("resolutions", protocols.RESOLUTIONS)
+    if resolution not in sizes:
+        _reject(f"当前协议或模型不支持该分辨率，请重新选择（{'、'.join(sizes)}）")
+    if aspect_ratio not in ratios:
+        _reject(f"当前协议或模型不支持该画面比例，请重新选择（{'、'.join(ratios)}）")
     clean_key = resolve_api_key(api_key, api_format, base_url, node_id=node_id)
     return {
         **selection,
@@ -196,7 +199,6 @@ class GenerateImageByAPI(io.ComfyNode):
                     ),
                     extra_dict={
                         # 前端联动元数据（IMG-08）：由同一份能力表生成，JS 不维护第二套表。
-                        # 结构：{协议: {request_format: {ratios, active_fields}}}；非 Images 协议只有 "" 键。
                         "mediatoolkit": {
                             "aspect_ratios_key": "aspect_ratio",
                             "branches": protocols.frontend_branches(),
@@ -232,8 +234,10 @@ class GenerateImageByAPI(io.ComfyNode):
                     default=DEFAULT_MODEL,
                     multiline=False,
                     tooltip=(
-                        "服务商模型 ID，可自由输入；不回退默认模型。默认预设 gemini-nano-banana-2.1"
-                        "（API易 Gemini 2.1）。作为 URL 路径段时拒绝路径分隔符。"
+                        "填写服务商模型 ID，默认 gemini-nano-banana-2.1。Gemini 原生按模型调整比例和分辨率。"
+                        "旗舰版 gemini_3_pro 和快速版 gemini_3.1_flash 分别沿用 gemini-3-pro-image 和 "
+                        "gemini-3.1-flash-image 的选项，支持正式名和 -preview 版本。请求保留所填 ID，"
+                        "不回退默认模型。作为 URL 路径段时拒绝路径分隔符。"
                     ),
                 ),
                 io.Int.Input(
@@ -245,7 +249,7 @@ class GenerateImageByAPI(io.ComfyNode):
                     step=1,
                     tooltip=(
                         "本次生成的目标张数（1～16）。每张单独请求并携带全部参考图，失败不补发。"
-                        "大批量 4K 会显著增加内存与费用。"
+                        "大批量 4K 或 8K 会显著增加内存与费用。"
                     ),
                 ),
                 io.Combo.Input(
@@ -255,17 +259,23 @@ class GenerateImageByAPI(io.ComfyNode):
                     display_name="画面比例",
                     tooltip=(
                         "成图比例。auto 在 Gemini 与 Images 通用中省略比例，Chat 不追加比例约束，"
-                        "RunningHub 省略比例，Chat 固定比例以独立文本段发送，GPT Image 2 发送 size=auto。可选项是五种请求分支比例的并集：Gemini 含 1:4、1:8 等极端比例，"
-                        "GPT Image 2 含 1:3、3:1，其余分支为通用比例；切换协议后若当前值不适用会提示重新选择。"
+                        "RunningHub 省略比例，Chat 固定比例以独立文本段发送，GPT Image 2 的 auto 发送 size=auto。"
+                        "Gemini Pro 支持 10 种固定比例，Flash、2.1、3 和未识别的 Gemini 模型另有 1:4、4:1、1:8、8:1。"
+                        "GPT Image 2 含 1:3、3:1。切换模型或协议后若当前值不适用会提示重新选择。"
                         "仅约束成图，不裁切或缩放参考图。"
                     ),
                 ),
                 io.Combo.Input(
                     "resolution",
-                    options=list(protocols.RESOLUTIONS),
+                    options=list(protocols.ALL_RESOLUTIONS),
                     default="2K",
                     display_name="分辨率",
-                    tooltip="成图分辨率档位（1K/2K/4K）。Chat 不使用。GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。",
+                    tooltip=(
+                        "成图档位为 1K、2K、4K。Gemini 原生仅快速版 Flash 另有 512，"
+                        "仅至尊版 gemini-nano-banana-3 另有 8K。优享版 gemini-nano-banana-2.1 最高 4K。"
+                        "模型连线时展示全部档位，执行时按实际模型校验。Chat 不使用。"
+                        "GPT Image 2 仅固定比例时按档位计算尺寸，auto 各档均发送 size=auto。"
+                    ),
                 ),
                 io.Int.Input(
                     "timeout_seconds",
