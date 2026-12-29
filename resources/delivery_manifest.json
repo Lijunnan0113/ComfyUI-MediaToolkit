@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "6d81639c8dceaec0ad6fcc5bda80af13970a69dfbedee160d8f3f0a8068afde6"
+    "sha256": "40b07c3875eeea704938cad83661213e461f750f5601ac472c07a66cdcc2af2e"
   },
   {
     "path": "__init__.py",
@@ -37,7 +37,7 @@
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "92f9796df4980c27d621eb5d3bb9815f04e8d64e2fbbccafdb6423a70ab9d45b"
+    "sha256": "72bd444831945470972ddaa18bca8664e28e4427cb9cfe259fcba10c764e4c5e"
   },
   {
     "path": "core/color.py",
@@ -260,6 +260,10 @@
     "sha256": "f8ecdae5b789ed5edbe50aedcc3df707cd53e3426bb7d9985719c8f7e3fbec46"
   },
   {
+    "path": "docs/nodes/MediaToolkit_MatchGeminiAspectRatio.md",
+    "sha256": "903972c52db847ee58c54839e3e15b95c73273c870ebfd726fc86e547aee8c23"
+  },
+  {
     "path": "docs/nodes/MediaToolkit_MatchNeutralColors.md",
     "sha256": "1b8aac101d3d261d670e0a7da77ea72dd6521eeae157289bbfebc09a1de84495"
   },
@@ -381,15 +385,15 @@
   },
   {
     "path": "docs/已知问题.md",
-    "sha256": "f4ae6455919a5dd1ae14f2cfc7025045f56c819c477bb507c1a5b006ea10b4df"
+    "sha256": "3f5cea7dcd3a3f2a10a486fb9a320fed71c3a357bf24e80e4a489a54883e1500"
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "1f1c176a0213626669c2bc72b1415a2eba0ade6f5b89e5c5870140a5d9ed05ca"
+    "sha256": "d5670938033959d9b1c13bfade156fbaf54d840a68d4c516819c93a9a136885d"
   },
   {
     "path": "docs/架构与开发规范.md",
-    "sha256": "3d4b0f85144a8c0e85e6352ec81f5bdd275070a1d7713910d289313cacb4399e"
+    "sha256": "6b6e2aae7fc9d2aed52e960cd90a8af993b68bfab0a686f27fac8e1d98173bbe"
   },
   {
     "path": "docs/节点迁移映射.md",
@@ -401,7 +405,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "a5acd7d9f348ab508e2ee33e442fd903cfd989343db6b139725446f1e9f12354"
+    "sha256": "b05b62a134e7bc6e5eaffaec7970325bfd00745c43a656b7801182117a0967d1"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -430,6 +434,10 @@
   {
     "path": "docs/验证记录/Gemini图像尺寸适配.md",
     "sha256": "746def9a50854981403b8c69456b4a8568d3fe8577d22256ce4e4363bc3a1e43"
+  },
+  {
+    "path": "docs/验证记录/Gemini画面比例匹配.md",
+    "sha256": "3ffefc628493af5cb6e518be9e681719e547afcae4cd90aa1c14c18d36109c28"
   },
   {
     "path": "docs/验证记录/LoadPSD文件缓存.md",
@@ -485,7 +493,7 @@
   },
   {
     "path": "extension.py",
-    "sha256": "975a670e352b2b974b4b73d0bd3b6ee237644a2384b0fabc788fa69ee8dc7092"
+    "sha256": "346583a28d6b5888e312b19d1528a24645308cf8553fdeae0d4c4e96cd2ee927"
   },
   {
     "path": "nodes/__init__.py",
@@ -574,6 +582,10 @@
   {
     "path": "nodes/image/masked_blend.py",
     "sha256": "82dc5dd0c374a6ba0a7eba06b70366c2e4d38ce967d75b341676840b6b81ae9c"
+  },
+  {
+    "path": "nodes/image/match_gemini_aspect_ratio.py",
+    "sha256": "25bf382523bd00e77e14d5581b7499ea88b354b24a7bb59f9170e1dc0e7add81"
   },
   {
     "path": "nodes/image/resize_image_for_gemini.py",
@@ -769,7 +781,7 @@
   },
   {
     "path": "openspec/changes/add-gemini-aspect-ratio/tasks.md",
-    "sha256": "6fcae27789f251a54dcf190a344de3e4e213deabf44ee9fe297a6b8529070b2b"
+    "sha256": "b05638529eae804abb50e7dd0e43d27008d94d4d12a50cb3b87589b96f69c29c"
   },
   {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
@@ -1477,7 +1489,7 @@
   },
   {
     "path": "openspec/project.md",
-    "sha256": "9234bedf60aabb0e2e1990d9a2f84ef52dcc32ec35639eaaaf73da3bc574d7dd"
+    "sha256": "31bc78295b853d1b6c2f75221a56264672a1882b5abca6943ba7e83af46361bf"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
@@ -1492,6 +1504,10 @@
     "sha256": "902e3cd5fff13a14c02702323ee397bab51127639f4884cd8ca625464d71ab6f"
   },
   {
+    "path": "openspec/specs/gemini-aspect-ratio/spec.md",
+    "sha256": "999bc655e212b89c95611f33c5526c06ba530bc6cd18a4149b61f9a95159d786"
+  },
+  {
     "path": "openspec/specs/gemini-image-resize/spec.md",
     "sha256": "755dbdc01f46fe995e5d62d5862b0bee7f2451a874d29c290342f9b3b58bb7df"
   },
@@ -1501,7 +1517,7 @@
   },
   {
     "path": "openspec/specs/node-package/spec.md",
-    "sha256": "51609356fff7f13510c87319ee3efff6985b5654d1b722285a0be1c5018bf39c"
+    "sha256": "224c38f138e4444ca208d15c107b1ca2eb8305e920388ff006b03ed8c307a242"
   },
   {
     "path": "openspec/specs/photoshop-object-selection/spec.md",
@@ -1545,7 +1561,7 @@
   },
   {
     "path": "resources/schema_manifest.json",
-    "sha256": "aa4e0174a0f55cc9ee56d3397fcdb18e4c9451d1f04e39441c9472d93a77c260"
+    "sha256": "346ac2af6890b8c73dcba96a01fa1fa6d6d7543edb453c2e7c5e49a82bd07c1d"
   },
   {
     "path": "tools/convert_workflow.py",

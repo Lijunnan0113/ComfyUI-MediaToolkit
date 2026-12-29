@@ -116,5 +116,5 @@ def test_generated_gemini_help_doc_and_schema_manifest_preserve_columns_and_raw_
 
     manifest = json.loads((ROOT / "resources/schema_manifest.json").read_text(encoding="utf-8"))
     by_id = {row["node_id"]: row for row in manifest}
-    assert len(manifest) == 61
+    assert len(manifest) == 62
     assert by_id["MediaToolkit_ResizeImageForGemini"]["inputs"][0]["default"] == "auto (2k | 4k)"

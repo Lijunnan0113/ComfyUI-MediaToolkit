@@ -2882,6 +2882,34 @@
     "hidden": []
   },
   {
+    "node_id": "MediaToolkit_MatchGeminiAspectRatio",
+    "display_name": "Gemini 画面比例匹配",
+    "description": "只读基准图宽高，按宽高比的对数距离选择最近的 Gemini 固定比例。并列时取协议表中靠前的比例。整批或列表只输出一个值，匹配结果不一致时报错。仅传递比例。需要参考图时，请将原图另接「API 图像生成」的参考图输入。",
+    "category": "MediaToolkit/图像",
+    "inputs": [
+      {
+        "display_name": "图像",
+        "optional": false,
+        "tooltip": "非空 RGB 或 RGBA 图像 [B,H,W,C]。只读取形状，不缩放、裁切或上传图像。",
+        "id": "image",
+        "io_type": "IMAGE"
+      }
+    ],
+    "outputs": [
+      {
+        "display_name": "画面比例",
+        "tooltip": "连接「API 图像生成」Gemini 分支的画面比例。输出固定比例，不含 auto。分辨率由下游设置，具体比例支持范围取决于模型。",
+        "is_output_list": false,
+        "id": "aspect_ratio",
+        "io_type": "COMBO"
+      }
+    ],
+    "is_output_node": false,
+    "is_input_list": true,
+    "not_idempotent": false,
+    "hidden": []
+  },
+  {
     "node_id": "MediaToolkit_SampleCornerRGB",
     "display_name": "左上角采样 RGB",
     "description": "计算首帧左上角30×30像素的RGB均值；小图取可用区域，RGBA忽略alpha。直接保留输入tensor均值精度，四舍五入为0至255整数，输出依次R、G、B。",

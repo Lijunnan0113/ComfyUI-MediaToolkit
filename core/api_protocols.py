@@ -13,6 +13,7 @@ import binascii
 import json
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 from urllib.parse import urlsplit
 
 from . import api_http, api_media
@@ -23,6 +24,7 @@ GEMINI_RATIOS = (
     "auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4",
     "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1",
 )
+GEMINI_FIXED_RATIOS = tuple(label for label in GEMINI_RATIOS if label != "auto")
 # 通用 Images 分支：原仓库基础比例表加 4:5（IMG-02 三图换装用例要求）。
 IMAGES_GENERIC_RATIOS = ("auto", "1:1", "2:3", "3:2", "4:3", "3:4", "4:5", "9:16", "16:9", "9:21", "21:9")
 GPT_IMAGE2_RATIOS = IMAGES_GENERIC_RATIOS + ("1:3", "3:1")
@@ -94,6 +96,18 @@ PROTOCOL_CAPABILITIES = {
     },
 }
 ALL_RATIOS = tuple(dict.fromkeys(ratio for capability in PROTOCOL_CAPABILITIES.values() for ratio in capability["ratios"]))
+
+
+def match_gemini_aspect_ratio(width: int, height: int) -> str:
+    """按宽高比的对数距离匹配，并列时保留协议表顺序。"""
+
+    def distance(label: str) -> Fraction:
+        a, b = map(int, label.split(":"))
+        x, y = width * b, height * a
+        # ln 单调递增，直接比较宽高比相差的倍数可避免浮点误差打破并列。
+        return Fraction(max(x, y), min(x, y))
+
+    return min(GEMINI_FIXED_RATIOS, key=distance)
 
 
 def branch_key(api_format, request_format="通用"):

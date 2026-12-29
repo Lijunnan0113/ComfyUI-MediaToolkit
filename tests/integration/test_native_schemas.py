@@ -18,12 +18,12 @@ HAIGC_FIXTURE = ROOT / "tests/fixtures/haigc_contracts.json"
 _haigc_rows = json.loads(HAIGC_FIXTURE.read_text(encoding="utf-8")) if HAIGC_FIXTURE.is_file() else []
 HAIGC = {r["old_id"]: r for r in _haigc_rows}
 MANIFEST = json.loads((ROOT / "resources/node_manifest.json").read_text(encoding="utf-8"))
-# add-api-image-generation、add-photoshop-object-selection 与 add-gemini-image-resize：原生新增节点，
-# 不在迁移 MANIFEST 中；由本文件的独立契约测试分别覆盖。
+# 原生新增节点不在迁移 MANIFEST 中，由本文件的独立契约测试分别覆盖。
 NATIVE_ADDITIONS = (
     "MediaToolkit_GenerateImageByAPI",
     "MediaToolkit_PhotoshopObjectSelection",
     "MediaToolkit_ResizeImageForGemini",
+    "MediaToolkit_MatchGeminiAspectRatio",
 )
 EXPECTED_TOTAL = 49 + len(HAIGC) + len(NATIVE_ADDITIONS)
 
@@ -309,3 +309,30 @@ def test_resize_image_for_gemini_registration_contract():
     assert set(actual) - manifest_ids == set(NATIVE_ADDITIONS)
     info = cls.GET_NODE_INFO_V1()
     assert info["name"] == schema.node_id
+
+
+def test_gemini_aspect_ratio_connects_to_api_combo():
+    from comfy_execution.validation import validate_node_input
+    from mediatoolkit.core.api_protocols import GEMINI_RATIOS
+    from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
+
+    actual = {cls.define_schema().node_id: cls for cls in NODE_CLASSES}
+    node = actual["MediaToolkit_MatchGeminiAspectRatio"]
+    assert issubclass(node, io.ComfyNode)
+    schema = node.define_schema()
+    assert schema.display_name == "Gemini 画面比例匹配"
+    assert schema.category == "MediaToolkit/图像"
+    assert schema.is_input_list and not schema.is_output_node
+    image, = schema.inputs
+    assert (image.id, image.io_type, image.optional) == ("image", "IMAGE", False)
+    ratio, = schema.outputs
+    assert (ratio.id, ratio.io_type, ratio.is_output_list) == ("aspect_ratio", "COMBO", False)
+    assert ratio.options == [item for item in GEMINI_RATIOS if item != "auto"]
+    assert len(ratio.options) == 14
+    assert schema.description and image.tooltip and ratio.tooltip
+
+    source, = node.GET_NODE_INFO_V1()["output"]
+    target = GenerateImageByAPI.GET_NODE_INFO_V1()["input"]["required"]["aspect_ratio"][0]
+    assert source == target == "COMBO"
+    assert validate_node_input(source, target)
+    assert not validate_node_input("STRING", target)

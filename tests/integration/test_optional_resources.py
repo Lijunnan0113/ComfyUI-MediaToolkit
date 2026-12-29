@@ -33,12 +33,13 @@ root=sys.argv[1]
 spec=importlib.util.spec_from_file_location('harness',root+'/tests/sdk_harness.py')
 harness=importlib.util.module_from_spec(spec);spec.loader.exec_module(harness);harness.install_sdk()
 from mediatoolkit.extension import NODE_CLASSES
-assert len(NODE_CLASSES)==61
+assert len(NODE_CLASSES)==62
 node_ids={c.define_schema().node_id for c in NODE_CLASSES}
-assert len(node_ids)==61
+assert len(node_ids)==62
 # C. Photoshop 与 Gemini 尺寸适配节点也在注册集合中。
 assert 'MediaToolkit_PhotoshopObjectSelection' in node_ids
 assert 'MediaToolkit_ResizeImageForGemini' in node_ids
+assert 'MediaToolkit_MatchGeminiAspectRatio' in node_ids
 # D. 注册与 Schema 生成期间零次可选依赖导入尝试（惰性导入：执行前不碰 ps_select/pywin32）。
 assert blocked_attempts==[], blocked_attempts
 

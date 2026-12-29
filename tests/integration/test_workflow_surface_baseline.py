@@ -66,7 +66,7 @@ def _schemas():
 
 def test_cache_hook_hidden_and_not_idempotent_sets_are_frozen():
     schemas = _schemas()
-    assert len(schemas) == 61
+    assert len(schemas) == 62
 
     fingerprints = {node_id for node_id, cls in schemas.items() if "fingerprint_inputs" in cls.__dict__}
     assert fingerprints == FINGERPRINT_NODE_IDS
