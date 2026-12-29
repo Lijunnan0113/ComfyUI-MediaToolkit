@@ -2884,7 +2884,7 @@
   {
     "node_id": "MediaToolkit_MatchGeminiAspectRatio",
     "display_name": "Gemini 画面比例匹配",
-    "description": "只读基准图宽高，按宽高比的对数距离选择最近的 Gemini 固定比例。并列时取协议表中靠前的比例。整批或列表只输出一个值，匹配结果不一致时报错。仅传递比例。需要参考图时，请将原图另接「API 图像生成」的参考图输入。",
+    "description": "按原图或遮罩包围框匹配最近的 Gemini 固定比例，同时给出局部重绘裁剪的目标宽高。按宽高比的对数距离比较，并列时取协议表中靠前的比例。整批或列表只输出一组值，比例冲突时报错。需要参考图时，请另接「API 图像生成」的参考图输入。",
     "category": "MediaToolkit/图像",
     "inputs": [
       {
@@ -2893,6 +2893,28 @@
         "tooltip": "非空 RGB 或 RGBA 图像 [B,H,W,C]。只读取形状，不缩放、裁切或上传图像。",
         "id": "image",
         "io_type": "IMAGE"
+      },
+      {
+        "display_name": "遮罩",
+        "optional": true,
+        "tooltip": "可接与原图同宽高的 [H,W] 或 [B,H,W] 浮点遮罩，值域 [0,1]，批量为 1 或与原图一致。按整批大于 0 的像素并集取包围框。未接或全零时使用原图尺寸。图像列表可共用一个遮罩或逐项配对。请与裁剪节点共用遮罩，匹配时不做扩张或反转。",
+        "id": "mask",
+        "io_type": "MASK"
+      },
+      {
+        "display_name": "分辨率",
+        "optional": true,
+        "tooltip": "仅设置裁剪目标。1K、2K（默认）、4K 取 Gemini 3.1 Flash Image 对应档位，8K 取 gemini-nano-banana-3 预设。API 生成分辨率需另选，实际回图尺寸可能不同。AusBoss 的输出倍数建议设为 4。8K 的 8:1 和 1:8 长边为 22528 像素，超过其目标尺寸控件上限 16384，建议裁剪改用 4K。",
+        "default": "2K",
+        "multiselect": false,
+        "options": [
+          "1K",
+          "2K",
+          "4K",
+          "8K"
+        ],
+        "id": "resolution",
+        "io_type": "COMBO"
       }
     ],
     "outputs": [
@@ -2902,6 +2924,20 @@
         "is_output_list": false,
         "id": "aspect_ratio",
         "io_type": "COMBO"
+      },
+      {
+        "display_name": "目标宽度",
+        "tooltip": "所选分辨率和匹配比例对应的宽度（像素），连接 AusBoss 局部重绘裁剪的 target_width。",
+        "is_output_list": false,
+        "id": "target_width",
+        "io_type": "INT"
+      },
+      {
+        "display_name": "目标高度",
+        "tooltip": "所选分辨率和匹配比例对应的高度（像素），连接 AusBoss 局部重绘裁剪的 target_height。",
+        "is_output_list": false,
+        "id": "target_height",
+        "io_type": "INT"
       }
     ],
     "is_output_node": false,

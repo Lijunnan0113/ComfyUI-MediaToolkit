@@ -1,4 +1,4 @@
-"""Gemini 3.1 Flash Image 尺寸适配核心计算（GR-01 至 GR-06：尺寸表、自动匹配、补边与源尺度副本）。
+"""Gemini 图像尺寸适配（GR-01 至 GR-06）与局部重绘目标尺寸（GA-04、GA-05）。
 
 核心分辨率选档、对数比例/面积匹配、主画布几何、补边与源尺度逻辑参考并改写自：
 ComfyUI-1hewNodes@cf7e3d5465365f93d05afd82553aedefddf7db2f (Apache-2.0 License)
@@ -139,6 +139,42 @@ AUTO_PRESET_TIERS: dict[str, tuple[str, ...]] = {
 AUTO_PRESET_OPTIONS: tuple[str, ...] = ("auto", *AUTO_PRESET_TIERS.keys())
 _PRESETS_BY_LABEL: dict[str, GeminiResolution] = {entry.label: entry for entry in GEMINI_RESOLUTIONS}
 PRESET_OPTIONS: tuple[str, ...] = AUTO_PRESET_OPTIONS + tuple(entry.label for entry in GEMINI_RESOLUTIONS)
+
+
+# GA-05 按已匹配的比例查表。8K 仅供裁剪使用，不加入 Flash 尺寸适配的候选集。
+GEMINI_CROP_SIZES = {
+    (entry.tier.upper(), entry.ratio): (entry.width, entry.height)
+    for entry in GEMINI_RESOLUTIONS if entry.tier != "0.5k"
+}
+GEMINI_CROP_SIZES.update({
+    ("8K", "1:1"): (8192, 8192), ("8K", "21:9"): (12244, 5248),
+    ("8K", "2:3"): (6656, 9984), ("8K", "3:2"): (9984, 6656),
+    ("8K", "3:4"): (7008, 9344), ("8K", "4:3"): (9344, 7008),
+    ("8K", "4:5"): (7268, 9088), ("8K", "5:4"): (9088, 7268),
+    ("8K", "9:16"): (6120, 10880), ("8K", "16:9"): (10880, 6120),
+    ("8K", "1:4"): (4096, 16384), ("8K", "4:1"): (16384, 4096),
+    ("8K", "1:8"): (2816, 22528), ("8K", "8:1"): (22528, 2816),
+})
+
+
+def gemini_mask_region_size(mask: torch.Tensor, image_shape: torch.Size) -> tuple[int, int]:
+    """返回整批遮罩正值并集的包围框宽高。全零遮罩使用原图尺寸。"""
+    batch, height, width, _ = image_shape
+    if isinstance(mask, torch.Tensor) and mask.is_nested:
+        raise ValueError("遮罩须为稠密浮点张量。")
+    require_normalized_tensor(mask, "遮罩", (2, 3))
+    if mask.shape[-2:] != (height, width) or (mask.ndim == 3 and mask.shape[0] not in (1, batch)):
+        raise ValueError("遮罩宽高须与基准图相同，批量须为 1 或与基准图批量一致。")
+
+    covered = mask > 0
+    if covered.ndim == 3:
+        covered = covered.any(dim=0)
+    # 只取非空行列的索引，避免为大面积遮罩列出每个像素的坐标。
+    rows, = covered.any(dim=1).nonzero(as_tuple=True)
+    if rows.numel() == 0:
+        return width, height
+    cols, = covered.any(dim=0).nonzero(as_tuple=True)
+    return int(cols[-1] - cols[0]) + 1, int(rows[-1] - rows[0]) + 1
 
 
 def _require_positive_int(value: object, label: str) -> int:

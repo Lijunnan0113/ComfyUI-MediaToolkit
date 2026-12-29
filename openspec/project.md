@@ -24,7 +24,7 @@
 |---|---|
 | 注册、Schema、生成帮助、依赖、缓存、PSD 和提示词队列 | [node-package](specs/node-package/spec.md) |
 | Gemini 3.1 Flash Image 尺寸表、自动匹配、补边与源尺度副本 | [gemini-image-resize](specs/gemini-image-resize/spec.md) |
-| 基准图宽高、Gemini 固定比例匹配与单值连线 | [gemini-aspect-ratio](specs/gemini-aspect-ratio/spec.md) |
+| 基准图或遮罩包围框、Gemini 固定比例匹配与局部重绘目标宽高 | [gemini-aspect-ratio](specs/gemini-aspect-ratio/spec.md) |
 | Photoshop 对象选择、原图坐标转换、PNG 交接与中断 | [photoshop-object-selection](specs/photoshop-object-selection/spec.md) |
 | 图像协议、参考图、调度、凭据和诊断 | [api-image-generation](specs/api-image-generation/spec.md) |
 | 视频提交、确认、下载和暂缓风险 | [h3-video](specs/h3-video/spec.md) |

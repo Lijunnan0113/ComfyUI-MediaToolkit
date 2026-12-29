@@ -10,7 +10,7 @@
 
 - 保留节点 ID、必填图像和第 0 个比例输出，增加可选遮罩和默认 2K 的分辨率控件，追加目标宽度和目标高度。旧 API 输入可省略两项。无需新节点或旧工作流转换。
 - 遮罩取正值包围框，同批合并，空白回退原图。沿用固定比例距离、并列顺序和整组一致规则。
-- 按用户选择复用 Flash 的 1K、2K、4K 固定预设，8K 按 [Google 图像生成文档](https://aistudio.google.com/docs/image-generation) 的 Nano Banana 3 表。尺寸按标签查表，不再次匹配。下游 API 模型、分辨率、参考图仍独立选择。
+- 按用户选择复用 Flash 的 1K、2K、4K 固定预设，8K 按 [Google 图像生成文档](https://aistudio.google.com/docs/image-generation) 的 `gemini-nano-banana-3` 表。尺寸按标签查表，不再次匹配。下游 API 模型、分辨率、参考图仍独立选择。
 - 对照 AusBoss 的[裁剪逻辑](https://github.com/ausboss/ComfyUI-AusBoss/blob/151369a08166736f0a75271ea84f34e900527129/nodes/_inpaint_crop_helpers.py#L458-L518)和[控件范围](https://github.com/ausboss/ComfyUI-AusBoss/blob/151369a08166736f0a75271ea84f34e900527129/nodes/node_inpaint_crop_stitch.py#L112-L154)，标明输出倍数与 8K 超长边限制。包内不依赖 AusBoss。
 
 ## Impact

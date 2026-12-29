@@ -323,15 +323,25 @@ def test_gemini_aspect_ratio_connects_to_api_combo():
     assert schema.display_name == "Gemini 画面比例匹配"
     assert schema.category == "MediaToolkit/图像"
     assert schema.is_input_list and not schema.is_output_node
-    image, = schema.inputs
+    image, mask, resolution = schema.inputs
     assert (image.id, image.io_type, image.optional) == ("image", "IMAGE", False)
-    ratio, = schema.outputs
+    assert (mask.id, mask.io_type, mask.optional) == ("mask", "MASK", True)
+    assert (resolution.id, resolution.io_type, resolution.optional) == ("resolution", "COMBO", True)
+    assert resolution.options == ["1K", "2K", "4K", "8K"] and resolution.default == "2K"
+    ratio, width, height = schema.outputs
     assert (ratio.id, ratio.io_type, ratio.is_output_list) == ("aspect_ratio", "COMBO", False)
+    assert (width.id, height.id) == ("target_width", "target_height")
+    assert not width.is_output_list and not height.is_output_list
     assert ratio.options == [item for item in GEMINI_RATIOS if item != "auto"]
     assert len(ratio.options) == 14
-    assert schema.description and image.tooltip and ratio.tooltip
+    assert schema.description and all(field.tooltip for field in schema.inputs + schema.outputs)
 
-    source, = node.GET_NODE_INFO_V1()["output"]
+    info = node.GET_NODE_INFO_V1()
+    assert list(info["input"]["required"]) == ["image"]
+    assert set(info["input"]["optional"]) == {"mask", "resolution"}
+    source, width_type, height_type = info["output"]
+    assert width_type == height_type == "INT"
+    assert validate_node_input(width_type, "INT")
     target = GenerateImageByAPI.GET_NODE_INFO_V1()["input"]["required"]["aspect_ratio"][0]
     assert source == target == "COMBO"
     assert validate_node_input(source, target)

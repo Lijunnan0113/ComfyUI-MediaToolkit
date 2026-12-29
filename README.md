@@ -36,6 +36,7 @@ PSD 读写所需的 `psd-tools`、`pytoshop` 和 `six` 随默认依赖安装。�
 |---|---|
 | 给照片校正白平衡 | 将灰阶卡送入[计算白平衡矩阵](docs/nodes/MediaToolkit_ComputeWhiteBalance.md)。把矩阵接到[应用白平衡校正](docs/nodes/MediaToolkit_ApplyWhiteBalance.md)，待校正照片接后者的图像输入。 |
 | 为 Gemini 匹配最接近原图的比例 | 加载图像 → [Gemini 画面比例匹配](docs/nodes/MediaToolkit_MatchGeminiAspectRatio.md) → [API 图像生成](docs/nodes/MediaToolkit_GenerateImageByAPI.md)的「画面比例」（`aspect_ratio`）。例如 1170×2532 匹配 9:16。需要把原图也作为参考图时，再从加载节点单独连到参考图输入。 |
+| 用 AusBoss 裁剪局部重绘区域 | 将同一张原图和遮罩分别接到[Gemini 画面比例匹配](docs/nodes/MediaToolkit_MatchGeminiAspectRatio.md)和 AusBoss 的 Crop For Inpaint。「画面比例」接 API 图像生成，「目标宽度」「目标高度」分别接裁剪节点的 `target_width` 和 `target_height`，`output_multiple` 设为 4。600×1100 的遮罩区域在默认 2K 下得到 9:16 和 1536×2752。API 生成分辨率另选，改动裁剪档位后再次排队可能重新发起生成请求。 |
 | 按 Gemini 预设尺寸本地适配 | 将图像或掩码接到[Gemini 图像尺寸适配](docs/nodes/MediaToolkit_ResizeImageForGemini.md)完成本地裁切、补边或拉伸，再将主输出或源尺度输出成对交给下游裁剪或合成节点。 |
 | 把透明 Logo 放到背景上 | 用[加载透明通道图像](docs/nodes/MediaToolkit_LoadRGBAImage.md)读取 Logo，把图像接到[透明度图像合成](docs/nodes/MediaToolkit_BlendImageWithAlpha.md)的 Logo 输入，另接背景图。 |
 | 扩展掩码并生成透明图 | 将[定向扩展掩码](docs/nodes/MediaToolkit_ExpandMaskDirections.md)的结果和原图接到[由掩码生成透明图像](docs/nodes/MediaToolkit_CreateRGBAFromMask.md)。这里的掩码表示不透明度，使用官方 `LoadImage` 的透明通道掩码时先取反再扩展。 |
