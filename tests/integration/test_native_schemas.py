@@ -18,11 +18,12 @@ HAIGC_FIXTURE = ROOT / "tests/fixtures/haigc_contracts.json"
 _haigc_rows = json.loads(HAIGC_FIXTURE.read_text(encoding="utf-8")) if HAIGC_FIXTURE.is_file() else []
 HAIGC = {r["old_id"]: r for r in _haigc_rows}
 MANIFEST = json.loads((ROOT / "resources/node_manifest.json").read_text(encoding="utf-8"))
-# add-api-image-generation 与 add-photoshop-object-selection：原生新增节点，
+# add-api-image-generation、add-photoshop-object-selection 与 add-gemini-image-resize：原生新增节点，
 # 不在迁移 MANIFEST 中；由本文件的独立契约测试分别覆盖。
 NATIVE_ADDITIONS = (
     "MediaToolkit_GenerateImageByAPI",
     "MediaToolkit_PhotoshopObjectSelection",
+    "MediaToolkit_ResizeImageForGemini",
 )
 EXPECTED_TOTAL = 49 + len(HAIGC) + len(NATIVE_ADDITIONS)
 
@@ -243,7 +244,7 @@ def test_photoshop_object_selection_registration_contract():
     必须通过实际注册集合取得该类：证明节点已由 extension.py 显式注册。
     """
     actual = {c.define_schema().node_id: c for c in NODE_CLASSES}
-    assert len(actual) == EXPECTED_TOTAL  # 60 个唯一注册 ID
+    assert len(actual) == EXPECTED_TOTAL
     assert "MediaToolkit_PhotoshopObjectSelection" in actual
     occurrences = [c for c in NODE_CLASSES if c.__name__ == "PhotoshopObjectSelection"]
     assert len(occurrences) == 1  # NODE_CLASSES 中只出现一次
@@ -271,6 +272,40 @@ def test_photoshop_object_selection_registration_contract():
     # 不存在旧来源映射：迁移清单 58 行不含该 ID
     manifest_ids = {row["new_id"] for row in MANIFEST}
     assert "MediaToolkit_PhotoshopObjectSelection" not in manifest_ids
+    assert set(actual) - manifest_ids == set(NATIVE_ADDITIONS)
+    info = cls.GET_NODE_INFO_V1()
+    assert info["name"] == schema.node_id
+
+
+def test_resize_image_for_gemini_registration_contract():
+    """add-gemini-image-resize：原生新增节点注册契约（GR-01 + 注册增量场景）。"""
+    actual = {c.define_schema().node_id: c for c in NODE_CLASSES}
+    assert len(actual) == EXPECTED_TOTAL
+    assert "MediaToolkit_ResizeImageForGemini" in actual
+    occurrences = [c for c in NODE_CLASSES if c.__name__ == "ResizeImageForGemini"]
+    assert len(occurrences) == 1
+
+    cls = actual["MediaToolkit_ResizeImageForGemini"]
+    assert cls.__name__ == "ResizeImageForGemini"
+    assert cls.__module__ == "mediatoolkit.nodes.image.resize_image_for_gemini"
+    schema = cls.define_schema()
+    assert schema.node_id == "MediaToolkit_ResizeImageForGemini"
+    assert schema.display_name == "Gemini 图像尺寸适配"
+    assert schema.category == "MediaToolkit/图像"
+    assert schema.is_output_node is False
+    assert schema.is_input_list is False
+    assert schema.not_idempotent is False
+    assert schema.hidden == []
+    assert "fingerprint_inputs" not in cls.__dict__
+    assert [x.id for x in schema.inputs] == ["preset_size", "fit", "pad_color", "image", "mask"]
+    assert [x.get_io_type() for x in schema.inputs] == ["COMBO", "COMBO", "STRING", "IMAGE", "MASK"]
+    assert [x.optional for x in schema.inputs] == [False, False, False, True, True]
+    assert [x.id for x in schema.outputs] == ["image", "mask", "native_image", "native_mask"]
+    assert [x.io_type for x in schema.outputs] == ["IMAGE", "MASK", "IMAGE", "MASK"]
+    assert [x.is_output_list for x in schema.outputs] == [False, False, False, False]
+    assert all(x.tooltip for x in schema.inputs + schema.outputs)
+    manifest_ids = {row["new_id"] for row in MANIFEST}
+    assert "MediaToolkit_ResizeImageForGemini" not in manifest_ids
     assert set(actual) - manifest_ids == set(NATIVE_ADDITIONS)
     info = cls.GET_NODE_INFO_V1()
     assert info["name"] == schema.node_id

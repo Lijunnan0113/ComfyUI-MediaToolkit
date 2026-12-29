@@ -22,11 +22,20 @@ PSD 读写所需的 `psd-tools`、`pytoshop` 和 `six` 随默认依赖安装。�
 
 关闭「条件图像透传」会输出 `None`，上游仍可能执行。不要用这个开关阻止付费请求。
 
+### 本地适配 Gemini 预设尺寸并裁剪
+
+这个示例只在本地完成尺寸和构图适配，不调用生成服务。
+
+`LoadImage`（加载图像） → [Gemini 图像尺寸适配](docs/nodes/MediaToolkit_ResizeImageForGemini.md) → 目标图像与目标掩码 → [遮罩质心裁剪](docs/nodes/MediaToolkit_CropImageByMaskCentroid.md)
+
+使用时需注意：`image` 与 `mask` 至少接入一个（可单接一路或配对接入）；节点输出目标画布尺寸的 `image`/`mask` 与接近原始输入尺度的 `native_image`/`native_mask` 两对结果，需各自成对接入下游节点；源尺度副本由最终主输出再次缩放生成，不会恢复已被裁掉的内容或缩放损失的细节。详细参数与补边说明见[节点帮助](docs/nodes/MediaToolkit_ResizeImageForGemini.md)，512 档四项暂定尺寸限制见[已知问题](docs/已知问题.md#流程与图像)。
+
 ## 按任务找节点
 
 | 想做的事 | 从这里开始 |
 |---|---|
 | 给照片校正白平衡 | 将灰阶卡送入[计算白平衡矩阵](docs/nodes/MediaToolkit_ComputeWhiteBalance.md)。把矩阵接到[应用白平衡校正](docs/nodes/MediaToolkit_ApplyWhiteBalance.md)，待校正照片接后者的图像输入。 |
+| 按 Gemini 预设尺寸本地适配 | 将图像或掩码接到[Gemini 图像尺寸适配](docs/nodes/MediaToolkit_ResizeImageForGemini.md)完成本地裁切、补边或拉伸，再将主输出或源尺度输出成对交给下游裁剪或合成节点。 |
 | 把透明 Logo 放到背景上 | 用[加载透明通道图像](docs/nodes/MediaToolkit_LoadRGBAImage.md)读取 Logo，把图像接到[透明度图像合成](docs/nodes/MediaToolkit_BlendImageWithAlpha.md)的 Logo 输入，另接背景图。 |
 | 扩展掩码并生成透明图 | 将[定向扩展掩码](docs/nodes/MediaToolkit_ExpandMaskDirections.md)的结果和原图接到[由掩码生成透明图像](docs/nodes/MediaToolkit_CreateRGBAFromMask.md)。这里的掩码表示不透明度，使用官方 `LoadImage` 的透明通道掩码时先取反再扩展。 |
 | 保存可编辑的图层 | 将[构建PSD图层数据](docs/nodes/MediaToolkit_BuildPSDLayers.md)的图层输出接到[保存PSD文件](docs/nodes/MediaToolkit_SavePSD.md)。指定自定义输出目录时，直接到该目录取文件，不生成 PNG 预览。 |

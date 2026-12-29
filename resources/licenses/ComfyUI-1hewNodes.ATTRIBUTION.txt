@@ -1,0 +1,27 @@
+Third-Party Source Attribution — ComfyUI-1hewNodes
+
+Upstream Project: ComfyUI-1hewNodes
+Repository: https://github.com/1hew/ComfyUI-1hewNodes
+Upstream Author / PublisherId: 1hew <wangyihe1127@gmail.com> (wangyihe1127)
+Pinned Commit: cf7e3d5465365f93d05afd82553aedefddf7db2f
+License: Apache License, Version 2.0 (full text in ComfyUI-1hewNodes.LICENSE.txt)
+Upstream NOTICE File: None present at commit cf7e3d5465365f93d05afd82553aedefddf7db2f
+
+Referenced and Adapted Upstream Files:
+- nodes/image_resize/image_resize_gemini_31_flash_image.py
+- nodes/image_resize/image_resize_gemini_30_pro_image.py
+- utils/_image_ops.py
+
+Derived File in ComfyUI-MediaToolkit (with prominent modification notice):
+- core/image_resize.py
+
+Summary of Modifications from Upstream:
+1. Consolidated preset options and matching candidates into GEMINI_RESOLUTIONS, removing subclass inheritance, per-tier string round-trips, and legacy PRESET_ALIASES.
+2. Adopted Google/Pydantic AI aligned values for the four provisional 512-tier presets (632x424, 600x448, 448x600, 424x632) instead of 16-aligned values.
+3. Replaced floating-point log-area differences with exact rational Fraction comparisons to preserve deterministic tie ordering.
+4. Computed a single ResizeGeometry shared across image and mask, fixing missing-mask crop canvas dimensions and mask-only batch-size=1 bugs.
+5. Simplified and hardened pad_color parsing, replaced single-pixel mirror loops with periodic triangle indexing, and clamped bicubic interpolation outputs to [0, 1] before padding/averaging.
+6. Computed GR-06 reference area and native-scale dimensions directly from integer dimensions without allocating temporary source tensors; crop/pad reference dimensions use integer arithmetic, while stretch reference dimensions and the final ratio multiplier use square root and rounding per specification.
+7. Implemented pure PyTorch/Pillow core functions without ComfyUI host imports and with explicit ValueError validation.
+
+Note: This attribution and Apache-2.0 license text apply to the logic adapted into core/image_resize.py from ComfyUI-1hewNodes and do not modify the overall license of ComfyUI-MediaToolkit.

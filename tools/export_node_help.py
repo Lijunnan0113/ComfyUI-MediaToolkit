@@ -5,6 +5,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _escape_markdown_cell(value):
+    return str(value).replace("|", r"\|").replace("\n", "<br>")
+
+
 def export(nodes):
     records = []
     for node in nodes:
@@ -42,8 +46,9 @@ def export(nodes):
             "|---|---|---|---|",
         ]
         for field in inputs:
-            text = field["tooltip"].replace("|", r"\|").replace("\n", "<br>")
-            lines.append(f"| {field['id']} | {field['io_type']} | {field.get('default', '—')} | {text} |")
+            default = _escape_markdown_cell(field.get("default", "—"))
+            text = _escape_markdown_cell(field["tooltip"])
+            lines.append(f"| {field['id']} | {field['io_type']} | {default} | {text} |")
         lines += ["", "## 输出", "", "| 槽位 | 端口 | 类型 | 说明 |", "|---|---|---|---|"]
         for index, field in enumerate(outputs):
             lines.append(f"| {index} | {field['id']} | {field['io_type']} | {field['tooltip'].replace('|', '/')} |")

@@ -23,6 +23,7 @@ from .nodes.image.image_max_dimension import GetImageMaxDimension
 from .nodes.image.image_stack import StackImagesVertically
 from .nodes.image.logo_overlay import OverlayLogoFromFile
 from .nodes.image.masked_blend import BlendImagesWithMask
+from .nodes.image.resize_image_for_gemini import ResizeImageForGemini
 from .nodes.image.smart_crop import CropImageByMaskCentroid
 from .nodes.io.folder_image_loader import LoadImageByFolderIndex
 from .nodes.io.folder_lister import ListSubfolders
@@ -110,6 +111,7 @@ NODE_CLASSES = (
     ExpandMaskDirections,
     SelectNonemptyText,
     CropImageByMaskCentroid,
+    ResizeImageForGemini,
     SampleCornerRGB,
     SubmitH3TextRegeneration,
     SubmitH3FirstFrameRegeneration,

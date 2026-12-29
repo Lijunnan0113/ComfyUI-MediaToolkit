@@ -2,7 +2,7 @@
 
 ## Purpose
 
-60 个原生 ComfyUI V3 节点的本地节点包：色彩、图像、掩码、流程、输入输出、分割、视频、PSD（49 项 CHW + 9 项 HAIGC-PSD = 58 项迁移 + 2 项原生新增：API 图像生成与 Photoshop 对象选择）。交付形态为源码目录 + 离线验证证据；实际宿主加载、界面与 GPU/线上服务效果由用户手动验收。
+61 个原生 ComfyUI V3 节点的本地节点包：色彩、图像、掩码、流程、输入输出、分割、视频、PSD（49 项 CHW + 9 项 HAIGC-PSD = 58 项迁移 + 3 项原生新增：API 图像生成、Photoshop 对象选择与 Gemini 图像尺寸适配）。交付形态为源码目录 + 离线验证证据；实际宿主加载、界面与 GPU/线上服务效果由用户手动验收。
 
 ## Tech Stack
 
@@ -23,6 +23,7 @@
 | 变更涉及 | 对照规格 |
 |---|---|
 | 注册、Schema、生成帮助、依赖、缓存、PSD 和提示词队列 | [node-package](specs/node-package/spec.md) |
+| Gemini 3.1 Flash Image 尺寸表、自动匹配、补边与源尺度副本 | [gemini-image-resize](specs/gemini-image-resize/spec.md) |
 | Photoshop 对象选择、原图坐标转换、PNG 交接与中断 | [photoshop-object-selection](specs/photoshop-object-selection/spec.md) |
 | 图像协议、参考图、调度、凭据和诊断 | [api-image-generation](specs/api-image-generation/spec.md) |
 | 视频提交、确认、下载和暂缓风险 | [h3-video](specs/h3-video/spec.md) |
