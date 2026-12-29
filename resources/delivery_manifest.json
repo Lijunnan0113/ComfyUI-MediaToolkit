@@ -740,6 +740,26 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
+    "path": "openspec/changes/add-gemini-image-resize/design.md",
+    "sha256": "626d1c8fda7c193aebfc332fbd2ecddde310b3e8fddd4cc168b61f3b0972ea7b"
+  },
+  {
+    "path": "openspec/changes/add-gemini-image-resize/proposal.md",
+    "sha256": "1ddbc66eaf29a4c2b6707a3a1ec78fa2fe24b38de7d2ccaf053ac512cddf854b"
+  },
+  {
+    "path": "openspec/changes/add-gemini-image-resize/specs/gemini-image-resize/spec.md",
+    "sha256": "a3299fcfae51871be65319537a2904e4208a6cdf2164bc305142e6d008380373"
+  },
+  {
+    "path": "openspec/changes/add-gemini-image-resize/specs/node-package/spec.md",
+    "sha256": "f5195b8d891b429d0b1d6f6fa0809c6f3c684ee02b53f2268e3e216dbc2544d4"
+  },
+  {
+    "path": "openspec/changes/add-gemini-image-resize/tasks.md",
+    "sha256": "9c62c0241cf0c89449afddce8b76b5574aff9ee721fc186e688cf90f1bf4eae4"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
