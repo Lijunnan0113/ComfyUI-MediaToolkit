@@ -1,8 +1,13 @@
 import torch
 from comfy_api.latest import io
 
-from ...core.api_protocols import BANANA_3_RESOLUTIONS, GEMINI_FIXED_RATIOS, match_gemini_aspect_ratio
-from ...core.image_resize import GEMINI_CROP_SIZES, gemini_mask_region_size
+from ...core.api_protocols import GEMINI_FIXED_RATIOS, match_gemini_aspect_ratio
+from ...core.image_resize import (
+    GEMINI_CROP_RESOLUTIONS,
+    GEMINI_CROP_SIZES,
+    gemini_mask_region_size,
+    validate_gemini_mask_shape,
+)
 from ...core.validation import validate_parameters
 
 
@@ -33,7 +38,7 @@ class MatchGeminiAspectRatio(io.ComfyNode):
                     ),
                 ),
                 io.Combo.Input(
-                    "resolution", display_name="分辨率", options=list(BANANA_3_RESOLUTIONS),
+                    "resolution", display_name="分辨率", options=list(GEMINI_CROP_RESOLUTIONS),
                     default="2K", optional=True,
                     tooltip=(
                         "仅设置裁剪目标。1K、2K（默认）、4K 取 Gemini 3.1 Flash Image 对应档位，"
@@ -87,8 +92,11 @@ class MatchGeminiAspectRatio(io.ComfyNode):
                 raise ValueError(f"第 {index} 项图像须为非空 RGB 或 RGBA 张量 [B,H,W,C]。")
             _, height, width, _ = item.shape
             if mask is not None:
-                selected = masks[0] if len(masks) == 1 else masks[index - 1]
-                width, height = gemini_mask_region_size(selected, item.shape)
+                if len(masks) == 1 and index > 1:
+                    # 共用遮罩已在首项匹配。尺寸一致时，全零回退的原图比例也相同。
+                    validate_gemini_mask_shape(masks[0].shape, item.shape)
+                    continue
+                width, height = gemini_mask_region_size(masks[index - 1], item.shape)
             current = match_gemini_aspect_ratio(width, height)
             if ratio is not None and current != ratio:
                 raise ValueError(

@@ -155,16 +155,21 @@ GEMINI_CROP_SIZES.update({
     ("8K", "1:4"): (4096, 16384), ("8K", "4:1"): (16384, 4096),
     ("8K", "1:8"): (2816, 22528), ("8K", "8:1"): (22528, 2816),
 })
+GEMINI_CROP_RESOLUTIONS = tuple(dict.fromkeys(tier for tier, _ in GEMINI_CROP_SIZES))
+
+
+def validate_gemini_mask_shape(mask_shape: torch.Size, image_shape: torch.Size) -> None:
+    batch, height, width, _ = image_shape
+    if mask_shape not in ((height, width), (1, height, width), (batch, height, width)):
+        raise ValueError("遮罩宽高须与基准图相同，批量须为 1 或与基准图批量一致。")
 
 
 def gemini_mask_region_size(mask: torch.Tensor, image_shape: torch.Size) -> tuple[int, int]:
     """返回整批遮罩正值并集的包围框宽高。全零遮罩使用原图尺寸。"""
-    batch, height, width, _ = image_shape
     if isinstance(mask, torch.Tensor) and mask.is_nested:
         raise ValueError("遮罩须为稠密浮点张量。")
     require_normalized_tensor(mask, "遮罩", (2, 3))
-    if mask.shape[-2:] != (height, width) or (mask.ndim == 3 and mask.shape[0] not in (1, batch)):
-        raise ValueError("遮罩宽高须与基准图相同，批量须为 1 或与基准图批量一致。")
+    validate_gemini_mask_shape(mask.shape, image_shape)
 
     covered = mask > 0
     if covered.ndim == 3:
@@ -172,7 +177,7 @@ def gemini_mask_region_size(mask: torch.Tensor, image_shape: torch.Size) -> tupl
     # 只取非空行列的索引，避免为大面积遮罩列出每个像素的坐标。
     rows, = covered.any(dim=1).nonzero(as_tuple=True)
     if rows.numel() == 0:
-        return width, height
+        return image_shape[2], image_shape[1]
     cols, = covered.any(dim=0).nonzero(as_tuple=True)
     return int(cols[-1] - cols[0]) + 1, int(rows[-1] - rows[0]) + 1
 

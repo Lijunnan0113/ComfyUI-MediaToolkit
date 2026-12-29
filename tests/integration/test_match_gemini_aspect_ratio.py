@@ -3,11 +3,16 @@
 import asyncio
 import base64
 import json
+import runpy
 from io import BytesIO
+from unittest.mock import patch
 
 import pytest
 import torch
+from mediatoolkit.core import api_protocols
 from mediatoolkit.core.api_protocols import GEMINI_RATIOS
+from mediatoolkit.core.image_resize import GEMINI_CROP_SIZES
+from mediatoolkit.nodes.image import match_gemini_aspect_ratio as matcher
 from mediatoolkit.nodes.image.generate_image_by_api import GenerateImageByAPI
 from mediatoolkit.nodes.image.match_gemini_aspect_ratio import MatchGeminiAspectRatio
 from mediatoolkit.nodes.workflow.max_int import MaxIntegers
@@ -189,6 +194,19 @@ def test_crop_sizes_use_the_matched_label(tier, label, width, height):
     assert MatchGeminiAspectRatio.execute(image, resolution=tier).result == (label, width, height)
 
 
+def test_crop_options_are_independent_of_model_resolutions(monkeypatch):
+    # 在模拟的模型档位下重新导入节点，避免沿用模块导入时绑定的旧值。
+    monkeypatch.setattr(api_protocols, "BANANA_3_RESOLUTIONS", (*api_protocols.BANANA_3_RESOLUTIONS, "512"))
+    node = runpy.run_path(matcher.__file__, run_name=matcher.__name__)["MatchGeminiAspectRatio"]
+    resolution = node.define_schema().inputs[2]
+    assert resolution.options == ["1K", "2K", "4K", "8K"]
+    assert set(GEMINI_CROP_SIZES) == {
+        (tier, ratio) for tier in resolution.options for ratio in api_protocols.GEMINI_FIXED_RATIOS
+    }
+    with pytest.raises(ValueError, match="分辨率"):
+        node.execute(torch.empty(1, 2, 3, 3, device="meta"), resolution="512")
+
+
 def test_mask_bbox_guides_both_crop_and_api_without_sending_inputs():
     image = torch.empty(1, 1200, 1920, 3, device="meta")
     mask = torch.zeros(1200, 1920)
@@ -224,6 +242,27 @@ def test_mask_batch_union_and_single_mask_broadcast_are_distinct_from_lists():
     with pytest.raises(ValueError, match="基准图"):
         run_node(transport, aspect_ratio=_match_slots([red, green], mask=list(masks))[0])
     assert not transport.calls
+
+
+def test_shared_mask_is_measured_once_per_execution():
+    red, green = [tensor_from_color(color, (32, 18)) for color in (RED, GREEN)]
+    images = [red, torch.cat([red, green])] * 4
+    mask = torch.zeros(1, 18, 32)
+    with patch.object(matcher, "gemini_mask_region_size", wraps=matcher.gemini_mask_region_size) as measure:
+        assert _match_slots(images, mask=[mask]) == [["16:9"], [2752], [1536]]
+        assert measure.call_count == 1
+        mask[:, :16, :9] = 1
+        assert _match_slots(images, mask=[mask]) == [["9:16"], [1536], [2752]]
+        assert measure.call_count == 2
+        assert _match_slots([red, green], mask=[mask, mask.clone()]) == [["9:16"], [1536], [2752]]
+        assert measure.call_count == 4
+
+
+@pytest.mark.parametrize("second_shape", [(2, 18, 31, 3), (2, 17, 32, 3), (1, 18, 32, 3)])
+def test_shared_mask_checks_later_image_dimensions_and_batch(second_shape):
+    images = [torch.empty(2, 18, 32, 3, device="meta"), torch.empty(second_shape, device="meta")]
+    with pytest.raises(ValueError, match="遮罩"):
+        _match_slots(images, mask=[torch.zeros(2, 18, 32)])
 
 
 @pytest.mark.parametrize("resolution", [[], ["2K", "4K"], ["2K", "2K"], [None], ["512"], [2048], ["8k"]])
