@@ -401,7 +401,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "5a0f16420dd00389ad08e86ceabe13ea076f5fc3c2db3efb4b6824e3a4bb4fd9"
+    "sha256": "a5acd7d9f348ab508e2ee33e442fd903cfd989343db6b139725446f1e9f12354"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -1448,16 +1448,16 @@
     "sha256": "c8e4ae18c9e7a61532995492adfa448a4e1022f80a8d0e12755dd0c687342627"
   },
   {
-    "path": "openspec/changes/fix-gemini-resize-pixel-alignment/proposal.md",
+    "path": "openspec/changes/archive/2026-12-28-fix-gemini-resize-pixel-alignment/proposal.md",
     "sha256": "17db4875adc45b0fabb54f9e3bfdaac1c2f5f19d59f82f1329bfde707639ab9a"
   },
   {
-    "path": "openspec/changes/fix-gemini-resize-pixel-alignment/specs/gemini-image-resize/spec.md",
+    "path": "openspec/changes/archive/2026-12-28-fix-gemini-resize-pixel-alignment/specs/gemini-image-resize/spec.md",
     "sha256": "091903c546673723313f1dd3d1cbb1f71c161ba8db94b5299a98692f4ea9ce81"
   },
   {
-    "path": "openspec/changes/fix-gemini-resize-pixel-alignment/tasks.md",
-    "sha256": "12a708cc3ef766093c27fec52a27692050b569052c85144107e067d6b179ba13"
+    "path": "openspec/changes/archive/2026-12-28-fix-gemini-resize-pixel-alignment/tasks.md",
+    "sha256": "d4528628a9cbda0e714458e3f04bac5317e332043e6f59dedd664c6852b77ced"
   },
   {
     "path": "openspec/project.md",
