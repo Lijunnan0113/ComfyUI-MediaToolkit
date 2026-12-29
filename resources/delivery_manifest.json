@@ -756,6 +756,22 @@
     "sha256": "89ff06fcb12f628bfc9b56bb5525f88a3189f452267815f5cbb9cf13b3870841"
   },
   {
+    "path": "openspec/changes/add-gemini-aspect-ratio/proposal.md",
+    "sha256": "78dd27d27ee818a6c17169771c5ece39796132a52a28ed898fcea1886c07e664"
+  },
+  {
+    "path": "openspec/changes/add-gemini-aspect-ratio/specs/gemini-aspect-ratio/spec.md",
+    "sha256": "bda8ed4d83c7430fd7b96828bd4ddfd894b21144416626acc3e6a58eb0312788"
+  },
+  {
+    "path": "openspec/changes/add-gemini-aspect-ratio/specs/node-package/spec.md",
+    "sha256": "6e961a1dda20cdec70eccc004ebae7f342cd8200881af62c5db251ea0689fff3"
+  },
+  {
+    "path": "openspec/changes/add-gemini-aspect-ratio/tasks.md",
+    "sha256": "6fcae27789f251a54dcf190a344de3e4e213deabf44ee9fe297a6b8529070b2b"
+  },
+  {
     "path": "openspec/changes/archive/2026-12-10-code-review-fixes/proposal.md",
     "sha256": "671f42ad0365171eaaa8922b28b9e54aaf63cba81eef0165c25bda521840d58e"
   },
