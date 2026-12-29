@@ -246,7 +246,7 @@ def test_c05_oversized_download_rejected_before_pixel_allocation():
         api_http.DOWNLOAD_MAX_BYTES = original
 
 
-# ── C06：诊断不含远端原文 ───────────────────────────────────────────
+# ── C06：诊断不含敏感回显 ───────────────────────────────────────────
 
 
 @pytest.mark.parametrize("stage", ["upload", "create", "query", "download", "parse"])
@@ -270,7 +270,7 @@ def test_c06_sensitive_markers_never_reach_errors_logs_or_status(stage, caplog):
         if stage == "parse":
             outcome["output"] = run_node(transport, image_count=[1])
         else:
-            outcome["output"] = run_node(transport, **RH, image_count=[2], images=three_references())
+            outcome["output"] = run_node(transport, **RH, prompt=[SENSITIVE], image_count=[2], images=three_references())
     except Exception as error:  # noqa: BLE001 - 收集异常链用于泄露检查
         outcome["error"] = error
         chain = []

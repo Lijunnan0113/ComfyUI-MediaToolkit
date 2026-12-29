@@ -17,7 +17,7 @@ from fractions import Fraction
 from urllib.parse import urlsplit
 
 from . import api_http, api_media
-from .api_diagnostics import PreparationError, ProtocolError, provider_reason, query_warning
+from .api_diagnostics import PreparationError, ProtocolError, query_warning, record_business_error
 from .api_http import PostBody, TransportError, download_image_bytes, send_post
 
 GEMINI_PRO_RATIOS = (
@@ -371,13 +371,12 @@ def runninghub_upload(control, config, reference):
     upload = PostBody.multipart(url, [], [("file", "image.png", data, "image/png")])
     status, body = send_post(control, upload, config["api_key"], RH_UPLOAD_TIMEOUT_SECONDS, kind="upload")
     if status != 200:
-        reason = provider_reason(body) or "请核对上传配置"
-        raise ProtocolError(f"{label}上传失败（HTTP {status}，{reason}）；未创建任何生成任务。")
+        raise ProtocolError(f"{label}上传失败（HTTP {status}）；未创建任何生成任务。")
     parsed = _parse_json(body, f"{label}上传")
     code = parsed.get("code")
     if code not in (0, "0"):
-        reason = provider_reason(parsed) or "服务拒绝上传"
-        raise ProtocolError(f"{label}上传被拒绝（{reason}）；未创建任何生成任务。")
+        record_business_error(control, "upload", parsed)
+        raise ProtocolError(f"{label}上传被拒绝；未创建任何生成任务。")
     data_section = parsed.get("data")
     if not isinstance(data_section, dict):
         raise ProtocolError(f"{label}上传响应形态不符合预期，未创建任何生成任务")
@@ -394,7 +393,7 @@ def runninghub_poll(control, config, task_id):
     """按源实现预算轮询单 taskId（IMG-11）：等待 2、3、4、5、6、6… 秒，总预算 600 秒。
 
     休眠前、唤醒后和查询前都检查取消与剩余时间；查询超时取 30 秒与剩余预算的较小值，
-    预算不足时不再发起请求。FAILED 终止且不回显 errorMessage；超时不重建任务。
+    预算不足时不再发起请求。FAILED 终止，详情仅用于控制台；超时不重建任务。
     """
     url = config["base_url"] + "/openapi/v2/query"
     last_failure = ""
@@ -423,13 +422,13 @@ def runninghub_poll(control, config, task_id):
         try:
             status, body = send_post(
                 control, PostBody.json(url, {"taskId": task_id}), config["api_key"],
-                timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query",
+                timeout=min(RH_QUERY_TIMEOUT_SECONDS, int(remaining)), kind="query", private=(task_id,),
             )
         except TransportError as error:
             transient_failure(str(error))
             continue
         if status in (401, 403):
-            reason = provider_reason(body) or ("鉴权失败" if status == 401 else "请核对权限和配额")
+            reason = "鉴权失败" if status == 401 else "权限被拒绝"
             raise ProtocolError(f"RunningHub 查询 HTTP {status}，{reason}。")
         if status != 200:
             transient_failure(f"查询返回 HTTP {status}")
@@ -442,8 +441,8 @@ def runninghub_poll(control, config, task_id):
         data_section = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
         state = str(parsed.get("status") or data_section.get("status") or "").upper()
         if state == "FAILED":
-            reason = provider_reason(parsed) or provider_reason(data_section) or "请核对服务商任务记录"
-            raise ProtocolError(f"RunningHub 任务失败（服务端报告 FAILED），{reason}。")
+            record_business_error(control, "query", parsed, private=(task_id,))
+            raise ProtocolError("RunningHub 任务失败（服务端报告 FAILED）。")
         if state in ("SUCCESS", "COMPLETED", "DONE"):
             return parsed
         if state not in ("", "QUEUED", "RUNNING", "PENDING", "PROCESSING", "WAITING", "IN_PROGRESS", "NOT_START", "INIT"):
@@ -631,18 +630,18 @@ def _first_image(sources, control, missing):
 
 
 CREATION_REJECTIONS = {
-    401: "请核对 API Key",
-    403: "服务拒绝访问，请核对权限和配额",
-    404: "请核对 Base URL 和模型名",
+    401: "鉴权失败",
+    403: "拒绝访问",
+    404: "未找到资源",
     413: "服务端报告请求体过大",
-    429: "请求受限，请核对限流和配额",
+    429: "请求限流",
 }
 
 
-def _check_creation(status, body, label="生成请求"):
+def _check_creation(status, label="生成请求"):
     if 200 <= status < 300:
         return
-    reason = provider_reason(body) or CREATION_REJECTIONS.get(status)
+    reason = CREATION_REJECTIONS.get(status)
     detail = f"，{reason}" if reason else ""
     error = CreationRejected if status in CREATION_REJECTIONS else ProtocolError
     raise error(f"{label}失败（HTTP {status}{detail}）。")
@@ -650,7 +649,7 @@ def _check_creation(status, body, label="生成请求"):
 
 def parse_generation_response(api_format, status, body, control):
     """协议优先，兼容中转返回的其他明确成图结构。"""
-    _check_creation(status, body)
+    _check_creation(status)
     result = _parse_json(body, "生成")
     parsers = {
         "v1beta/models": ("candidates", _gemini_sources),
@@ -670,9 +669,11 @@ def parse_generation_response(api_format, status, body, control):
     missing = "响应中没有任何成图；纯文本回复不能作为成图输出。"
     if api_format == "v1/images":
         missing = "Images 响应没有 data 项。" if not result.get("data") else "Images 响应的 data 没有可用图片项。"
-    if result.get("error"):
-        missing = provider_reason(result) or missing
-    return _first_image(sources(), control, missing)
+    try:
+        return _first_image(sources(), control, missing)
+    except ProtocolError:
+        record_business_error(control, "generation", result)
+        raise
 
 
 def execute_generation(control, config, prepared: PostBody):
@@ -688,14 +689,15 @@ def execute_generation(control, config, prepared: PostBody):
 
 def _finish_runninghub(control, config, status, raw):
     """解析创建结果，只轮询已取得的 taskId，不重建任务。"""
-    _check_creation(status, raw, "RunningHub 任务创建")
+    _check_creation(status, "RunningHub 任务创建")
     result = _parse_json(raw, "RunningHub 创建")
     task_id = result.get("taskId") or result.get("task_id") or result.get("id")
     if not isinstance(task_id, (str, int)) or isinstance(task_id, bool) or not str(task_id).strip():
+        record_business_error(control, "generation", result)
         raise ProtocolError("RunningHub 创建响应缺少 taskId，请勿重复提交。")
     if str(result.get("status") or "").upper() == "FAILED":
-        reason = provider_reason(result) or "请核对服务商任务记录"
-        raise ProtocolError(f"RunningHub 任务创建即失败（服务端报告 FAILED），{reason}。")
+        record_business_error(control, "generation", result, private=(str(task_id),))
+        raise ProtocolError("RunningHub 任务创建即失败（服务端报告 FAILED）。")
     poll = runninghub_poll(control, config, str(task_id))
     sources = (ImageSource("RunningHub 成图", url) for url in _runninghub_urls(poll))
     return _first_image(sources, control, "RunningHub 终态响应中没有图片地址。")

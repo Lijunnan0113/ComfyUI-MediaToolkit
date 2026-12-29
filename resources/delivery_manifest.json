@@ -25,11 +25,11 @@
   },
   {
     "path": "core/api_diagnostics.py",
-    "sha256": "883e4eed1219d20040456d4944e5ef74f5137fc27408d8303085795116a09db6"
+    "sha256": "68bac07ffb72813a8ea751ec9c7247ebefe796d82375c5eab91ea1f259216f78"
   },
   {
     "path": "core/api_http.py",
-    "sha256": "d4a9fdb5263438019fc5a15eded4d85fc215bae9ac08d74b29f5555b3b3ed546"
+    "sha256": "5f26db89b714a3798b79e8474eea19f2d936fb9cd079d794b534626531e21f85"
   },
   {
     "path": "core/api_media.py",
@@ -37,7 +37,7 @@
   },
   {
     "path": "core/api_protocols.py",
-    "sha256": "627adbf299e727aa3d3e8c88d08fb760e5eaba3e6dee810c719824cd24caba45"
+    "sha256": "b39480217d86a2d6cbe5f2f3723e80f44f62bf548e3f4198feb11fa8a4a1748f"
   },
   {
     "path": "core/color.py",
@@ -389,7 +389,7 @@
   },
   {
     "path": "docs/手动验收清单.md",
-    "sha256": "875b883c0306b9606e8f274f510e2463b3e3f0b74def2db54de2a378b7cb30e2"
+    "sha256": "d46eff082a24c37b381ef682b3006ecc8a93b38ebe4c0cfa74111216086fc590"
   },
   {
     "path": "docs/架构与开发规范.md",
@@ -405,7 +405,7 @@
   },
   {
     "path": "docs/验证报告.md",
-    "sha256": "4ea16090ad4070effeb58a6dddfd1b0b4bcfaf0509f600eee775df8fbd0680f6"
+    "sha256": "b3110a730e79a289baab340bd78e4ef4cdde6d8e4816b6b7322c24a00cf8a10a"
   },
   {
     "path": "docs/验证记录/API参考图像素范围.md",
@@ -418,6 +418,10 @@
   {
     "path": "docs/验证记录/API图像生成早期修订.md",
     "sha256": "79aafa2d4df7b654cef36098148ca458f9498d0e7b01a8d2f5aaac49a4335caf"
+  },
+  {
+    "path": "docs/验证记录/API图像生成错误详情.md",
+    "sha256": "5066e3598469f950068af63289a25b571387a3016290ae022bc6b016b1884da1"
   },
   {
     "path": "docs/验证记录/API密钥导出.md",
@@ -1504,12 +1508,24 @@
     "sha256": "d4528628a9cbda0e714458e3f04bac5317e332043e6f59dedd664c6852b77ced"
   },
   {
+    "path": "openspec/changes/archive/2026-12-28-show-provider-error-details/proposal.md",
+    "sha256": "5e30a7ba225ba58dbdaaae8b7547f1e0690cdc6b69d4c5e7cb7251ab9e59bbef"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-show-provider-error-details/specs/api-image-generation/spec.md",
+    "sha256": "eb6e9187b86e08a263ec80c686fc857d15badc5d7a8cb91a34bb010b2db42b4c"
+  },
+  {
+    "path": "openspec/changes/archive/2026-12-28-show-provider-error-details/tasks.md",
+    "sha256": "74f023f3de2146bf28b3e87057e0b53447c5f86a2c0a08d8eb3998c823f84db1"
+  },
+  {
     "path": "openspec/project.md",
     "sha256": "31bc78295b853d1b6c2f75221a56264672a1882b5abca6943ba7e83af46361bf"
   },
   {
     "path": "openspec/specs/api-image-generation/spec.md",
-    "sha256": "12059201e6c8d354a268910bc0949d27343aff326d0d87082a5995b18294906d"
+    "sha256": "e92d34a4cabd3613700cbd1fe718d9811b64028be0fe78f32d27b8bdfa20b9b2"
   },
   {
     "path": "openspec/specs/canvas-branding/spec.md",

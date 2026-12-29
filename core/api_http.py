@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from .api_credentials import resolve_submitted_key
-from .api_diagnostics import HttpTrace, network_failure
+from .api_diagnostics import ERROR_BODY_LIMIT, HttpTrace, network_failure
 
 DEFAULT_BASE_URL = "https://api.apiyi.com"
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
@@ -82,7 +82,6 @@ _FULL_ENDPOINT = re.compile(
     r"/(?:v1beta/models/[^/]+:(?:streamGenerateContent|generateContent)|v1/images/(?:generations|edits)|"
     r"v1/chat/completions|openapi/v2(?:/query|/media/upload/binary|/[^/]+/(?:text|image)-to-image)?)$"
 )
-ERROR_BODY_LIMIT = 8192
 
 
 def _split_url(raw, label):
@@ -285,22 +284,25 @@ _POST_STAGE_LABELS = {
 }
 
 
-def _read_error_body(stream):
+def _read_error_body(stream, trace, private):
     """错误详情只作辅助，读取失败或超限仍按原 HTTP 状态处理。"""
     try:
-        data = stream.read(ERROR_BODY_LIMIT + 1)
-        return data if len(data) <= ERROR_BODY_LIMIT else b""
+        body = stream.read(ERROR_BODY_LIMIT + 1)
+        trace.size = len(body)
     except Exception:
-        return b""
+        body = None
+    finally:
+        trace.read_finished()
+    trace.record_http_error(body, getattr(stream, "headers", None), private)
 
 
-def _receive(transport, request, timeout, kind):
+def _receive(transport, request, timeout, kind, private=()):
     """共享 POST 和有上限的成图读取。保留原有 read 方式与异常类型。"""
     trace = HttpTrace(kind, request_bytes=len(request.data or b""))
     item = getattr(transport, "current_trace", None)
     if item is not None:
         item.requests[kind] = trace
-    private = transport.log.private if item is not None else ()
+        private = transport.log.private + private
     try:
         response = transport.opener(request, timeout=timeout)
     except urllib.error.HTTPError as error:
@@ -308,14 +310,16 @@ def _receive(transport, request, timeout, kind):
         if kind == "download" or not 400 <= error.code < 600:
             raise
         with error:
-            return error.code, _read_error_body(error)
+            _read_error_body(error, trace, private)
+            return error.code, b""
     except Exception:
         trace.headers_missing()
         raise
     with response as stream:
         trace.headers_received(stream.status, stream, private)
         if kind != "download" and stream.status >= 400:
-            return stream.status, _read_error_body(stream)
+            _read_error_body(stream, trace, private)
+            return stream.status, b""
         try:
             if kind == "download":
                 # HTTPResponse.read(size) 遇 EOF 不抛短读，且会递减 length，须在读取前保留它。
@@ -355,7 +359,7 @@ class PostBody:
         return cls(url, data, content_type)
 
 
-def send_post(transport, body: PostBody, api_key, timeout, kind="generation"):
+def send_post(transport, body: PostBody, api_key, timeout, kind="generation", private=()):
     request = urllib.request.Request(
         body.url, data=body.data, method="POST",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": body.content_type},
@@ -363,7 +367,7 @@ def send_post(transport, body: PostBody, api_key, timeout, kind="generation"):
     label, hint = _POST_STAGE_LABELS[kind]
     transport.cancel_check()
     try:
-        result = _receive(transport, request, timeout, kind)
+        result = _receive(transport, request, timeout, kind, private)
     except urllib.error.HTTPError as error:
         transport.cancel_check()
         raise TransportError(f"{label}传输失败（HTTP {error.code}）{hint}") from None

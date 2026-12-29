@@ -36,57 +36,104 @@ _SSL_REASONS = {
 }
 
 
-# 只输出本地词表中的错误码和原因。供应商的 message 可能包含用户编号或请求原文。
-_PROVIDER_CODES = {
-    "insufficient_quota": "配额不足",
-    "quota_exceeded": "配额已用尽",
-    "insufficient_balance": "余额不足",
-    "invalid_api_key": "密钥无效",
-    "rate_limit_exceeded": "请求速率超限",
-    "rate_limit_error": "请求速率超限",
-    "resource_exhausted": "资源或配额耗尽",
-    "overloaded_error": "服务过载",
-    "server_overloaded": "服务过载",
-    "model_not_found": "未找到模型",
-    "invalid_argument": "参数无效",
-    "invalid_request_error": "请求参数无效",
-    "permission_denied": "访问被拒绝",
-    "unavailable": "服务暂不可用",
-    "request_too_large": "请求体过大",
+ERROR_BODY_LIMIT = 8192
+# 错误的含义和措辞由服务端决定。这里只限制可展示的数据，不维护服务商错误词表。
+_REDACTED = "[已隐藏]"
+_UNDISPLAYABLE = "正文未展示"
+_ERROR_FIELDS = {
+    "error", "errors", "errormessage", "error_message", "errorcode", "error_code", "code",
+    "type", "message", "msg", "localized_message", "detail", "details", "reason", "param", "title",
 }
-_MESSAGE_HINTS = (
-    (("配额不足", "quota exceeded", "insufficient quota", "exceeded your current quota"), "配额不足"),
-    (("余额不足", "insufficient balance"), "余额不足"),
-    (("请求体过大", "payload too large", "request too large"), "请求体过大"),
-    (("无可用渠道", "no available channel"), "无可用渠道"),
-    (("过载", "overloaded", "high demand", "capacity"), "服务过载"),
-    (("限流", "rate limit", "too many requests"), "请求速率超限"),
+_PRIVATE_FIELD = re.compile(
+    r"key$|token$|secret|password|authorization|credential|cookie|signature|prompt|headers?|base64|b64json|"
+    r"^(auth|user|uid|userid|username|account|accountid|email|taskid|request|requestbody|payload|body|input|"
+    r"messages|contents?|candidates|choices|results?|images?|inlinedata|dataurl|raw|originalrequest|"
+    r"url|uri|stack|traceback|debug)$", re.I,
+)
+_PRIVATE_TEXT = re.compile(
+    r"""https?://[^\s"'<>]+|data:[^\s,]*;base64,[^\s"']*|(?:bearer|basic)\s+\S+|"""
+    r"""(?<![a-z0-9])(?:sk-|AIza|nap_)[\w.-]+|[a-z0-9+/_=-]{80,}|"""
+    r"""(?:用户(?:编号|ID)?|user(?:[_ -]?id)?|uid)\s*[:：=#\[]?\s*\d+\]?|"""
+    r"""[\w.+-]{1,128}@[\w.-]{1,128}\.\w+""", re.I,
+)
+_PRIVATE_ASSIGNMENT = re.compile(
+    r"""(?:api[_ -]?key|authorization|token|secret|password|cookie|signature|prompt|提示词|密钥)["']?\s*[:=：]""",
+    re.I,
 )
 
 
-def provider_reason(body):
-    """从有限长度的错误 JSON 提取可公开的诊断，不返回任何自由文本。"""
-    try:
-        payload = body if isinstance(body, dict) else json.loads(body)
-    except (ValueError, RecursionError, TypeError):
-        return ""
-    if not isinstance(payload, dict):
-        return ""
-    error = payload.get("error")
-    if not isinstance(error, dict):
-        error = payload
-    for key in ("code", "status", "type"):
-        value = error.get(key)
-        if isinstance(value, str) and value.lower() in _PROVIDER_CODES:
-            code = value.lower()
-            return f"{_PROVIDER_CODES[code]}（{code.upper() if value.isupper() else code}）"
-    message = error.get("message") or error.get("errorMessage") or error.get("error")
-    if isinstance(message, str):
-        message = message[:8192].lower()
-        for terms, hint in _MESSAGE_HINTS:
-            if any(term in message for term in terms):
-                return hint
-    return ""
+def _error_detail(payload, private):
+    """生成单行、限长的控制台详情。过滤先于截断，避免留下部分凭据。"""
+    secrets = sorted({value.strip() for value in private if value.strip()}, key=len, reverse=True)
+
+    def clean_text(text):
+        if text.lstrip().startswith("<"):
+            return _REDACTED
+        for value in secrets:
+            # 短提示词或任务编号不应破坏 message 等字段名和普通单词。
+            if len(value) < 4 and value != private[0]:
+                text = re.sub(rf"(?<![a-zA-Z0-9]){re.escape(value)}(?![a-zA-Z0-9])", _REDACTED, text)
+            else:
+                text = text.replace(value, _REDACTED)
+        assignment = _PRIVATE_ASSIGNMENT.search(text)
+        if assignment:
+            text = text[:assignment.start()] + _REDACTED
+        if '{"' in text:
+            text = text.partition('{"')[0] + _REDACTED
+        text = _PRIVATE_TEXT.sub(_REDACTED, text)
+        return "".join(c if c.isprintable() else " " for c in text)
+
+    def clean(value, depth=0):
+        if depth > 6:
+            return "…"
+        if isinstance(value, dict):
+            fields = {}
+            for key, item in value.items():
+                name = re.sub(r"[\W_]", "", key).lower()
+                if _PRIVATE_FIELD.search(name) or (name == "data" and not isinstance(item, dict)):
+                    continue
+                label = clean_text(key)
+                if _REDACTED not in label:
+                    fields[label] = clean(item, depth + 1)
+            return fields
+        if isinstance(value, list):
+            return [clean(item, depth + 1) for item in value]
+        if isinstance(value, str):
+            # 部分中转把上游错误对象再次编码在 message 中。
+            if value.lstrip().startswith("{"):
+                try:
+                    return clean(json.loads(value), depth + 1)
+                except (ValueError, RecursionError):
+                    return _REDACTED
+            return clean_text(value)
+        return _REDACTED if str(value) in private else value
+
+    if isinstance(payload, str):
+        result = clean_text(payload)
+    elif isinstance(payload, dict):
+        result = json.dumps(clean(payload), ensure_ascii=False)
+    else:
+        return _UNDISPLAYABLE
+    return result if len(result) <= 4096 else result[:4096] + "…（已截断）"
+
+
+def record_business_error(control, kind, payload, private=()):
+    """仅在协议确定失败时读取 2xx 中的错误，避免记录成图、正常回复和大体积数据。"""
+    item = getattr(control, "current_trace", None)
+    trace = item.requests.get(kind) if item else None
+    if trace is None or not isinstance(payload, dict):
+        return
+    if trace.size is None or trace.size > ERROR_BODY_LIMIT:
+        return
+    # 2xx 也可能包含候选图片、模型回复或下载地址，只选取错误相关的顶层字段。
+    error = {key: item for key, item in payload.items() if key.lower() in _ERROR_FIELDS}
+    data = payload.get("data")
+    if isinstance(data, dict):
+        nested = {key: item for key, item in data.items() if key.lower() in _ERROR_FIELDS}
+        if nested:
+            error["data"] = nested
+    if error:
+        trace.provider_detail = _error_detail(error, control.log.private + private)
 
 
 def _retry_after(headers):
@@ -115,6 +162,8 @@ def query_warning(transport, reason):
     item = getattr(transport, "current_trace", None)
     trace = item.requests.get("query") if item is not None else None
     logger.warning("%s %s%s，继续等待。", prefix, trace.describe() + " | " if trace else "", reason)
+    if trace:
+        trace.provider_detail = ""  # 查询耗尽预算时不在最终失败行重复已打印的详情。
 
 
 def network_failure(error):
@@ -180,7 +229,7 @@ def _request_id(response, private):
 
 @dataclass
 class HttpTrace:
-    """一个 HTTP 往返。只存时间、计数与已筛选的 ID，不持有请求、响应或异常。"""
+    """一个 HTTP 往返。只存计时、计数和已过滤的诊断，不持有请求、原始响应或异常。"""
 
     kind: str
     started: float = field(default_factory=lambda: monotonic())
@@ -194,6 +243,34 @@ class HttpTrace:
     truncated: bool = False
     request_id: str = ""
     retry_after: str = ""
+    provider_detail: str = ""
+
+    def record_http_error(self, body, headers, private):
+        """仅保留过滤后的错误详情，不让解析失败覆盖原 HTTP 状态。"""
+        self.provider_detail = _UNDISPLAYABLE
+        if body is None:
+            return
+        try:
+            if self.size > ERROR_BODY_LIMIT:
+                self.provider_detail = f"正文超过 {ERROR_BODY_LIMIT} B，未展示"
+                return
+            if not body:
+                self.provider_detail = "正文为空"
+                return
+            text = body.decode("utf-8-sig").strip()
+            try:
+                payload = json.loads(text)
+            except json.JSONDecodeError:
+                mime = headers.get("Content-Type", "").partition(";")[0].strip().lower()
+                if mime != "text/plain" or text.startswith(("<", "{", "[", '"')) or "\x00" in text:
+                    return
+                payload = text
+            else:
+                if not isinstance(payload, dict):
+                    return
+            self.provider_detail = _error_detail(payload, private)
+        except Exception:  # 诊断不能覆盖原始 HTTP 失败或导致重发。
+            return
 
     def headers_missing(self):
         self.wait = monotonic() - self.started
@@ -228,6 +305,8 @@ class HttpTrace:
             fields.append("读取中断")
         if self.request_id:
             fields.append(f"请求ID={self.request_id}")
+        if self.provider_detail:
+            fields.append(f"服务端错误 {self.provider_detail}")
         return " · ".join(fields)
 
 

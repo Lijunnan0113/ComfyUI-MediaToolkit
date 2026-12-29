@@ -80,9 +80,9 @@ def test_provider_error_details(status, code, message, hint, caplog):
     error = HTTPError("https://proxy.example", status, SENSITIVE, {"Retry-After": "27"}, io.BytesIO(raw))
     t = RecordingTransport(("generateContent", error))
     with pytest.raises(RuntimeError) as exc:
-        run_node(t, image_count=[3], max_concurrency=[1])
+        run_node(t, image_count=[3], max_concurrency=[1], api_key=[SENSITIVE])
     diagnostic = str(exc.value) + caplog.text
-    assert hint in str(exc.value) and "27 秒" in diagnostic
+    assert hint in caplog.text and hint not in str(exc.value) and "27 秒" in diagnostic
     assert all(x not in diagnostic for x in (SENSITIVE, "1234567", "无权限访问", "可能已计费"))
     assert len(t.calls) == 1
 
@@ -123,7 +123,7 @@ def test_recover_independent_result_without_recreating(branch):
     assert t.count("bad.png") == int(branch in ("images", "runninghub"))
 
 
-def test_creation_headers_stop_new_slots_before_reading_detail(monkeypatch):
+def test_creation_headers_stop_new_slots_before_reading_detail(monkeypatch, caplog):
     from mediatoolkit.core.api_batch import BatchControl
 
     stopped = []
@@ -141,8 +141,9 @@ def test_creation_headers_stop_new_slots_before_reading_detail(monkeypatch):
     monkeypatch.setattr(BatchControl, "close_dispatch", close)
     detail = Detail(b'{"error":{"code":"insufficient_quota"}}')
     t = RecordingTransport(("generateContent", HTTPError("https://mock.example", 429, "test", {}, detail)))
-    with pytest.raises(RuntimeError, match="insufficient_quota"):
+    with pytest.raises(RuntimeError, match="HTTP 429"):
         run_node(t, image_count=[4], max_concurrency=[1])
+    assert "insufficient_quota" in caplog.text
     assert len(t.calls) == 1 and detail.closed
 
 
